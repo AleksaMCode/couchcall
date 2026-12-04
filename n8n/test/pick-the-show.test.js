@@ -47,6 +47,19 @@ const cases = [
   ['Doctor Who', null, 'doctor-who', SEVERAL],
   ['Doctor Who', 2005, 'doctor-who', 'Doctor Who (2005)'],
   ['Doctor Who (2005)', 2005, 'doctor-who', 'Doctor Who (2005)'],
+  // A year written in the title is used when no year was given separately.
+  ['Doctor Who (2005)', null, 'doctor-who', 'Doctor Who (2005)'],
+  ['Doctor Who (1963)', null, 'doctor-who', 'Doctor Who'],
+  ['Shameless (2011)', null, 'shameless', 'Shameless (US)'],
+  ['The Office (CA) (2006)', null, 'the-office', 'The Office (CA)'],
+  ['Doctor Who (1999)', null, 'doctor-who', NONE],
+  // The year given separately wins over the one in the title.
+  ['Doctor Who (2005)', 2009, 'doctor-who', 'Doctor Who (2009)'],
+  // A show is also found by the year in its own title, which can differ from
+  // its year: "Doctor Who (2023)" has 2024.
+  ['Doctor Who (2023)', null, 'doctor-who', 'Doctor Who (2023)'],
+  ['Doctor Who', 2023, 'doctor-who', 'Doctor Who (2023)'],
+  ['Doctor Who', 2024, 'doctor-who', 'Doctor Who (2023)'],
   ['Severance', null, 'severance', 'Severance'],
 ];
 

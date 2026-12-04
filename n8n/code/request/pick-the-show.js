@@ -9,7 +9,8 @@ const fail = (reply) => [{ json: { ok: false, reply } }];
 // TVDB adds a year or a country to some titles to tell shows apart
 // ("Doctor Who (2005)", "The Office (US)"). split() separates that ending
 // from the title: the year is compared with the show's year, and the country
-// is the edition.
+// is the edition. A request can carry its year the same way ("Doctor Who
+// (2005)" with no year given separately), so that year is kept and used.
 const TAG = /\s*\((\d{4}|[A-Z]{2})\)\s*$/;
 // Lower case, no accents, no punctuation.
 const normalise = (value) =>
@@ -23,14 +24,16 @@ const normalise = (value) =>
 const split = (value) => {
   let title = String(value ?? '').trim();
   let edition = null;
+  let year = null;
   // At most a country and a year, in either order.
   for (let i = 0; i < 2; i += 1) {
     const tag = title.match(TAG);
     if (!tag) break;
     if (/^[A-Z]{2}$/.test(tag[1])) edition = edition ?? tag[1];
+    else year = year ?? Number(tag[1]);
     title = title.replace(TAG, '');
   }
-  return { base: normalise(title), edition };
+  return { base: normalise(title), edition, year };
 };
 const label = (show) => (show.year && !/\(\d{4}\)\s*$/.test(show.title) ? `${show.title} (${show.year})` : show.title);
 
@@ -52,11 +55,15 @@ if (!wanted.edition && !candidates.some(sameTitle)) {
   // "The Office US": a country written without brackets is read as an
   // edition only when no show has it as part of its title.
   const bare = String(request.title).trim().match(/^(.*\S)\s+([A-Z]{2})$/);
-  if (bare) wanted = { base: split(bare[1]).base, edition: bare[2] };
+  if (bare) wanted = { ...split(bare[1]), edition: bare[2] };
 }
 let matches = candidates.filter(sameTitle);
 if (wanted.edition) matches = matches.filter((show) => split(show.title).edition === wanted.edition);
-if (request.year) matches = matches.filter((show) => show.year === request.year);
+// The year given with the request, or else the one written in its title. A
+// show matches by its own year or by the year in its title: TVDB's "Doctor Who
+// (2023)" has 2024 as its year.
+const year = request.year ?? wanted.year;
+if (year) matches = matches.filter((show) => show.year === year || split(show.title).year === year);
 
 if (matches.length === 0) {
   const closest = candidates.slice(0, 3).map(label).join(', ');
