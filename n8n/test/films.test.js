@@ -39,6 +39,35 @@ test('the year decides between films with the same title', async () => {
   assert.equal((await pick('Dune', 1984)).movie.tmdbId, 841);
 });
 
+test('a year written in the title is used when no year was given separately', async () => {
+  assert.equal((await pick('Dune (1984)', null)).movie.tmdbId, 841);
+  assert.equal((await pick('Dune: Part Two (2024)', null)).movie.tmdbId, 693134);
+  assert.match((await pick('Dune (1999)', null)).reply, /^No exact match for "Dune \(1999\)"/);
+});
+
+test('the year given separately wins over the one in the title', async () => {
+  assert.equal((await pick('Dune (1984)', 2021)).movie.tmdbId, 438631);
+});
+
+test('a film whose own title ends with a year in brackets is matched as written', async () => {
+  const films = [
+    { title: 'Carnival (1999)', year: 2005, tmdbId: 1 },
+    { title: 'Carnival', year: 1999, tmdbId: 2 },
+  ];
+  assert.equal((await pick('Carnival (1999)', null, films)).movie.tmdbId, 1);
+});
+
+test('the example in the reply does not repeat a year from the title', async () => {
+  const films = [
+    { title: 'Heat', year: 1995, tmdbId: 949 },
+    { title: 'Heat', year: 1995, tmdbId: 950 },
+  ];
+  assert.equal(
+    (await pick('Heat (1995)', null, films)).reply,
+    'Several films match "Heat (1995)" (1995, 1995). Add the year, for example "Heat 1995".',
+  );
+});
+
 test('no film with the title: the closest results are named', async () => {
   const out = await pick('Dunes', null);
   assert.equal(out.reply, 'No exact match for "Dunes". Closest: Dune (2021), Dune (1984), Dune: Part Two (2024).');

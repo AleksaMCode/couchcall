@@ -26,11 +26,24 @@ const candidates = $input
 const asked = request.year ? `${request.title} (${request.year})` : request.title;
 if (candidates.length === 0) return fail(`Nothing found for "${asked}".`);
 
-const wanted = normalise(request.title);
-let matches = candidates.filter(
-  (film) => normalise(film.title) === wanted || normalise(film.originalTitle) === wanted,
-);
-if (request.year) matches = matches.filter((film) => film.year === request.year);
+const withTitle = (title) => {
+  const wanted = normalise(title);
+  return candidates.filter((film) => normalise(film.title) === wanted || normalise(film.originalTitle) === wanted);
+};
+
+// A request can carry its year at the end of the title ("Dune (2021)" with no
+// year given separately). The title is first tried as it was written. Only
+// when no film has that title is the year taken off it and used as the year.
+let title = String(request.title ?? '').trim();
+let year = request.year;
+let matches = withTitle(title);
+const tag = title.match(/^(.*\S)\s*\((\d{4})\)$/);
+if (matches.length === 0 && tag) {
+  title = tag[1];
+  year = year ?? Number(tag[2]);
+  matches = withTitle(title);
+}
+if (year) matches = matches.filter((film) => film.year === year);
 
 if (matches.length === 0) {
   const closest = candidates.slice(0, 3).map(label).join(', ');
@@ -38,7 +51,7 @@ if (matches.length === 0) {
 }
 if (matches.length > 1) {
   const years = matches.map((film) => film.year).join(', ');
-  return fail(`Several films match "${asked}" (${years}). Add the year, for example "${request.title} ${matches[0].year}".`);
+  return fail(`Several films match "${asked}" (${years}). Add the year, for example "${title} ${matches[0].year}".`);
 }
 
 const movie = matches[0];
