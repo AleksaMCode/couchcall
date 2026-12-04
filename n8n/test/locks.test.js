@@ -126,9 +126,9 @@ test('show lock: fails when Valkey does not answer properly', async () => {
   await assert.rejects(lockShow(fakeNet(['-ERR\r\n'])), /Unexpected answer from Valkey/);
 });
 
-const unlockShow = (net) =>
+const unlockShow = (net, input = [{ id: 1, monitored: true }]) =>
   runNode(UNLOCK, {
-    input: [{}],
+    input,
     nodes: {
       Settings: SETTINGS,
       'Lock the show': [{ show_lock_key: 'couchcall:show:7', show_lock_token: 'token-of-this-request' }],
@@ -138,17 +138,41 @@ const unlockShow = (net) =>
 
 test('show unlock: asks Valkey to remove the key only while it holds the token of this request', async () => {
   const net = fakeNet([':1\r\n']);
-  assert.deepEqual(await unlockShow(net), [{ released: true }]);
+  assert.deepEqual(await unlockShow(net), [{ monitored: true, released: true }]);
   const [evalCommand, script, keys, key, token] = parts(net.commands[0]);
   assert.deepEqual([evalCommand, keys, key, token], ['EVAL', '1', 'couchcall:show:7', 'token-of-this-request']);
   assert.match(script, /get', KEYS\[1\]\) == ARGV\[1\]/);
 });
 
 test('show unlock: reports a key that another request holds by now, and leaves it', async () => {
-  assert.deepEqual(await unlockShow(fakeNet([':0\r\n'])), [{ released: false }]);
+  assert.deepEqual(await unlockShow(fakeNet([':0\r\n'])), [{ monitored: true, released: false }]);
 });
 
-test('show unlock: fails when Valkey does not answer properly', async () => {
-  await assert.rejects(unlockShow(fakeNet(['close'])), /closed the connection before answering/);
-  await assert.rejects(unlockShow(fakeNet(['-ERR unknown command\r\n'])), /Unexpected answer from Valkey/);
+test('show unlock: after a failed monitoring step it still removes the key, and says the step failed', async () => {
+  const net = fakeNet([':1\r\n']);
+  const failed = [{ error: { message: 'connect ECONNREFUSED sonarr:8989' } }];
+  assert.deepEqual(await unlockShow(net, failed), [{ monitored: false, released: true }]);
+  assert.equal(net.commands.length, 1);
+});
+
+test('show unlock: a Valkey that does not answer properly does not stop the request', async () => {
+  const [closed] = await unlockShow(fakeNet(['close']));
+  assert.deepEqual(closed, { monitored: true, released: false, release_error: 'Valkey closed the connection before answering' });
+  const [refused] = await unlockShow(fakeNet(['error']), [{ error: {} }]);
+  assert.deepEqual(refused, { monitored: false, released: false, release_error: 'connection refused' });
+  const [odd] = await unlockShow(fakeNet(['-ERR unknown command\r\n']));
+  assert.equal(odd.monitored, true);
+  assert.match(odd.release_error, /Unexpected answer from Valkey/);
+});
+
+test('show unlock: runs after the monitoring steps whether they worked or not', () => {
+  const { connections } = require('../workflows/request.json');
+  const targets = (name, output) => connections[name].main[output].map((to) => to.node);
+  for (const step of ['Monitor the show', 'Monitor the episodes']) {
+    assert.deepEqual(targets(step, 1), ['Unlock the show']);
+  }
+  assert.deepEqual(targets('Unlock the show', 0), ['Monitoring worked?']);
+  assert.deepEqual(targets('Unlock the show', 1), ['Monitoring worked?']);
+  assert.deepEqual(targets('Monitoring worked?', 0), ['Start the search']);
+  assert.deepEqual(targets('Monitoring worked?', 1), ['Release the lock']);
 });

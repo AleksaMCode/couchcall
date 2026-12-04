@@ -10,8 +10,17 @@
 //
 // n8n's Redis node can only remove a key whatever its value, so this is done
 // here.
-// Output: { released: true or false }. False means the key was no longer this
-// request's. Fails if Valkey does not answer; the key then expires by itself.
+//
+// This step also runs when "Monitor the show" or "Monitor the episodes"
+// failed, so that the next request for the show does not have to wait for the
+// key to expire. It passes on whether they worked, and "Monitoring worked?"
+// then continues with the search or with the reply about the failure.
+//
+// A Valkey that does not answer is not a reason to stop the request: the key
+// expires by itself. So that is reported in the output instead of failing.
+// Output: { monitored: true or false, released: true or false }. "released"
+// is false when the key was no longer this request's, or when Valkey did not
+// answer; release_error then says why.
 
 const net = require('net');
 
@@ -24,26 +33,37 @@ const args = ['EVAL', REMOVE_IF_MINE, '1', lock.show_lock_key, lock.show_lock_to
 // The Redis protocol: the number of parts, then each part with its length.
 const command = `*${args.length}\r\n` + args.map((part) => `$${part.length}\r\n${part}\r\n`).join('');
 
-const answer = await new Promise((resolve, reject) => {
-  const socket = net.createConnection({ host: settings.valkey_host, port: settings.valkey_port });
-  let received = '';
-  socket.setTimeout(5000);
-  socket.on('connect', () => socket.write(command));
-  socket.on('data', (chunk) => {
-    received += chunk.toString();
-    if (received.includes('\r\n')) {
-      socket.end();
-      resolve(received.trim());
-    }
+// A failed monitoring step hands over an item that describes its error.
+const monitored = !$input.all().some((item) => item.json.error !== undefined);
+
+const ask = () =>
+  new Promise((resolve, reject) => {
+    const socket = net.createConnection({ host: settings.valkey_host, port: settings.valkey_port });
+    let received = '';
+    socket.setTimeout(5000);
+    socket.on('connect', () => socket.write(command));
+    socket.on('data', (chunk) => {
+      received += chunk.toString();
+      if (received.includes('\r\n')) {
+        socket.end();
+        resolve(received.trim());
+      }
+    });
+    socket.on('timeout', () => socket.destroy(new Error('Valkey did not answer in time')));
+    socket.on('error', reject);
+    // A connection that closes without a complete answer raises no error by
+    // itself. Rejecting after the answer was already accepted has no effect.
+    socket.on('close', () => reject(new Error('Valkey closed the connection before answering')));
   });
-  socket.on('timeout', () => socket.destroy(new Error('Valkey did not answer in time')));
-  socket.on('error', reject);
-  // A connection that closes without a complete answer raises no error by
-  // itself. Rejecting after the answer was already accepted has no effect.
-  socket.on('close', () => reject(new Error('Valkey closed the connection before answering')));
-});
+
+let answer;
+try {
+  answer = await ask();
+} catch (error) {
+  return [{ json: { monitored, released: false, release_error: error.message } }];
+}
 
 // ":1": the key was removed. ":0": it was not this request's any more.
-if (answer === ':1') return [{ json: { released: true } }];
-if (answer === ':0') return [{ json: { released: false } }];
-throw new Error(`Unexpected answer from Valkey: ${answer}`);
+if (answer === ':1') return [{ json: { monitored, released: true } }];
+if (answer === ':0') return [{ json: { monitored, released: false } }];
+return [{ json: { monitored, released: false, release_error: `Unexpected answer from Valkey: ${answer}` } }];

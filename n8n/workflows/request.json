@@ -1658,7 +1658,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Gives up this request's turn to change what Sonarr monitors for the show:\n// removes the key that \"Lock the show\" created.\n//\n// The key is removed only if it still holds this request's token. If this\n// request took longer than the key lasts, the key has expired and another\n// request may hold a new one under the same name. Removing that one would let\n// a third request in while the second is still changing the show. Valkey\n// compares and removes in one step (a script), so nothing can change the key\n// in between.\n//\n// n8n's Redis node can only remove a key whatever its value, so this is done\n// here.\n// Output: { released: true or false }. False means the key was no longer this\n// request's. Fails if Valkey does not answer; the key then expires by itself.\n\nconst net = require('net');\n\nconst REMOVE_IF_MINE = \"if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end\";\n\nconst settings = $('Settings').first().json;\nconst lock = $('Lock the show').first().json;\nconst args = ['EVAL', REMOVE_IF_MINE, '1', lock.show_lock_key, lock.show_lock_token];\n\n// The Redis protocol: the number of parts, then each part with its length.\nconst command = `*${args.length}\\r\\n` + args.map((part) => `$${part.length}\\r\\n${part}\\r\\n`).join('');\n\nconst answer = await new Promise((resolve, reject) => {\n  const socket = net.createConnection({ host: settings.valkey_host, port: settings.valkey_port });\n  let received = '';\n  socket.setTimeout(5000);\n  socket.on('connect', () => socket.write(command));\n  socket.on('data', (chunk) => {\n    received += chunk.toString();\n    if (received.includes('\\r\\n')) {\n      socket.end();\n      resolve(received.trim());\n    }\n  });\n  socket.on('timeout', () => socket.destroy(new Error('Valkey did not answer in time')));\n  socket.on('error', reject);\n  // A connection that closes without a complete answer raises no error by\n  // itself. Rejecting after the answer was already accepted has no effect.\n  socket.on('close', () => reject(new Error('Valkey closed the connection before answering')));\n});\n\n// \":1\": the key was removed. \":0\": it was not this request's any more.\nif (answer === ':1') return [{ json: { released: true } }];\nif (answer === ':0') return [{ json: { released: false } }];\nthrow new Error(`Unexpected answer from Valkey: ${answer}`);\n"
+        "jsCode": "// Gives up this request's turn to change what Sonarr monitors for the show:\n// removes the key that \"Lock the show\" created.\n//\n// The key is removed only if it still holds this request's token. If this\n// request took longer than the key lasts, the key has expired and another\n// request may hold a new one under the same name. Removing that one would let\n// a third request in while the second is still changing the show. Valkey\n// compares and removes in one step (a script), so nothing can change the key\n// in between.\n//\n// n8n's Redis node can only remove a key whatever its value, so this is done\n// here.\n//\n// This step also runs when \"Monitor the show\" or \"Monitor the episodes\"\n// failed, so that the next request for the show does not have to wait for the\n// key to expire. It passes on whether they worked, and \"Monitoring worked?\"\n// then continues with the search or with the reply about the failure.\n//\n// A Valkey that does not answer is not a reason to stop the request: the key\n// expires by itself. So that is reported in the output instead of failing.\n// Output: { monitored: true or false, released: true or false }. \"released\"\n// is false when the key was no longer this request's, or when Valkey did not\n// answer; release_error then says why.\n\nconst net = require('net');\n\nconst REMOVE_IF_MINE = \"if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end\";\n\nconst settings = $('Settings').first().json;\nconst lock = $('Lock the show').first().json;\nconst args = ['EVAL', REMOVE_IF_MINE, '1', lock.show_lock_key, lock.show_lock_token];\n\n// The Redis protocol: the number of parts, then each part with its length.\nconst command = `*${args.length}\\r\\n` + args.map((part) => `$${part.length}\\r\\n${part}\\r\\n`).join('');\n\n// A failed monitoring step hands over an item that describes its error.\nconst monitored = !$input.all().some((item) => item.json.error !== undefined);\n\nconst ask = () =>\n  new Promise((resolve, reject) => {\n    const socket = net.createConnection({ host: settings.valkey_host, port: settings.valkey_port });\n    let received = '';\n    socket.setTimeout(5000);\n    socket.on('connect', () => socket.write(command));\n    socket.on('data', (chunk) => {\n      received += chunk.toString();\n      if (received.includes('\\r\\n')) {\n        socket.end();\n        resolve(received.trim());\n      }\n    });\n    socket.on('timeout', () => socket.destroy(new Error('Valkey did not answer in time')));\n    socket.on('error', reject);\n    // A connection that closes without a complete answer raises no error by\n    // itself. Rejecting after the answer was already accepted has no effect.\n    socket.on('close', () => reject(new Error('Valkey closed the connection before answering')));\n  });\n\nlet answer;\ntry {\n  answer = await ask();\n} catch (error) {\n  return [{ json: { monitored, released: false, release_error: error.message } }];\n}\n\n// \":1\": the key was removed. \":0\": it was not this request's any more.\nif (answer === ':1') return [{ json: { monitored, released: true } }];\nif (answer === ':0') return [{ json: { monitored, released: false } }];\nreturn [{ json: { monitored, released: false, release_error: `Unexpected answer from Valkey: ${answer}` } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1670,6 +1670,40 @@
       "name": "Unlock the show",
       "onError": "continueErrorOutput",
       "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c6c51c5d-6fb7-430d-9e0f-4743ee05a948",
+              "leftValue": "={{ $json.monitored }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        6940,
+        -200
+      ],
+      "id": "877cca8c-caad-44fb-88b8-0c01ec924f3b",
+      "name": "Monitoring worked?"
     },
     {
       "parameters": {
@@ -1687,7 +1721,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        6940,
+        7160,
         -200
       ],
       "id": "8b2b7c51-ad53-57f6-bf16-ac8a79fc9c32",
@@ -2354,7 +2388,7 @@
         ],
         [
           {
-            "node": "Release the lock",
+            "node": "Unlock the show",
             "type": "main",
             "index": 0
           }
@@ -2390,7 +2424,7 @@
         ],
         [
           {
-            "node": "Release the lock",
+            "node": "Unlock the show",
             "type": "main",
             "index": 0
           }
@@ -2401,14 +2435,14 @@
       "main": [
         [
           {
-            "node": "Start the search",
+            "node": "Monitoring worked?",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Start the search",
+            "node": "Monitoring worked?",
             "type": "main",
             "index": 0
           }
@@ -2548,6 +2582,24 @@
         [
           {
             "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monitoring worked?": {
+      "main": [
+        [
+          {
+            "node": "Start the search",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Release the lock",
             "type": "main",
             "index": 0
           }
