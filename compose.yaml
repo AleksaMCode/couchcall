@@ -46,6 +46,8 @@ services:
       OPENROUTER_MODEL: ${OPENROUTER_MODEL:-anthropic/claude-haiku-5.5}
       RADARR_URL: http://radarr:7878
       MOVIES_ROOT: ${MOVIES_ROOT:-/data/Media/Films}
+      SONARR_URL: http://sonarr:8989
+      TV_ROOT: ${TV_ROOT:-/data/Media/TV Shows/Shows}
       PROFILE_DEFAULT: ${PROFILE_DEFAULT:-Couchcall-1080p}
       PROFILE_4K: ${PROFILE_4K:-Couchcall-2160p}
       LOCK_TTL_SECONDS: ${LOCK_TTL_SECONDS:-3600}

@@ -34,6 +34,22 @@ jobs:
       #     disable_search: true
       #     fail_ci_if_error: true
 
+  workflow:
+    name: Workflow code
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check and test the workflow's code
+        # The code of the workflow's Code nodes is kept in n8n/code/ and
+        # copied into the workflow files. This fails when the two differ, then
+        # runs the tests. It uses the Node.js inside the n8n image named in
+        # compose.yaml, which is the one that runs this code in n8n.
+        run: |
+          image="$(sed -n 's/^ *image: *\(.*n8nio\/n8n:.*\)$/\1/p' compose.yaml)"
+          docker run --rm -v "$PWD/n8n:/n8n:ro" -w /n8n --entrypoint sh "$image" -ec '
+            node sync.js --check
+            node --test "test/*.test.js"'
+
   stack:
     name: Compose file and relay image
     runs-on: ubuntu-26.04

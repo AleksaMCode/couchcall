@@ -3,7 +3,29 @@
 RELAY_DIR := relay
 RELAY_BIN := bin/relay
 
-.PHONY: build run test fmt lint audit up down destroy
+# The formatter for the workflow's JavaScript. It is fetched by npx when first
+# used, so nothing is installed into the repository. The version is fixed so
+# that everyone, and the pipeline, formats the same way.
+PRETTIER := npx --yes prettier@3.10.2
+
+.PHONY: build run test test-relay test-workflow coverage coverage-relay coverage-workflow
+.PHONY: fmt fmt-relay fmt-workflow fmt-check-workflow lint lint-relay
+.PHONY: audit workflow up down destroy
+
+# --- Everything -------------------------------------------------------------
+
+# Run all tests: the relay's and the workflow's.
+test: test-relay test-workflow
+
+# Run all tests and report how much of the code they cover.
+coverage: coverage-relay coverage-workflow
+
+# Format all code: the relay's and the workflow's.
+fmt: fmt-relay fmt-workflow
+
+# Lint the code. Only the relay has a linter; the workflow's JavaScript has a
+# formatter, and `make fmt-check-workflow` reports what is not formatted.
+lint: lint-relay
 
 # --- Relay (Go) -------------------------------------------------------------
 
@@ -22,20 +44,57 @@ run:
 		cd $(RELAY_DIR) && go run .
 
 # Run the relay's tests.
-test:
+test-relay:
 	cd $(RELAY_DIR) && go test ./...
 
+# Run the relay's tests and report how much of its code they cover: one line
+# per package, then the total. The details are written to relay/coverage.txt;
+# `go tool cover -html=coverage.txt` in relay/ shows them line by line.
+coverage-relay:
+	cd $(RELAY_DIR) && go test -covermode=atomic -coverprofile=coverage.txt ./...
+	cd $(RELAY_DIR) && go tool cover -func=coverage.txt | tail -n 1
+
 # Format the relay's code (gofumpt, goimports, golines).
-fmt:
+fmt-relay:
 	cd $(RELAY_DIR) && golangci-lint fmt
 
 # Lint the relay's code and report unformatted files.
-lint:
+lint-relay:
 	cd $(RELAY_DIR) && golangci-lint run ./...
 
 # Check the relay for known vulnerabilities (govulncheck).
 audit:
 	cd $(RELAY_DIR) && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+# --- Workflow (n8n) ---------------------------------------------------------
+
+# Copy the code files in n8n/code/ into the workflow files in n8n/workflows/.
+# Run this after editing a code file. Needs Node.js; see n8n/README.md.
+workflow:
+	node n8n/sync.js
+
+# Check that the workflow files match the code files, then run the tests of
+# the workflow's code.
+test-workflow:
+	node n8n/sync.js --check
+	cd n8n && node --test "test/*.test.js"
+
+# Format the workflow's JavaScript: the code files, the tests and sync.js
+# (Prettier, set up in n8n/.prettierrc.json). Then copy the code files into
+# the workflow files, because formatting may have changed them.
+fmt-workflow:
+	cd n8n && $(PRETTIER) --write .
+	node n8n/sync.js
+
+# Report files of the workflow's JavaScript that are not formatted, without
+# changing them.
+fmt-check-workflow:
+	cd n8n && $(PRETTIER) --check .
+
+# Run the tests of the workflow's code and report how much of each code file
+# they cover, with the lines that no test reaches.
+coverage-workflow:
+	cd n8n && node --test --experimental-test-coverage --test-coverage-include="code/**" "test/*.test.js"
 
 # --- Stack (Docker Compose) -------------------------------------------------
 

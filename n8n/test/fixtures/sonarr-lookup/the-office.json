@@ -1,0 +1,22 @@
+[
+  {"title": "The Office", "year": 2001, "tvdbId": 78107, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}, {"seasonNumber": 2}]},
+  {"title": "The Office (AU)", "year": 2024, "tvdbId": 453455, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}]},
+  {"title": "The Office (SA)", "year": 2022, "tvdbId": 425211, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}, {"seasonNumber": 2}]},
+  {"title": "The Office (PL)", "year": 2021, "tvdbId": 410750, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}, {"seasonNumber": 2}, {"seasonNumber": 3}, {"seasonNumber": 4}, {"seasonNumber": 5}, {"seasonNumber": 6}]},
+  {"title": "The Office (IN)", "year": 2019, "tvdbId": 366061, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}, {"seasonNumber": 2}]},
+  {"title": "The Office (FI)", "year": 2017, "tvdbId": 324675, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}, {"seasonNumber": 2}, {"seasonNumber": 3}]},
+  {"title": "The Office (CA) (2012)", "year": 2012, "tvdbId": 273261, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}]},
+  {"title": "The Office (CA)", "year": 2006, "tvdbId": 252732, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}]},
+  {"title": "The Office (US)", "year": 2005, "tvdbId": 73244, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}, {"seasonNumber": 2}, {"seasonNumber": 3}, {"seasonNumber": 4}, {"seasonNumber": 5}, {"seasonNumber": 6}, {"seasonNumber": 7}, {"seasonNumber": 8}, {"seasonNumber": 9}]},
+  {"title": "The Office (1995)", "year": 1995, "tvdbId": 77470, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}]},
+  {"title": "Die Kantoor", "year": 2026, "tvdbId": 473036, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}]},
+  {"title": "The Office (MX) La Oficina", "year": 2026, "tvdbId": 469462, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}]},
+  {"title": "The Naked Office", "year": 2010, "tvdbId": 103541, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}]},
+  {"title": "The Office Games", "year": 2023, "tvdbId": 440886, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}]},
+  {"title": "The 1970s Office", "year": 2004, "tvdbId": 75330, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}]},
+  {"title": "The Secret Office", "year": 2017, "tvdbId": 406815, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}]},
+  {"title": "The Office Movers", "year": 2024, "tvdbId": 454908, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}, {"seasonNumber": 2}]},
+  {"title": "The Office Canteen", "year": 2021, "tvdbId": 409693, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}, {"seasonNumber": 2}]},
+  {"title": "The Queen of Office", "year": 2013, "tvdbId": 268341, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}]},
+  {"title": "Out of Office (BE)", "year": 2022, "tvdbId": 428892, "seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}]}
+]

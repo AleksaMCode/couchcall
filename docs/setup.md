@@ -205,17 +205,18 @@ n8n runs the workflow that handles each message. The relay posts every accepted 
 }
 ```
 
-The workflow asks a model, through [OpenRouter](https://openrouter.ai/), which film the message means. It then looks the film up in Radarr, adds it, and replies in the chat. It is kept in this repository as `n8n/workflows/request.json`.
+The workflow asks a model, through [OpenRouter](https://openrouter.ai/), which film, season or episode the message means. It then looks it up in Radarr or Sonarr, adds it, starts the search, and replies in the chat. It is kept in this repository as `n8n/workflows/request.json`.
 
 1. Open n8n and create the owner account. It exists only on this server.
 2. Create an API key at [openrouter.ai](https://openrouter.ai/) and add a little credit. Each request costs a fraction of a cent with the default model.
-3. In n8n, create these five credentials. **The names must match exactly**: the workflow finds its credentials by name when it is imported.
+3. In n8n, create these six credentials. **The names must match exactly**: the workflow finds its credentials by name when it is imported.
 
    | Credential name | Credential type | Values |
    | --- | --- | --- |
    | `Couchcall webhook secret` | Header Auth | Name: `X-Couchcall-Secret`. Value: `N8N_WEBHOOK_SECRET` from `.env` |
    | `OpenRouter` | OpenRouter | API Key: the key from OpenRouter |
    | `Radarr API key` | Header Auth | Name: `X-Api-Key`. Value: Radarr's API key (Radarr > Settings > General) |
+   | `Sonarr API key` | Header Auth | Name: `X-Api-Key`. Value: Sonarr's API key (Sonarr > Settings > General) |
    | `Valkey` | Redis | Host: `valkey`. Port: `6379`. Leave user and password empty |
    | `Couchcall bot` | Telegram API | Access Token: the bot token from BotFather. Leave Base URL as it is |
 
@@ -241,12 +242,22 @@ The workflow reads these settings from `.env`. The defaults fit the setup in thi
 | --- | --- |
 | `OPENROUTER_MODEL` | The model that reads each request. It must support structured outputs |
 | `MOVIES_ROOT` | Radarr's root folder for films |
-| `PROFILE_DEFAULT`, `PROFILE_4K` | Names of the two quality profiles from step 5 |
-| `LOCK_TTL_SECONDS` | How long a second request for the same film is refused |
+| `TV_ROOT` | Sonarr's root folder for shows |
+| `PROFILE_DEFAULT`, `PROFILE_4K` | Names of the two quality profiles from steps 5 and 6. Radarr and Sonarr must both have them |
+| `LOCK_TTL_SECONDS` | How long a second request for the same film, season or episode is refused |
 
 After changing one, apply it with `docker compose up -d n8n`.
 
-After an update of this repository, import the workflow again and publish it again. The import replaces the workflow in n8n, including any change made to it there.
+After an update of this repository:
+
+1. Recreate the containers, so n8n gets the settings the current workflow reads (for example `SONARR_URL`):
+
+   ```bash
+   mountpoint -q /media/rpi5 && docker compose up -d --build || echo "Drive not mounted: stack not started"
+   ```
+
+2. Compare the credentials in n8n with the table in step 3 above and create any that is missing, for example `Sonarr API key`.
+3. Import the workflow again and publish it again, with the two commands above. The import replaces the workflow in n8n, including any change made to it there.
 
 ## 11. Allow your chat and test the bot
 
@@ -275,17 +286,30 @@ The relay ignores every chat that is not listed in `ALLOWED_CHAT_IDS`, without r
    | A film already in the library | "<title> (<year>) is already in the library." |
    | A title shared by several films, for example "get me Dune" | "Several films match…", asking for the year |
    | The same with the year and "in 4K" | "Added <title> (<year>), up to 4K. Searching for a release." |
+   | A season, for example "get me Severance season 2" | "Added Severance (2022) season 2. Searching for a release." The show appears in Sonarr with only that season monitored |
+   | The same season again | "Severance (2022) season 2 was already requested a short while ago." |
+   | One episode, for example "get me Slow Horses S01E01" | "Added Slow Horses (2022) S01E01. Searching for a release." Only that episode is monitored |
+   | A show without a season, for example "get me Severance" | A reply asking for the season |
+   | A season the show does not have | "<show> (<year>) has no season <number>." |
    | "thanks" | A short reason why this is not a request |
    | A message from another Telegram account | No reply, and its chat ID in the relay log |
 
-Sending `/start` or `/help` returns a short usage hint and is not forwarded. TV shows are not handled yet: a TV request gets a reply saying so.
+Sending `/start` or `/help` returns a short usage hint and is not forwarded.
+
+A show that is new to Sonarr is added with nothing monitored except what was asked for. A season request also covers episodes of that season that have not aired yet: Sonarr fetches each one when it is released. A season that comes out later is not fetched until it is asked for. A show that is already in Sonarr keeps its quality profile, and the reply says so when the message asked for a different one.
 
 If something goes wrong:
 
 - **"Couchcall is unavailable right now."** The relay could not deliver the message to n8n, and its log says why. A status of 403 means the secret in the `Couchcall webhook secret` credential does not match `.env`; 404 means the workflow is not published.
 - **"Got it, looking…" and nothing after it.** The workflow failed part-way. Open **Executions** in n8n: the failed run shows the node that stopped and its error.
 - **"I couldn't reach the model…"** Check the OpenRouter key, its credit, and the model name in `OPENROUTER_MODEL`.
-- **"I couldn't reach Radarr."** Check the `Radarr API key` credential and that Radarr is running.
+- **"I couldn't reach Radarr."** or **"I couldn't reach Sonarr."** Check the `Radarr API key` or `Sonarr API key` credential and that the application is running.
+- **"Sonarr could not add…"** Sonarr refused the show. Check that `TV_ROOT` is a root folder in Sonarr, then read Sonarr's log (System > Logs).
+- **"I could not finish the request for…"** The show is in Sonarr, but a step after that failed before anything was searched for: Sonarr refused the change to what it monitors, or did not answer. Send the request again. If it keeps failing, Sonarr's log (System > Logs) says why. n8n does not mark this execution as failed, because the workflow handled the error and replied. Open **Executions** in n8n, find the run for your message among the successful ones, and look for the node that shows an error: that is the step that failed.
+- **"Sonarr no longer lists…"** The episode or season was there when the request was checked and gone a moment later, for example because the show was removed or refreshed in Sonarr meanwhile. Send the request again.
+- **"Sonarr could not mark the episodes of… as monitored…"** Sonarr accepted the change to the show and its season, then refused the change to the episodes. Nothing is searched for until the episodes are monitored. Send the request again, or turn monitoring on for the episodes in Sonarr; its log (System > Logs) says why it refused.
+- **"Sonarr is now monitoring…, but it could not start the search."** The show and the season or episode are set up in Sonarr; only the search was refused. Send the request again, or use the search icon next to the season or episode in Sonarr.
+- **"…I also couldn't reach Valkey to clear the request…"** Radarr or Sonarr refused the request, and Valkey failed right after. The request stays marked as made, so asking again is refused until `LOCK_TTL_SECONDS` has passed. To retry sooner, remove the marks once Valkey is running: `docker compose exec valkey valkey-cli --scan --pattern 'couchcall:req:*'` lists them, and `docker compose exec valkey valkey-cli del <key>` removes one.
 - **"I couldn't reach Valkey…"** Check the `Valkey` credential and that the `valkey` service is running. While Valkey cannot be reached at all, n8n keeps retrying for about 15 minutes before this reply is sent; a request made in that time continues by itself once Valkey is back.
 
 ## 12. Do not block boot when the drive is missing (recommended)

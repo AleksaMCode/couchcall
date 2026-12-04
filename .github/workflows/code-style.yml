@@ -26,3 +26,15 @@ jobs:
         with:
           version: v2.15
           working-directory: relay
+
+  workflow:
+    name: Workflow code formatting
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      # Prettier, with the version fixed in the Makefile and the settings in
+      # n8n/.prettierrc.json. The workflow files themselves are not checked
+      # here (n8n/.prettierignore): sync.js writes them, and the tests check
+      # that they match the code files.
+      - name: Check formatting
+        run: make fmt-check-workflow
