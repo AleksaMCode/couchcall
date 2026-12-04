@@ -12,14 +12,14 @@
 // here.
 //
 // This step also runs when a step since "Lock the show" failed, and when
-// "Check the episodes again" found nothing left to fetch, so that the next
-// request for the show does not have to wait for the key to expire. It passes
-// on whether the monitoring was done, and "Monitoring worked?" then continues
-// with the search or with the reply that fits.
+// "Check the episodes again" stopped the request with a reply of its own, so
+// that the next request for the show does not have to wait for the key to
+// expire. It passes on whether the monitoring was done, and "Monitoring
+// worked?" then continues with the search or with the reply that fits.
 //
 // A Valkey that does not answer is not a reason to stop the request: the key
 // expires by itself. So that is reported in the output instead of failing.
-// Output: { monitored: true or false, nothing_left: true or false, released:
+// Output: { monitored: true or false, stopped: true or false, released:
 // true or false }. "released" is false when the key was no longer this
 // request's, or when Valkey did not answer; release_error then says why.
 
@@ -35,10 +35,11 @@ const args = ['EVAL', REMOVE_IF_MINE, '1', lock.show_lock_key, lock.show_lock_to
 const command = `*${args.length}\r\n` + args.map((part) => `$${part.length}\r\n${part}\r\n`).join('');
 
 // A failed step hands over an item that describes its error. "Check the
-// episodes again" hands over its own item when there is nothing to monitor.
+// episodes again" hands over its own item, with its reply, when it stopped
+// the request.
 const items = $input.all().map((item) => item.json);
-const nothing_left = items.some((item) => item.recheck === 'done');
-const monitored = !items.some((item) => item.error !== undefined || (item.recheck && item.recheck !== 'ok'));
+const stopped = items.some((item) => item.recheck !== undefined && item.recheck !== 'ok');
+const monitored = !stopped && !items.some((item) => item.error !== undefined);
 
 const ask = () =>
   new Promise((resolve, reject) => {
@@ -64,10 +65,10 @@ let answer;
 try {
   answer = await ask();
 } catch (error) {
-  return [{ json: { monitored, nothing_left, released: false, release_error: error.message } }];
+  return [{ json: { monitored, stopped, released: false, release_error: error.message } }];
 }
 
 // ":1": the key was removed. ":0": it was not this request's any more.
-if (answer === ':1') return [{ json: { monitored, nothing_left, released: true } }];
-if (answer === ':0') return [{ json: { monitored, nothing_left, released: false } }];
-return [{ json: { monitored, nothing_left, released: false, release_error: `Unexpected answer from Valkey: ${answer}` } }];
+if (answer === ':1') return [{ json: { monitored, stopped, released: true } }];
+if (answer === ':0') return [{ json: { monitored, stopped, released: false } }];
+return [{ json: { monitored, stopped, released: false, release_error: `Unexpected answer from Valkey: ${answer}` } }];

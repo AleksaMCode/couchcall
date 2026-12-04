@@ -11,11 +11,13 @@
 // Whether the request is valid, and what it is called, was settled by "Choose
 // the episodes" and is not decided again here.
 // Output: { recheck: 'ok', episode_ids, command }, { recheck: 'done', reply }
-// when every wanted episode has a file by now, or { recheck: 'fail' } when
-// Sonarr no longer lists what was chosen.
+// when every wanted episode has a file by now, or { recheck: 'fail', reply }
+// when Sonarr no longer lists what was chosen. The reply is what the user is
+// told; nothing is changed in Sonarr in either of those two cases.
 
 const chosen = $('Choose the episodes').last().json;
 const request = $('Check request').first().json.request;
+const show = $('Pick the show').first().json.name;
 
 const episodes = $input
   .all()
@@ -23,16 +25,18 @@ const episodes = $input
   .filter((episode) => episode && episode.id && episode.seasonNumber === chosen.season);
 
 const done = [{ json: { recheck: 'done', reply: `${chosen.name} is already in the library.` } }];
-const fail = [{ json: { recheck: 'fail' } }];
+const fail = (what) => [
+  { json: { recheck: 'fail', reply: `Sonarr no longer lists ${what} of ${show} season ${chosen.season}. Ask again to retry.` } },
+];
 
 if (!chosen.whole_season) {
   const episode = episodes.find((candidate) => candidate.episodeNumber === request.episode);
-  if (!episode) return fail;
+  if (!episode) return fail(`episode ${request.episode}`);
   if (episode.hasFile) return done;
   return [{ json: { recheck: 'ok', episode_ids: [episode.id], command: { name: 'EpisodeSearch', episodeIds: [episode.id] } } }];
 }
 
-if (episodes.length === 0) return fail;
+if (episodes.length === 0) return fail('any episode');
 // Episodes that have not aired yet are included: they stay monitored, so
 // Sonarr fetches each one when it is released.
 const wanted = episodes.filter((episode) => !episode.hasFile).map((episode) => episode.id);

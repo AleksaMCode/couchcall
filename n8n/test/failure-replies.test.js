@@ -21,16 +21,16 @@ test('after the request lock is released, the reply names the step that failed',
 
   assert.equal(condition('Episode update failed?'), "={{ $('Monitor the episodes').isExecuted }}");
   assert.deepEqual(targets('Episode update failed?', 0), ['Reply: episodes not monitored']);
-  assert.deepEqual(targets('Episode update failed?', 1), ['Nothing left to fetch?']);
+  assert.deepEqual(targets('Episode update failed?', 1), ['Stopped by the check?']);
 
   assert.equal(
-    condition('Nothing left to fetch?'),
-    "={{ $('Unlock the show').isExecuted && $('Unlock the show').first().json.nothing_left === true }}",
+    condition('Stopped by the check?'),
+    "={{ $('Unlock the show').isExecuted && $('Unlock the show').first().json.stopped === true }}",
   );
-  assert.deepEqual(targets('Nothing left to fetch?', 0), ['Reply: nothing left to fetch']);
-  assert.deepEqual(targets('Nothing left to fetch?', 1), ['Reply: add failed']);
-  assert.deepEqual(targets('Reply: nothing left to fetch', 0), ['Send reply']);
-  assert.equal(reply('Reply: nothing left to fetch'), "={{ $('Check the episodes again').first().json.reply }}");
+  assert.deepEqual(targets('Stopped by the check?', 0), ['Reply: stopped by the check']);
+  assert.deepEqual(targets('Stopped by the check?', 1), ['Reply: add failed']);
+  assert.deepEqual(targets('Reply: stopped by the check', 0), ['Send reply']);
+  assert.equal(reply('Reply: stopped by the check'), "={{ $('Check the episodes again').first().json.reply }}");
 });
 
 test('the search starts only after "Monitor the episodes" worked', () => {
@@ -56,8 +56,17 @@ test('the reply for a lock that was not released covers the same cases', () => {
   const text = reply('Reply: lock not released');
   assert.match(text, /'start the search for'/);
   assert.match(text, /\$\('Monitor the episodes'\)\.isExecuted \? 'mark the episodes as monitored for'/);
-  assert.match(text, /: 'add'\)/);
-  assert.match(text, /nothing_left === true \? .* \+ ' is already in the library\. I'/);
+  assert.match(text, /app === 'Radarr' \? 'add' : 'finish the request for'\)/);
+  assert.match(text, /stopped === true \? \$\('Check the episodes again'\)\.first\(\)\.json\.reply \+ ' I'/);
+});
+
+test('"could not add" is only said about a film', () => {
+  // On the TV path the show is added long before these replies; a failed add
+  // of a show has a reply of its own.
+  const text = reply('Reply: add failed');
+  assert.match(text, /app === 'Radarr'\s+\? 'Radarr could not add '/);
+  assert.match(text, /: 'I could not finish the request for '/);
+  assert.match(reply('Reply: show not added'), /Sonarr/);
 });
 
 test('what is sent to Sonarr after the show lock comes from the fresh episode list', () => {

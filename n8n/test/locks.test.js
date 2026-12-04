@@ -141,28 +141,28 @@ const unlockShow = (net, input = [{ id: 1, monitored: true }]) =>
 
 test('show unlock: asks Valkey to remove the key only while it holds the token of this request', async () => {
   const net = fakeNet([':1\r\n']);
-  assert.deepEqual(await unlockShow(net), [{ monitored: true, nothing_left: false, released: true }]);
+  assert.deepEqual(await unlockShow(net), [{ monitored: true, stopped: false, released: true }]);
   const [evalCommand, script, keys, key, token] = parts(net.commands[0]);
   assert.deepEqual([evalCommand, keys, key, token], ['EVAL', '1', 'couchcall:show:7', 'token-of-this-request']);
   assert.match(script, /get', KEYS\[1\]\) == ARGV\[1\]/);
 });
 
 test('show unlock: reports a key that another request holds by now, and leaves it', async () => {
-  assert.deepEqual(await unlockShow(fakeNet([':0\r\n'])), [{ monitored: true, nothing_left: false, released: false }]);
+  assert.deepEqual(await unlockShow(fakeNet([':0\r\n'])), [{ monitored: true, stopped: false, released: false }]);
 });
 
 test('show unlock: after a failed monitoring step it still removes the key, and says the step failed', async () => {
   const net = fakeNet([':1\r\n']);
   const failed = [{ error: { message: 'connect ECONNREFUSED sonarr:8989' } }];
-  assert.deepEqual(await unlockShow(net, failed), [{ monitored: false, nothing_left: false, released: true }]);
+  assert.deepEqual(await unlockShow(net, failed), [{ monitored: false, stopped: false, released: true }]);
   assert.equal(net.commands.length, 1);
 });
 
 test('show unlock: a Valkey that does not answer properly does not stop the request', async () => {
   const [closed] = await unlockShow(fakeNet(['close']));
-  assert.deepEqual(closed, { monitored: true, nothing_left: false, released: false, release_error: 'Valkey closed the connection before answering' });
+  assert.deepEqual(closed, { monitored: true, stopped: false, released: false, release_error: 'Valkey closed the connection before answering' });
   const [refused] = await unlockShow(fakeNet(['error']), [{ error: {} }]);
-  assert.deepEqual(refused, { monitored: false, nothing_left: false, released: false, release_error: 'connection refused' });
+  assert.deepEqual(refused, { monitored: false, stopped: false, released: false, release_error: 'connection refused' });
   const [odd] = await unlockShow(fakeNet(['-ERR unknown command\r\n']));
   assert.equal(odd.monitored, true);
   assert.match(odd.release_error, /Unexpected answer from Valkey/);
@@ -179,9 +179,9 @@ test('show unlock: runs after the monitoring steps whether they worked or not', 
   assert.deepEqual(targets('Monitoring worked?', 1), ['Release the lock']);
 });
 
-test('show unlock: nothing left to fetch is passed on, and is not taken for finished monitoring', async () => {
+test('show unlock: a request stopped by the check is passed on, and is not taken for finished monitoring', async () => {
   const [done] = await unlockShow(fakeNet([':1\r\n']), [{ recheck: 'done', reply: 'x' }]);
-  assert.deepEqual(done, { monitored: false, nothing_left: true, released: true });
-  const [failed] = await unlockShow(fakeNet([':1\r\n']), [{ recheck: 'fail' }]);
-  assert.deepEqual(failed, { monitored: false, nothing_left: false, released: true });
+  assert.deepEqual(done, { monitored: false, stopped: true, released: true });
+  const [failed] = await unlockShow(fakeNet([':1\r\n']), [{ recheck: 'fail', reply: 'y' }]);
+  assert.deepEqual(failed, { monitored: false, stopped: true, released: true });
 });

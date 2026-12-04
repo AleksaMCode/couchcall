@@ -22,6 +22,7 @@ const recheck = async ({ episode = null, episodes = season() } = {}) => {
     input: episodes,
     nodes: {
       'Check request': [{ request: { season: 2, episode } }],
+      'Pick the show': [{ name: 'Severance (2022)' }],
       'Choose the episodes': [{ state: 'ok', name, series_id: 7, season: 2, whole_season: !episode }],
     },
   });
@@ -66,9 +67,15 @@ test('one episode: imported while waiting, nothing is left to fetch', async () =
   });
 });
 
-test('what was chosen is no longer listed: the request fails instead of guessing', async () => {
-  assert.deepEqual(await recheck({ episodes: [{}] }), { recheck: 'fail' });
-  assert.deepEqual(await recheck({ episode: 9 }), { recheck: 'fail' });
+test('what was chosen is no longer listed: the request stops, and the reply says why', async () => {
+  assert.deepEqual(await recheck({ episodes: [{}] }), {
+    recheck: 'fail',
+    reply: 'Sonarr no longer lists any episode of Severance (2022) season 2. Ask again to retry.',
+  });
+  assert.deepEqual(await recheck({ episode: 9 }), {
+    recheck: 'fail',
+    reply: 'Sonarr no longer lists episode 9 of Severance (2022) season 2. Ask again to retry.',
+  });
 });
 
 test('episodes of other seasons in the list are ignored', async () => {
