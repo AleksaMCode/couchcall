@@ -1,0 +1,70 @@
+package config
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func env(values map[string]string) func(string) string {
+	return func(key string) string { return values[key] }
+}
+
+func valid() map[string]string {
+	return map[string]string{
+		"TELEGRAM_TOKEN":     "token",
+		"ALLOWED_CHAT_IDS":   "123, -456",
+		"N8N_WEBHOOK_URL":    "http://n8n:5678/webhook/couchcall",
+		"N8N_WEBHOOK_SECRET": "secret",
+	}
+}
+
+func TestLoadValid(t *testing.T) {
+	cfg, err := Load(env(valid()))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	want := Config{
+		TelegramToken:  "token",
+		AllowedChatIDs: []int64{123, -456},
+		WebhookURL:     "http://n8n:5678/webhook/couchcall",
+		WebhookSecret:  "secret",
+	}
+	if !reflect.DeepEqual(cfg, want) {
+		t.Errorf("got %+v, want %+v", cfg, want)
+	}
+}
+
+func TestLoadEmptyAllowlistIsValid(t *testing.T) {
+	values := valid()
+	values["ALLOWED_CHAT_IDS"] = ""
+	cfg, err := Load(env(values))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(cfg.AllowedChatIDs) != 0 {
+		t.Errorf("got %v, want no chat IDs", cfg.AllowedChatIDs)
+	}
+}
+
+func TestLoadReportsEveryProblem(t *testing.T) {
+	_, err := Load(env(map[string]string{"ALLOWED_CHAT_IDS": "abc"}))
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	for _, want := range []string{"TELEGRAM_TOKEN", "N8N_WEBHOOK_URL", "N8N_WEBHOOK_SECRET", `"abc"`} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not mention %s", err, want)
+		}
+	}
+}
+
+func TestLoadRejectsBadURL(t *testing.T) {
+	for _, bad := range []string{"n8n:5678/webhook", "ftp://n8n/webhook", "http://"} {
+		values := valid()
+		values["N8N_WEBHOOK_URL"] = bad
+		if _, err := Load(env(values)); err == nil {
+			t.Errorf("URL %q was accepted", bad)
+		}
+	}
+}

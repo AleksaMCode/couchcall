@@ -35,3 +35,5 @@ go.work
 go.work.sum
 
 docs/DESIGN.md
+# Local build output
+relay/bin/

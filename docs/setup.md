@@ -1,6 +1,9 @@
-# Setup: media stack
+# Setup
 
-Follow these steps once on the server, in order. At the end, a film and a season added by hand in Radarr and Sonarr download and appear in Plex.
+Follow these steps once on the server, in order. At the end:
+
+- a film and a season added by hand in Radarr and Sonarr download and appear in Plex;
+- a message sent to your Telegram bot reaches n8n and gets a "Got it" reply.
 
 Replace `<server>` with the server's address on your network. Menu names can differ slightly between app versions.
 
@@ -41,7 +44,15 @@ Check that it is in place; the output must show `/media/rpi5`:
 systemctl show docker.service -p RequiresMountsFor
 ```
 
-## 2. Start the stack
+## 2. Create the Telegram bot
+
+1. In Telegram, open a chat with **@BotFather** and send `/newbot`.
+2. Choose a display name and a username (the username must end in `bot`).
+3. BotFather replies with a **token**. Keep it private: anyone who has it controls the bot. You need it in the next step.
+
+Use this token only here. Telegram allows one receiver per token, so a second program polling with the same token makes both fail.
+
+## 3. Configure and start the stack
 
 ```bash
 git clone https://github.com/AleksaMCode/couchcall.git
@@ -49,16 +60,31 @@ cd couchcall
 cp .env.example .env
 ```
 
-Check the values in `.env` (the defaults match this server), then:
+Edit `.env`:
+
+| Setting | Value |
+| --- | --- |
+| `TELEGRAM_TOKEN` | the token from BotFather |
+| `ALLOWED_CHAT_IDS` | leave empty for now; step 11 fills it in |
+| `N8N_WEBHOOK_SECRET` | a long random string |
+| `N8N_ENCRYPTION_KEY` | another long random string; never change it later, or n8n can no longer read its saved credentials |
+
+Run this twice to generate the two random strings:
 
 ```bash
-mountpoint -q /media/rpi5 && docker compose up -d || echo "Drive not mounted: stack not started"
+openssl rand -hex 32
+```
+
+The remaining values (user IDs, drive path, ports) default to this server's setup. Then start everything:
+
+```bash
+mountpoint -q /media/rpi5 && docker compose up -d --build || echo "Drive not mounted: stack not started"
 docker compose ps
 ```
 
-Always start the stack by hand this way, with the mount check in front. All four services should show as running. If qBittorrent fails with "bind source path does not exist", the `torrents` folder from step 1 is missing.
+Always start the stack by hand this way, with the mount check in front. All seven services should show as running. If Compose stops with "set ... in .env", that setting is still empty. If qBittorrent fails with "bind source path does not exist", the `torrents` folder from step 1 is missing.
 
-Each app's port comes from `.env`. The table shows the defaults; if you changed a value, use yours.
+Each web UI's port comes from `.env`. The table shows the defaults; if you changed a value, use yours.
 
 | App | Address | Port setting in `.env` |
 | --- | --- | --- |
@@ -66,13 +92,16 @@ Each app's port comes from `.env`. The table shows the defaults; if you changed 
 | Prowlarr | `http://<server>:9696` | `PROWLARR_PORT` |
 | Radarr | `http://<server>:7878` | `RADARR_PORT` |
 | Sonarr | `http://<server>:8989` | `SONARR_PORT` |
+| n8n | `http://<server>:5678` | `N8N_PORT` |
+
+The relay and Valkey have no web UI and publish no ports.
 
 These settings behave differently when the apps talk to each other inside Docker:
 
 - `QBT_WEBUI_PORT` also changes the port qBittorrent listens on inside its container. Radarr and Sonarr must connect to that same value.
-- `PROWLARR_PORT`, `RADARR_PORT` and `SONARR_PORT` only change the port on the server. Between containers these apps always use 9696, 7878 and 8989.
+- `PROWLARR_PORT`, `RADARR_PORT`, `SONARR_PORT` and `N8N_PORT` only change the port on the server. Between containers these apps always use 9696, 7878, 8989 and 5678.
 
-## 3. qBittorrent
+## 4. qBittorrent
 
 1. Get the temporary password:
 
@@ -93,7 +122,7 @@ These settings behave differently when the apps talk to each other inside Docker
    | `movies` | `/data/torrents/movies` |
    | `tv` | `/data/torrents/tv` |
 
-## 4. Radarr
+## 5. Radarr
 
 1. Open Radarr. It asks you to set up authentication first: choose Forms, and a username and password.
 2. **Settings > Media Management > Root Folders > Add Root Folder**: `/data/Media/Films`.
@@ -113,9 +142,9 @@ These settings behave differently when the apps talk to each other inside Docker
    Drag the qualities so higher resolutions are above lower ones. The names must match exactly; the bot will look the profiles up by name.
 5. **Settings > Quality**: set a maximum size for each quality you ticked. Sizes are in MB per minute of runtime. As a guide, 100 MB per minute allows a two-hour film of about 12 GB.
 6. **Settings > Media Management**: before importing, set the folder and file naming to match how `Films` is organised today, so new films look like the existing ones.
-7. **Settings > General**: note the **API Key**. Prowlarr needs it in step 6.
+7. **Settings > General**: note the **API Key**. Prowlarr needs it in step 7.
 
-## 5. Sonarr
+## 6. Sonarr
 
 Same as Radarr, with these differences:
 
@@ -126,7 +155,7 @@ Same as Radarr, with these differences:
 5. **Settings > Media Management**: set the season folder format to match the existing library (`Season {season}` gives "Season 1", `Season {season:00}` gives "Season 01").
 6. Note the **API Key** under Settings > General.
 
-## 6. Prowlarr
+## 7. Prowlarr
 
 1. Open Prowlarr and set up authentication as with the others.
 2. **Indexers > Add Indexer**: add the public trackers you want. If one fails with a Cloudflare error, skip it for now.
@@ -139,7 +168,7 @@ Same as Radarr, with these differences:
 4. **Settings > Apps > + > Sonarr**: the same with `http://sonarr:8989` and Sonarr's key.
 5. In Radarr and Sonarr, **Settings > Indexers** should now list the indexers from Prowlarr.
 
-## 7. Import the existing library
+## 8. Import the existing library
 
 This tells Radarr and Sonarr what is already on the drive, so they do not download it again. It does not move or rename existing files.
 
@@ -148,7 +177,7 @@ This tells Radarr and Sonarr what is already on the drive, so they do not downlo
 
 With Monitor set to None, nothing is downloaded or upgraded for the existing library.
 
-## 8. Test by hand
+## 9. Test the media stack by hand
 
 1. **Radarr > Movies > Add New**: search for a film you do not have. Root folder `/data/Media/Films`, profile `Couchcall-1080p`, tick "Start search for missing movie". Add.
 2. **Radarr > Activity > Queue**: the download appears. It also shows in qBittorrent under the `movies` category.
@@ -163,7 +192,60 @@ ls -i "/media/rpi5/torrents/movies/<download folder>/<file>" "/media/rpi5/Media/
 
 If Plex does not pick up new files by itself, add **Settings > Connect > Plex Media Server** in Radarr and Sonarr, with a path mapping from `/data/Media` to `/media/rpi5/Media`.
 
-## 9. Do not block boot when the drive is missing (recommended)
+## 10. n8n
+
+The relay posts every accepted Telegram message to `http://n8n:5678/webhook/couchcall`, with the shared secret in a header named `X-Couchcall-Secret`. This step creates a minimal workflow that receives those messages, to prove the path works.
+
+1. Open n8n and create the owner account. It exists only on this server.
+2. Create a new workflow and add a **Webhook** node:
+   - HTTP Method: `POST`
+   - Path: `couchcall`
+   - Authentication: **Header Auth**. Create a new credential with Name `X-Couchcall-Secret` and Value set to `N8N_WEBHOOK_SECRET` from `.env`.
+   - Respond: **Immediately**
+3. Save the workflow and **activate** it. Only an active workflow listens on the `/webhook/` address; the "test URL" shown in the node is a different address that the relay does not use.
+
+The message arrives in the node's output under `body`:
+
+```json
+{
+  "chat_id": 123456789,
+  "message_id": 42,
+  "text": "get me Dune Part Two",
+  "from": "AM"
+}
+```
+
+## 11. Allow your chat and test the bot
+
+The relay ignores every chat that is not listed in `ALLOWED_CHAT_IDS`, without replying. It logs the chat ID of each message it ignores, which is how you find yours.
+
+1. Send any message to your bot in Telegram. It does not answer.
+2. Read the chat ID from the relay's log:
+
+   ```bash
+   docker compose logs relay | grep chat_id
+   ```
+
+3. Put that number in `.env` as `ALLOWED_CHAT_IDS` (several IDs are separated by commas), then apply it:
+
+   ```bash
+   docker compose up -d relay
+   ```
+
+4. Send the bot a message again, for example "get me Dune Part Two". Check each of these:
+
+   | Check | Expected |
+   | --- | --- |
+   | Reply in Telegram | "Got it, looking…" |
+   | n8n > Executions | one new execution containing your message |
+   | A message from another Telegram account | no reply, and its chat ID in the relay log |
+   | With the n8n workflow deactivated | "Couchcall is unavailable right now. Try again later." |
+
+Sending `/start` or `/help` returns a short usage hint and is not forwarded.
+
+If the reply is "unavailable" while the workflow is active, the relay log says why. A status of 403 means the secret in the n8n credential does not match `.env`; 404 means the workflow is not active or the path is not `couchcall`.
+
+## 12. Do not block boot when the drive is missing (recommended)
 
 Without `nofail`, a boot with the drive unplugged can stop in emergency mode, which on a headless server means no SSH. Stop Plex and the stack so nothing is using the drive:
 
@@ -192,7 +274,7 @@ mountpoint -q /media/rpi5 && docker compose up -d || echo "Drive not mounted: st
 docker compose ps
 ```
 
-Then reboot once and confirm that the drive is mounted and all four services are running again:
+Then reboot once and confirm that the drive is mounted and all seven services are running again:
 
 ```bash
 findmnt /media/rpi5
@@ -203,9 +285,9 @@ docker compose ps
 
 ```bash
 docker compose ps                 # what is running
-docker compose logs -f radarr     # follow one app's log
-docker compose pull && docker compose up -d   # update the images
+docker compose logs -f relay      # follow one service's log
+docker compose pull && docker compose up -d --build   # update the images and rebuild the relay
 docker compose down               # stop everything (settings are kept)
 ```
 
-App settings are stored in Docker named volumes (`couchcall_radarr-config` and so on). `docker compose down -v` deletes them; do not use `-v` unless you want to start from scratch.
+App settings, n8n workflows and credentials are stored in Docker named volumes (`couchcall_radarr-config`, `couchcall_n8n-data` and so on). `docker compose down -v` deletes them; do not use `-v` unless you want to start from scratch.

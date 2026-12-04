@@ -1,0 +1,51 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  relay:
+    name: Relay unit tests
+    runs-on: ubuntu-26.04
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: relay/go.mod
+          cache-dependency-path: relay/go.sum
+      - name: Test
+        id: test
+        run: go test -race -covermode=atomic -coverprofile=coverage.txt ./...
+
+      # - name: Upload coverage to Codecov
+      #   if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+      #   uses: codecov/codecov-action@v7
+      #   with:
+      #     token: ${{ secrets.CODECOV_TOKEN }}
+      #     files: relay/coverage.txt
+      #     disable_search: true
+      #     fail_ci_if_error: true
+
+  stack:
+    name: Compose file and relay image
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate compose.yaml
+        # .env.example leaves the secrets empty on purpose, so placeholder
+        # values are supplied here just to check the file's syntax.
+        env:
+          TELEGRAM_TOKEN: placeholder
+          N8N_WEBHOOK_SECRET: placeholder
+          N8N_ENCRYPTION_KEY: placeholder
+        run: docker compose --env-file .env.example config --quiet
+      - name: Build the relay image
+        run: docker build ./relay
