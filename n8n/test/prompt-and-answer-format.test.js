@@ -51,3 +51,11 @@ test('the instructions refuse several seasons or episodes of one show', async ()
   assert.match(instructions, /more than one season or more than one episode of the same show/);
   assert.match(instructions, /Never pick one of them and drop the rest/);
 });
+
+test('the instructions put "unsupported" before the rule for a show without a season', async () => {
+  const instructions = (await build('x')).messages[0].content;
+  const unsupportedFirst = instructions.indexOf('"unsupported" comes first');
+  const noSeason = instructions.indexOf('Otherwise, a message that asks for one show and names no season and no episode is still "download"');
+  assert.ok(unsupportedFirst > 0 && noSeason > unsupportedFirst);
+  assert.match(instructions, /whether or not it names a season \("episodes 3 and 4 of Severance"\)/);
+});
