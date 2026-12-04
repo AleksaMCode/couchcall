@@ -18,11 +18,8 @@ const pollTimeout = 30 * time.Second
 // to h until ctx is cancelled. All connections are outbound.
 func Run(ctx context.Context, token string, h *Handler, log *slog.Logger) error {
 	b, err := tele.NewBot(tele.Settings{
-		Token: token,
-		Poller: &tele.LongPoller{
-			Timeout:        pollTimeout,
-			AllowedUpdates: []string{"message"},
-		},
+		Token:  token,
+		Poller: newBackoffPoller(ctx, pollTimeout, []string{"message"}, log),
 		OnError: func(err error, _ tele.Context) {
 			log.Error("telegram error", "error", err)
 		},
