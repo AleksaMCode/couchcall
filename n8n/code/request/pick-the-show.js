@@ -59,11 +59,24 @@ if (!wanted.edition && !candidates.some(sameTitle)) {
 }
 let matches = candidates.filter(sameTitle);
 if (wanted.edition) matches = matches.filter((show) => split(show.title).edition === wanted.edition);
-// The year given with the request, or else the one written in its title. A
-// show matches by its own year or by the year in its title: TVDB's "Doctor Who
-// (2023)" has 2024 as its year.
+// A show has two years: its own, and sometimes one in its title, and they can
+// differ: TVDB's "Doctor Who (2023)" has 2024 as its year. Shows that match
+// the first way are used; only when there are none, the ones that match the
+// other way. A year given with the request is compared with the show's own
+// year first, so that the show of that year is not made ambiguous by another
+// one that merely has the year in its title. A year written in the request's
+// title is compared with the titles first, because that is where it was
+// written.
+const ownYear = (wantedYear) => (show) => show.year === wantedYear;
+const titleYear = (wantedYear) => (show) => split(show.title).year === wantedYear;
+const ofYear = (shows, wantedYear, fromTitle) => {
+  const [first, second] = fromTitle ? [titleYear, ownYear] : [ownYear, titleYear];
+  const preferred = shows.filter(first(wantedYear));
+  return preferred.length > 0 ? preferred : shows.filter(second(wantedYear));
+};
+// The year given with the request, or else the one written in its title.
 const year = request.year ?? wanted.year;
-if (year) matches = matches.filter((show) => show.year === year || split(show.title).year === year);
+if (year) matches = ofYear(matches, year, !request.year);
 
 if (matches.length === 0) {
   const closest = candidates.slice(0, 3).map(label).join(', ');
@@ -79,12 +92,12 @@ if (matches.length > 1) {
   // Only an addition that leaves exactly one of these shows is suggested: a
   // year, or else a country, or else both. What the request already says
   // cannot be changed by adding to it.
-  const narrowed = (edition, byYear) =>
-    matches.filter(
-      (show) =>
-        (!edition || split(show.title).edition === edition) &&
-        (!byYear || show.year === byYear || split(show.title).year === byYear),
-    );
+  // A suggested year is sent as a year of its own, so it is compared the way
+  // such a year is.
+  const narrowed = (edition, byYear) => {
+    const ofEdition = matches.filter((show) => !edition || split(show.title).edition === edition);
+    return byYear ? ofYear(ofEdition, byYear, false) : ofEdition;
+  };
   const options = [];
   for (const show of matches) {
     const edition = wanted.edition ? null : split(show.title).edition;

@@ -180,3 +180,26 @@ test('several shows in a real lookup: every suggested example selects one show',
     assert.equal(again.ok, true, `${reply} -> ${again.reply}`);
   }
 });
+
+test('a year given with the request picks the show of that year before one with the year in its title', async () => {
+  const shows = [
+    { title: 'Example', year: 2023 },
+    { title: 'Example (2023)', year: 2024 },
+  ];
+  const picked = async (request) => {
+    const [out] = await runNode(FILE, {
+      input: shows.map((show, index) => ({ tvdbId: index + 1, seasons: [], ...show })),
+      nodes: { 'Check request': [{ request: { year: null, season: 1, episode: null, ...request } }] },
+    });
+    return out.ok ? out.show.title : out.reply;
+  };
+  assert.equal(await picked({ title: 'Example', year: 2023 }), 'Example');
+  assert.equal(await picked({ title: 'Example', year: 2024 }), 'Example (2023)');
+  // Written in the title, the year is looked for in the titles first.
+  assert.equal(await picked({ title: 'Example (2023)' }), 'Example (2023)');
+  // Without any year both match, and each suggested year selects one show.
+  assert.equal(
+    await picked({ title: 'Example' }),
+    'Several shows match "Example" (2023, 2024). Add the year, for example "Example 2023 season 1".',
+  );
+});
