@@ -5,6 +5,10 @@
 // the bot for, such as a new episode of a monitored season after the note has
 // expired, and the connection test belongs to no request either. Those go to
 // the first chat on the allowlist. With no chat at all, nothing is sent.
+//
+// This step runs only after "Who asked?" has read Valkey. A failed read stops
+// the workflow there, so a message for one chat never goes to another just
+// because the note could not be read.
 // Output: { send: true, chat_id, text } or { send: false }.
 
 const settings = $('Settings').first().json;

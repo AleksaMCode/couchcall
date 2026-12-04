@@ -1,6 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { test } = require('node:test');
 const { runNode } = require('./helpers');
 
@@ -39,4 +41,15 @@ test('with no chat at all, nothing is sent', async () => {
   for (const allowed of ['', null, 'abc', ' , ']) {
     assert.deepEqual(await address({ allowed }), { send: false });
   }
+});
+
+test('a failed read of the note stops the workflow instead of using the first allowed chat', () => {
+  const file = path.join(__dirname, '..', 'workflows', 'events.json');
+  const workflow = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const lookup = workflow.nodes.find((node) => node.name === 'Who asked?');
+  // With onError set, the step would pass an item without the note on, and
+  // the message for the chat that asked would go to the fallback chat.
+  assert.equal(lookup.onError, undefined);
+  // A key that does not exist must still reach "Address the message".
+  assert.equal(lookup.alwaysOutputData, true);
 });

@@ -361,6 +361,7 @@ If something goes wrong:
 - **Test fails with a 403.** The value of the `X-Couchcall-Secret` header does not match `N8N_WEBHOOK_SECRET` in `.env`.
 - **Test fails with a 404.** The events workflow is not published. Run the publish command for `couchcallEvents` from step 10.
 - **Test succeeds, but no message arrives.** `ALLOWED_CHAT_IDS` is empty, or n8n was not recreated after it was set: run `docker compose up -d n8n`. Otherwise open **Executions** of **Couchcall: events** in n8n.
+- **A message about a download arrives late, or not at all.** Before sending, the workflow reads from Valkey which chat asked. While Valkey cannot be reached, the message waits and is sent once Valkey is back. If Valkey stays away for about 15 minutes, the run fails and shows under **Executions** of **Couchcall: events**; the message is then lost rather than sent to another chat. The download itself is not affected. Check that the `valkey` service is running.
 - **Messages go to the wrong chat.** They go to the first chat in `ALLOWED_CHAT_IDS` whenever Valkey holds no note for that film or show, for example when it was requested before this step was set up.
 
 ## 13. Do not block boot when the drive is missing (recommended)
