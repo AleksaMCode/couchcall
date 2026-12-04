@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Go 1.27.4](https://img.shields.io/badge/go-1.27.4-00ADD8.svg?logo=go)](https://go.dev/dl/)
-[![Code style: golangci-lint](<https://img.shields.io/badge/code%20style%20(go)-golangci--lint-00ADD8.svg>)](https://golangci-lint.run/)
+[![Code style: golangci-lint](<https://img.shields.io/badge/code%20style%20-golangci--lint-00ADD8.svg>)](https://golangci-lint.run/)
 [![N8N 3.4.3](https://img.shields.io/badge/n8n-3.4.3-EA4B71.svg?logo=n8n)](https://n8n.io/)
 ![Tests](https://github.com/AleksaMCode/couchcall/actions/workflows/tests.yml/badge.svg?branch=main)
 [![Code coverage](https://codecov.io/gh/AleksaMCode/couchcall/graph/badge.svg)](https://codecov.io/gh/AleksaMCode/couchcall)
