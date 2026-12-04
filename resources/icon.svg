@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Couchcall icon: a couch sending a message with a play symbol">
+  <rect width="512" height="512" rx="112" fill="#1E1B3A"/>
+  <!-- message bubble with play symbol -->
+  <path d="M212 62h152a40 40 0 0 1 40 40v64a40 40 0 0 1-40 40h-84l-52 44 8-44h-24a40 40 0 0 1-40-40v-64a40 40 0 0 1 40-40z" fill="#FFF4E0"/>
+  <path d="M268 102v64l54-32z" fill="#FF6B4A" stroke="#FF6B4A" stroke-width="10" stroke-linejoin="round"/>
+  <!-- couch -->
+  <g transform="translate(0 78)">
+    <rect x="150" y="346" width="22" height="28" rx="6" fill="#FFF4E0"/>
+    <rect x="340" y="346" width="22" height="28" rx="6" fill="#FFF4E0"/>
+    <rect x="136" y="196" width="240" height="120" rx="30" fill="#FF6B4A"/>
+    <rect x="140" y="288" width="232" height="64" rx="16" fill="#FF8A6E"/>
+    <rect x="96" y="250" width="62" height="102" rx="26" fill="#E0492B"/>
+    <rect x="354" y="250" width="62" height="102" rx="26" fill="#E0492B"/>
+  </g>
+</svg>

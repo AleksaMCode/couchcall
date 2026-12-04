@@ -1,0 +1,92 @@
+# Couchcall: the media stack.
+# Plex is not here on purpose: it should already run natively on the server.
+# Setup steps for each web UI are in docs/setup.md.
+
+name: couchcall
+
+x-common-env: &common-env
+  PUID: ${PUID:?set PUID in .env}
+  PGID: ${PGID:?set PGID in .env}
+  TZ: ${TZ:?set TZ in .env}
+
+services:
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    environment:
+      <<: *common-env
+      # The Web UI port must be the same number inside and outside the
+      # container, or the Web UI rejects requests.
+      WEBUI_PORT: ${QBT_WEBUI_PORT:?set QBT_WEBUI_PORT in .env}
+      TORRENTING_PORT: ${QBT_TORRENT_PORT:?set QBT_TORRENT_PORT in .env}
+    volumes:
+      - qbittorrent-config:/config
+      # create_host_path is off so Docker never creates this folder itself and
+      # the container fails if it is missing. This does NOT prove the folder
+      # is on the media drive: Docker cannot check which filesystem holds it.
+      # That guarantee comes from making docker.service depend on the mount
+      # (required step in docs/setup.md).
+      - type: bind
+        source: ${DATA_ROOT:?set DATA_ROOT in .env}/torrents
+        target: /data/torrents
+        bind:
+          create_host_path: false
+    ports:
+      - ${QBT_WEBUI_PORT}:${QBT_WEBUI_PORT}
+      - ${QBT_TORRENT_PORT}:${QBT_TORRENT_PORT}
+      - ${QBT_TORRENT_PORT}:${QBT_TORRENT_PORT}/udp
+    restart: unless-stopped
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    environment:
+      <<: *common-env
+    volumes:
+      - prowlarr-config:/config
+    ports:
+      - ${PROWLARR_PORT:-9696}:9696
+    restart: unless-stopped
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    environment:
+      <<: *common-env
+    volumes:
+      - radarr-config:/config
+      # The whole drive as one mount, so a finished download can be
+      # hardlinked from /data/torrents into /data/Media.
+      - type: bind
+        source: ${DATA_ROOT}
+        target: /data
+        bind:
+          create_host_path: false
+    ports:
+      - ${RADARR_PORT:-7878}:7878
+    depends_on:
+      - qbittorrent
+      - prowlarr
+    restart: unless-stopped
+
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    environment:
+      <<: *common-env
+    volumes:
+      - sonarr-config:/config
+      - type: bind
+        source: ${DATA_ROOT}
+        target: /data
+        bind:
+          create_host_path: false
+    ports:
+      - ${SONARR_PORT:-8989}:8989
+    depends_on:
+      - qbittorrent
+      - prowlarr
+    restart: unless-stopped
+
+# App settings and databases. Named volumes live in Docker's own storage on the SSD.
+volumes:
+  qbittorrent-config:
+  prowlarr-config:
+  radarr-config:
+  sonarr-config:
