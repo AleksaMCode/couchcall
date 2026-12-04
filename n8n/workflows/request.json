@@ -948,6 +948,40 @@
     },
     {
       "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dc74a051-f999-4920-b672-0fa33ac21f9c",
+              "leftValue": "={{ $('Get the episodes again').isExecuted && !$('Check the episodes again').isExecuted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        7380,
+        820
+      ],
+      "id": "834fdbd3-24cb-48b0-a643-87c52ed83316",
+      "name": "Episode read failed?"
+    },
+    {
+      "parameters": {
         "assignments": {
           "assignments": [
             {
@@ -999,7 +1033,7 @@
             {
               "id": "1533c228-86c5-5333-a320-d7ed7eb91469",
               "name": "reply",
-              "value": "={{ $('Unlock the show').isExecuted && $('Unlock the show').first().json.stopped === true ? $('Check the episodes again').first().json.reply + ' I' : $('Lock the request').first().json.app + ' could not ' + ($('Start the search').isExecuted ? 'start the search for' : $('Monitor the episodes').isExecuted ? 'mark the episodes as monitored for' : $('Lock the request').first().json.app === 'Radarr' ? 'add' : 'finish the request for') + ' ' + $('Lock the request').first().json.name + '. I also' }} couldn't reach Valkey to clear the request, so asking again may be refused for up to {{ Math.ceil($('Settings').first().json.lock_ttl / 60) }} minutes.",
+              "value": "={{ $('Unlock the show').isExecuted && $('Unlock the show').first().json.stopped === true ? $('Check the episodes again').first().json.reply + ' I' : $('Lock the request').first().json.app + ' could not ' + ($('Start the search').isExecuted ? 'start the search for' : $('Monitor the episodes').isExecuted ? 'mark the episodes as monitored for' : $('Get the episodes again').isExecuted && !$('Check the episodes again').isExecuted ? 'list the episodes of' : $('Lock the request').first().json.app === 'Radarr' ? 'add' : 'finish the request for') + ' ' + $('Lock the request').first().json.name + '. I also' }} couldn't reach Valkey to clear the request, so asking again may be refused for up to {{ Math.ceil($('Settings').first().json.lock_ttl / 60) }} minutes.",
               "type": "string"
             }
           ]
@@ -1032,7 +1066,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        7380,
+        7600,
         820
       ],
       "id": "07817d93-6009-59ea-b500-d2aa794e8a0b",
@@ -1866,7 +1900,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        7600,
+        7820,
         1020
       ],
       "id": "84f71392-a379-525b-a9a4-cc2a5f910665",
@@ -2782,7 +2816,7 @@
         ],
         [
           {
-            "node": "Reply: add failed",
+            "node": "Episode read failed?",
             "type": "main",
             "index": 0
           }
@@ -2794,6 +2828,24 @@
         [
           {
             "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Episode read failed?": {
+      "main": [
+        [
+          {
+            "node": "Reply: Sonarr failed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: add failed",
             "type": "main",
             "index": 0
           }

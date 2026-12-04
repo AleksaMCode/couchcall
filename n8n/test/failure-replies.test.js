@@ -28,7 +28,14 @@ test('after the request lock is released, the reply names the step that failed',
     "={{ $('Unlock the show').isExecuted && $('Unlock the show').first().json.stopped === true }}",
   );
   assert.deepEqual(targets('Stopped by the check?', 0), ['Reply: stopped by the check']);
-  assert.deepEqual(targets('Stopped by the check?', 1), ['Reply: add failed']);
+  assert.deepEqual(targets('Stopped by the check?', 1), ['Episode read failed?']);
+
+  assert.equal(
+    condition('Episode read failed?'),
+    "={{ $('Get the episodes again').isExecuted && !$('Check the episodes again').isExecuted }}",
+  );
+  assert.deepEqual(targets('Episode read failed?', 0), ['Reply: Sonarr failed']);
+  assert.deepEqual(targets('Episode read failed?', 1), ['Reply: add failed']);
   assert.deepEqual(targets('Reply: stopped by the check', 0), ['Send reply']);
   assert.equal(reply('Reply: stopped by the check'), "={{ $('Check the episodes again').first().json.reply }}");
 });
@@ -77,4 +84,14 @@ test('what is sent to Sonarr after the show lock comes from the fresh episode li
   // An empty answer must still reach the check, or the request would stop
   // with the show lock held.
   assert.equal(node('Get the episodes again').alwaysOutputData, true);
+});
+
+test('a failed read of the episodes after the show lock releases both locks and names Sonarr', () => {
+  // "Episode read failed?" relies on this: the check runs whenever the read
+  // worked, so a read without a check is a read that failed.
+  assert.deepEqual(targets('Get the episodes again', 0), ['Check the episodes again']);
+  assert.deepEqual(targets('Get the episodes again', 1), ['Unlock the show']);
+  assert.deepEqual(targets('Monitoring worked?', 1), ['Release the lock']);
+  assert.match(reply('Reply: Sonarr failed'), /couldn't reach Sonarr/);
+  assert.match(reply('Reply: lock not released'), /!\$\('Check the episodes again'\)\.isExecuted \? 'list the episodes of'/);
 });
