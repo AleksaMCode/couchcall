@@ -1,0 +1,167 @@
+# Setup: media stack
+
+Follow these steps once on the server, in order. At the end, a film and a season added by hand in Radarr and Sonarr download and appear in Plex.
+
+Replace `<server>` with the server's address on your network. Menu names can differ slightly between app versions.
+
+## 1. Prepare the drive
+
+The media drive is mounted at `/media/rpi5` and already has the `Media` folder. Create the download folders next to it:
+
+```bash
+mkdir -p /media/rpi5/torrents/movies /media/rpi5/torrents/tv
+```
+
+Downloads must be on the same drive as `Media`. Radarr and Sonarr then hardlink finished files into the library instead of copying them.
+
+## 2. Start the stack
+
+```bash
+git clone https://github.com/AleksaMCode/couchcall.git
+cd couchcall
+cp .env.example .env
+```
+
+Check the values in `.env` (the defaults match this server), then:
+
+```bash
+docker compose up -d
+docker compose ps
+```
+
+All four services should show as running. If qBittorrent fails with "bind source path does not exist", the drive is not mounted or step 1 was skipped.
+
+| App | Address |
+| --- | --- |
+| qBittorrent | `http://<server>:18080` |
+| Prowlarr | `http://<server>:9696` |
+| Radarr | `http://<server>:7878` |
+| Sonarr | `http://<server>:8989` |
+
+## 3. qBittorrent
+
+1. Get the temporary password:
+
+   ```bash
+   docker compose logs qbittorrent | grep -i password
+   ```
+
+2. Log in as `admin` with that password.
+3. **Tools > Options > Web UI**: set a permanent password. Save.
+4. **Tools > Options > Downloads**:
+   - Default Save Path: `/data/torrents`
+   - Excluded file names: turn on and add `*.exe`, `*.scr`, `*.lnk`, `*.bat`, `*.cmd`, `*.msi`
+5. **Tools > Options > BitTorrent > Seeding Limits**: set a ratio or a seeding time, and choose "Stop torrent" when it is reached.
+6. In the left sidebar, right-click **Categories > Add category**, twice:
+
+   | Category | Save path |
+   | --- | --- |
+   | `movies` | `/data/torrents/movies` |
+   | `tv` | `/data/torrents/tv` |
+
+## 4. Radarr
+
+1. Open Radarr. It asks you to set up authentication first: choose Forms, and a username and password.
+2. **Settings > Media Management > Root Folders > Add Root Folder**: `/data/Media/Films`.
+3. **Settings > Download Clients > + > qBittorrent**:
+   - Host: `qbittorrent`
+   - Port: `18080`
+   - Username and password: the qBittorrent login
+   - Category: `movies`
+   - Test, then Save.
+4. **Settings > Profiles**: create two quality profiles.
+
+   | Name | Qualities ticked | Upgrades allowed | Upgrade until |
+   | --- | --- | --- | --- |
+   | `Couchcall-1080p` | all 1080p and 720p (not Remux) | yes | the best 1080p quality |
+   | `Couchcall-2160p` | all 2160p, 1080p and 720p (not Remux) | yes | the best 2160p quality |
+
+   Drag the qualities so higher resolutions are above lower ones. The names must match exactly; the bot will look the profiles up by name.
+5. **Settings > Quality**: set a maximum size for each quality you ticked. Sizes are in MB per minute of runtime. As a guide, 100 MB per minute allows a two-hour film of about 12 GB.
+6. **Settings > Media Management**: before importing, set the folder and file naming to match how `Films` is organised today, so new films look like the existing ones.
+7. **Settings > General**: note the **API Key**. Prowlarr needs it in step 6.
+
+## 5. Sonarr
+
+Same as Radarr, with these differences:
+
+1. Root folder: `/data/Media/TV Shows/Shows`.
+2. Download client category: `tv`.
+3. The same two profiles, `Couchcall-1080p` and `Couchcall-2160p`.
+4. Size limits apply per episode.
+5. **Settings > Media Management**: set the season folder format to match the existing library (`Season {season}` gives "Season 1", `Season {season:00}` gives "Season 01").
+6. Note the **API Key** under Settings > General.
+
+## 6. Prowlarr
+
+1. Open Prowlarr and set up authentication as with the others.
+2. **Indexers > Add Indexer**: add the public trackers you want. If one fails with a Cloudflare error, skip it for now.
+3. **Settings > Apps > + > Radarr**:
+   - Prowlarr Server: `http://prowlarr:9696`
+   - Radarr Server: `http://radarr:7878`
+   - API Key: Radarr's key
+   - Test, then Save.
+4. **Settings > Apps > + > Sonarr**: the same with `http://sonarr:8989` and Sonarr's key.
+5. In Radarr and Sonarr, **Settings > Indexers** should now list the indexers from Prowlarr.
+
+## 7. Import the existing library
+
+This tells Radarr and Sonarr what is already on the drive, so they do not download it again. It does not move or rename existing files.
+
+- **Radarr > Movies > Library Import**: choose `/data/Media/Films`. Set Monitor to **None** for everything, check the matches, then import.
+- **Sonarr > Series > Library Import**: choose `/data/Media/TV Shows/Shows`. Set Monitor to **None**, check the matches, then import.
+
+With Monitor set to None, nothing is downloaded or upgraded for the existing library.
+
+## 8. Test by hand
+
+1. **Radarr > Movies > Add New**: search for a film you do not have. Root folder `/data/Media/Films`, profile `Couchcall-1080p`, tick "Start search for missing movie". Add.
+2. **Radarr > Activity > Queue**: the download appears. It also shows in qBittorrent under the `movies` category.
+3. When it finishes, the film appears under `/media/rpi5/Media/Films/` and, shortly after, in Plex.
+4. **Sonarr > Series > Add New**: add a show with Monitor set to **None**. Open the show, then use the search icon next to one season. Confirm it downloads into `TV Shows/Shows/<Show>/` and appears in Plex.
+
+Check that hardlinks work: the two paths below should show the same inode number in the first column.
+
+```bash
+ls -i "/media/rpi5/torrents/movies/<download folder>/<file>" "/media/rpi5/Media/Films/<film folder>/<file>"
+```
+
+If Plex does not pick up new files by itself, add **Settings > Connect > Plex Media Server** in Radarr and Sonarr, with a path mapping from `/data/Media` to `/media/rpi5/Media`.
+
+## 9. Harden the drive mount (recommended)
+
+**Do not block boot when the drive is missing.** Stop Plex and the stack, then edit `/etc/fstab` and replace the line for the drive with:
+
+```
+UUID=CEB24836B24824F5 /media/rpi5 ntfs-3g uid=1000,gid=1000,umask=022,nofail,x-systemd.device-timeout=15s 0 0
+```
+
+Apply and check before rebooting:
+
+```bash
+sudo umount /media/rpi5 && sudo mount -a && ls /media/rpi5
+```
+
+**Make Docker wait for the drive.**
+
+```bash
+sudo systemctl edit docker.service
+```
+
+Add these two lines, save, and reboot once to confirm everything comes back up:
+
+```
+[Unit]
+RequiresMountsFor=/media/rpi5
+```
+
+## Everyday commands
+
+```bash
+docker compose ps                 # what is running
+docker compose logs -f radarr     # follow one app's log
+docker compose pull && docker compose up -d   # update the images
+docker compose down               # stop everything (settings are kept)
+```
+
+App settings are stored in Docker named volumes (`couchcall_radarr-config` and so on). `docker compose down -v` deletes them; do not use `-v` unless you want to start from scratch.
