@@ -141,7 +141,7 @@ test('several shows that share the year: the country is suggested instead', asyn
   // The year is already part of the request, so only the country can be added.
   assert.equal(
     await several({ title: 'Carnival', year: 1995 }, shows),
-    'Several shows match "Carnival (1995)" (1995, 1995). Say which one, for example "Carnival (US) season 1".',
+    'Several shows match "Carnival (1995)" (1995, 1995). Say which one, for example "Carnival (US) 1995 season 1".',
   );
 });
 
@@ -207,5 +207,29 @@ test('a year given with the request picks the show of that year before one with 
   assert.equal(
     await picked({ title: 'Example' }),
     'Several shows match "Example" (2023, 2024). Add the year, for example "Example 2023 season 1".',
+  );
+});
+
+test('several shows: the example keeps a year that was given with the request', async () => {
+  const shows = [
+    { title: 'Carnival (US)', year: 1995 },
+    { title: 'Carnival (US)', year: 2001 },
+    { title: 'Carnival (CA)', year: 1995 },
+  ];
+  assert.equal(
+    await several({ title: 'Carnival', year: 1995 }, shows),
+    'Several shows match "Carnival (1995)" (1995, 1995). Say which one, for example "Carnival (US) 1995 season 1".',
+  );
+  // Sent back as it is, the example selects one show.
+  const [again] = await runNode(FILE, {
+    input: shows.map((show, index) => ({ tvdbId: index + 1, seasons: [], ...show })),
+    nodes: { 'Check request': [{ request: { title: 'Carnival (US)', year: 1995, season: 1, episode: null } }] },
+  });
+  assert.equal(again.ok, true);
+  assert.equal(again.show.year, 1995);
+  // A year written in the title is already part of the example and is not repeated.
+  assert.equal(
+    await several({ title: 'Carnival (1995)' }, shows),
+    'Several shows match "Carnival (1995)" (1995, 1995). Say which one, for example "Carnival (1995) (US) season 1".',
   );
 });

@@ -115,9 +115,12 @@ if (matches.length > 1) {
       `Several shows match "${asked}" (${years}), and neither the year nor the country tells them apart. Add the one you want in Sonarr.`,
     );
   }
+  // A year that was given apart from the title is not in request.title, so it
+  // is repeated here: without it the example would match more shows again.
+  const exampleYear = option.byYear ?? request.year;
   const example = [
     option.edition ? `${request.title} (${option.edition})` : request.title,
-    ...(option.byYear ? [option.byYear] : []),
+    ...(exampleYear ? [exampleYear] : []),
     part,
   ].join(' ');
   const advice = option.edition ? 'Say which one' : 'Add the year';
