@@ -2,9 +2,9 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Go 1.27.4](https://img.shields.io/badge/go-1.27.4-00ADD8.svg?logo=go)](https://go.dev/dl/)
-[![Code style (go): golangci-lint](<https://img.shields.io/badge/code%20style%20-golangci--lint-00ADD8.svg>)](https://golangci-lint.run/)
+[![Code style (go): golangci-lint](<https://img.shields.io/badge/code%20style%20(go)-golangci--lint-00ADD8.svg>)](https://golangci-lint.run/)
 [![Node.js 22.5+](https://img.shields.io/badge/node.js-%E2%89%A522.5-5FA04E.svg?logo=nodedotjs)](https://nodejs.org/)
-[![Code style (js): Prettier](https://img.shields.io/badge/code%20style-prettier-ff69b4.svg?logo=prettier)](https://prettier.io/)
+[![Code style (js): Prettier](https://img.shields.io/badge/code%20style%20(js)-prettier-ff69b4.svg?logo=prettier)](https://prettier.io/)
 [![N8N 3.4.3](https://img.shields.io/badge/n8n-3.4.3-EA4B71.svg?logo=n8n)](https://n8n.io/)
 ![Tests](https://github.com/AleksaMCode/couchcall/actions/workflows/tests.yml/badge.svg?branch=main)
 [![Code coverage](https://codecov.io/gh/AleksaMCode/couchcall/graph/badge.svg)](https://codecov.io/gh/AleksaMCode/couchcall)
@@ -34,5 +34,5 @@
 ## How it works
 
 - **relay** (`relay/`): a small Go service that receives your Telegram messages by long polling and forwards them to n8n on the local network. It only makes outbound connections, so no port has to be opened to the internet. It ignores every chat that is not on its allowlist.
-- **n8n**: runs the workflow that handles each message (`n8n/workflows/`). A model, reached through [OpenRouter](https://openrouter.ai/), works out which film, season or episode the message means, in English or Serbian. The workflow then looks it up in Radarr or Sonarr, adds it, starts the search, and replies in the chat. The workflow's JavaScript is kept in `n8n/code/` and tested; [n8n/README.md](n8n/README.md) explains how.
+- **n8n**: runs the workflow that handles each message (`n8n/workflows/`). A model, reached through [OpenRouter](https://openrouter.ai/), works out which film, season or episode the message means, in English or Serbian. The workflow then looks it up in Radarr or Sonarr, adds it, starts the search, and replies in the chat. A second workflow receives events from Radarr and Sonarr and tells the chat when the download starts, when it is ready on Plex, and when it failed. The workflows' JavaScript is kept in `n8n/code/` and tested; [n8n/README.md](n8n/README.md) explains how.
 - **Radarr, Sonarr, Prowlarr, qBittorrent**: find, download and file the film or episode in the library folder your media server watches.
