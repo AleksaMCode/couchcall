@@ -44,3 +44,10 @@ test('the answer format offers the values that "Check request" understands', asy
   assert.deepEqual(properties.resolution.enum, ['2160p', '1080p', null]);
   assert.deepEqual(properties.language.enum, ['en', 'sr']);
 });
+
+test('the instructions refuse several seasons or episodes of one show', async () => {
+  const instructions = (await build('x')).messages[0].content;
+  assert.match(instructions, /exactly one season or exactly one episode of one TV show/);
+  assert.match(instructions, /more than one season or more than one episode of the same show/);
+  assert.match(instructions, /Never pick one of them and drop the rest/);
+});
