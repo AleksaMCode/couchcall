@@ -25,7 +25,7 @@ test('after the request lock is released, the reply names the step that failed',
 
   assert.equal(
     condition('Stopped by the check?'),
-    "={{ $('Unlock the show').isExecuted && $('Unlock the show').first().json.stopped === true }}",
+    "={{ $('Unlock the show').isExecuted && $('Unlock the show').first(0).json.stopped === true }}",
   );
   assert.deepEqual(targets('Stopped by the check?', 0), ['Reply: stopped by the check']);
   assert.deepEqual(targets('Stopped by the check?', 1), ['Episode read failed?']);
@@ -37,7 +37,7 @@ test('after the request lock is released, the reply names the step that failed',
   assert.deepEqual(targets('Episode read failed?', 0), ['Reply: Sonarr failed']);
   assert.deepEqual(targets('Episode read failed?', 1), ['Reply: add failed']);
   assert.deepEqual(targets('Reply: stopped by the check', 0), ['Send reply']);
-  assert.equal(reply('Reply: stopped by the check'), "={{ $('Check the episodes again').first().json.reply }}");
+  assert.equal(reply('Reply: stopped by the check'), "={{ $('Check the episodes again').first(0).json.reply }}");
 });
 
 test('the search starts only after "Monitor the episodes" worked', () => {
@@ -64,7 +64,7 @@ test('the reply for a lock that was not released covers the same cases', () => {
   assert.match(text, /'start the search for'/);
   assert.match(text, /\$\('Monitor the episodes'\)\.isExecuted \? 'mark the episodes as monitored for'/);
   assert.match(text, /app === 'Radarr' \? 'add' : 'finish the request for'\)/);
-  assert.match(text, /stopped === true \? \$\('Check the episodes again'\)\.first\(\)\.json\.reply \+ ' I'/);
+  assert.match(text, /stopped === true \? \$\('Check the episodes again'\)\.first\(0\)\.json\.reply \+ ' I'/);
 });
 
 test('"could not add" is only said about a film', () => {
@@ -77,7 +77,7 @@ test('"could not add" is only said about a film', () => {
 });
 
 test('what is sent to Sonarr after the show lock comes from the fresh episode list', () => {
-  const fresh = "$('Check the episodes again').first().json";
+  const fresh = "$('Check the episodes again').first(0).json";
   assert.ok(node('Monitor the episodes').parameters.jsonBody.includes(`${fresh}.episode_ids`));
   assert.ok(node('Start the search').parameters.jsonBody.includes(`${fresh}.command`));
   assert.equal(condition('Anything left to fetch?'), "={{ $json.recheck === 'ok' }}");
