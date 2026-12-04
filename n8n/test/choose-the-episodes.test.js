@@ -60,14 +60,13 @@ test('gives up waiting on the last try, with the reason', async () => {
   assert.equal((await choose({ episodes: [{}], runIndex: 18 })).state, 'wait');
 });
 
-test('one episode: monitors the show and that episode, and searches for it', async () => {
+test('one episode: monitors the show and that episode', async () => {
   const out = await choose({ episode: 3 });
   assert.equal(out.state, 'ok');
   assert.equal(out.app, 'Sonarr');
   assert.equal(out.whole_season, false);
   assert.equal(out.lock_key, 'couchcall:req:tv:371980:s2:e3');
   assert.deepEqual(out.episode_ids, [203]);
-  assert.deepEqual(out.command, { name: 'EpisodeSearch', episodeIds: [203] });
   // No season in the season pass: only the show itself is switched on.
   assert.deepEqual(out.season_pass, { series: [{ id: 7, monitored: true }] });
 });
@@ -111,20 +110,18 @@ test('an episode that does not exist: a show another request added is left alone
   assert.deepEqual(await choose({ episode: 9, route: 'reused' }), { state: 'fail', reply: 'Severance (2022) season 2 has no episode 9.' });
 });
 
-test('a season with nothing downloaded: season search, season monitored', async () => {
+test('a season with nothing downloaded: every episode chosen, season monitored', async () => {
   const out = await choose();
   assert.equal(out.state, 'ok');
   assert.equal(out.whole_season, true);
   assert.equal(out.lock_key, 'couchcall:req:tv:371980:s2:eall');
   assert.deepEqual(out.episode_ids, [201, 202, 203, 204, 205]);
-  assert.deepEqual(out.command, { name: 'SeasonSearch', seriesId: 7, seasonNumber: 2 });
   assert.deepEqual(out.season_pass, { series: [{ id: 7, monitored: true, seasons: [{ seasonNumber: 2, monitored: true }] }] });
 });
 
-test('a partly downloaded season: only the missing episodes are monitored and searched', async () => {
+test('a partly downloaded season: only the missing episodes are chosen', async () => {
   const out = await choose({ episodes: season({ files: [1, 4] }) });
   assert.deepEqual(out.episode_ids, [202, 203, 205]);
-  assert.deepEqual(out.command, { name: 'EpisodeSearch', episodeIds: [202, 203, 205] });
   // The season itself is still monitored, for episodes added to it later.
   assert.deepEqual(out.season_pass.series[0].seasons, [{ seasonNumber: 2, monitored: true }]);
 });

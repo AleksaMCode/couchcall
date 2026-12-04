@@ -8,12 +8,12 @@
 //
 // What this step chooses can be out of date by the time the show's turn comes
 // ("Lock the show"): Sonarr may have imported an episode meanwhile. "Check the
-// episodes again" therefore repeats the choice of episodes and of the search
-// from a fresh list; this step's result decides whether the request is made
-// at all, and what it is called.
+// episodes again" therefore chooses the episodes again from a fresh list, and
+// the search; this step's result decides whether the request is made at all,
+// and what it is called.
 // Output: { state: 'wait' }, { state: 'fail', reply }, or
 // { state: 'ok', app, name, lock_key, series_id, season, whole_season, episode_ids,
-//   season_pass, command }.
+//   season_pass }.
 
 const MAX_TRIES = 20;
 
@@ -71,27 +71,16 @@ if (episodes.length === 0 || settingUp) {
 }
 
 let wanted;
-let command;
 if (request.episode) {
   const episode = episodes.find((candidate) => candidate.episodeNumber === request.episode);
   if (!episode) return missing(`${name} season ${request.season} has no episode ${request.episode}.`);
   if (episode.hasFile) return fail(`${label} is already in the library.`);
   wanted = [episode];
-  command = { name: 'EpisodeSearch', episodeIds: [episode.id] };
 } else {
   // Episodes that have not aired yet are included: they stay monitored, so
   // Sonarr fetches each one when it is released.
   wanted = episodes.filter((episode) => !episode.hasFile);
   if (wanted.length === 0) return fail(`${label} is already in the library.`);
-  const downloaded = episodes.filter((episode) => episode.hasFile);
-  // A season search also looks for better copies of episodes that have a
-  // file. With nothing downloaded yet it is the better search, because it
-  // finds releases of the whole season; otherwise only the missing episodes
-  // are searched for.
-  command =
-    downloaded.length === 0
-      ? { name: 'SeasonSearch', seriesId, seasonNumber: request.season }
-      : { name: 'EpisodeSearch', episodeIds: wanted.map((episode) => episode.id) };
 }
 
 return [
@@ -119,7 +108,6 @@ return [
           },
         ],
       },
-      command,
     },
   },
 ];

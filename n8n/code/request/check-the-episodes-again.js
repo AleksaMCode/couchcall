@@ -1,12 +1,22 @@
 // Chooses the episodes and the search again, from an episode list read after
 // "Lock the show".
 //
-// "Choose the episodes" made the same choice before the request waited for
+// "Choose the episodes" looked at the season before the request waited for
 // its turn, and Sonarr may have imported an episode since. Monitoring that
-// episode again, or sending a season search that was chosen while the season
-// had no files, could make Sonarr fetch another copy of it. So what is sent to
-// Sonarr comes from this step: the episodes that have no file now, and a
-// season search only if the season still has no file at all.
+// episode again could make Sonarr fetch another copy of it, so the episodes to
+// monitor are the ones that have no file now.
+//
+// Sonarr can import an episode even after this step, and its SeasonSearch and
+// EpisodeSearch also look for better copies of episodes that have a file. So
+// a season request is searched with MissingEpisodeSearch for this show:
+// Sonarr itself then leaves out every episode that has a file at the moment
+// the search runs, and searches a season's missing episodes together, which
+// still finds releases of the whole season. That search covers every
+// monitored, missing, already aired episode of the show, so it also retries
+// what earlier requests asked for and Sonarr has not found yet. Sonarr has
+// no such search for one season alone.
+//
+// A request for one episode is searched by that episode's id.
 //
 // Whether the request is valid, and what it is called, was settled by "Choose
 // the episodes" and is not decided again here.
@@ -42,12 +52,6 @@ if (episodes.length === 0) return fail('any episode');
 const wanted = episodes.filter((episode) => !episode.hasFile).map((episode) => episode.id);
 if (wanted.length === 0) return done;
 
-// A season search also looks for better copies of episodes that have a file.
-// With nothing downloaded it is the better search, because it finds releases
-// of the whole season; otherwise only the missing episodes are searched for.
-const command =
-  wanted.length === episodes.length
-    ? { name: 'SeasonSearch', seriesId: chosen.series_id, seasonNumber: chosen.season }
-    : { name: 'EpisodeSearch', episodeIds: wanted };
+const command = { name: 'MissingEpisodeSearch', seriesId: chosen.series_id, monitored: true };
 
 return [{ json: { recheck: 'ok', episode_ids: wanted, command } }];

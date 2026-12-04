@@ -29,19 +29,19 @@ const recheck = async ({ episode = null, episodes = season() } = {}) => {
   return out;
 };
 
-test('a season that still has no files keeps the season search', async () => {
+test('a season is searched with the search that skips downloaded episodes when it runs', async () => {
   assert.deepEqual(await recheck(), {
     recheck: 'ok',
     episode_ids: [201, 202, 203, 204, 205],
-    command: { name: 'SeasonSearch', seriesId: 7, seasonNumber: 2 },
+    command: { name: 'MissingEpisodeSearch', seriesId: 7, monitored: true },
   });
 });
 
-test('an episode imported while waiting is left out, and the search names the missing ones', async () => {
+test('an episode imported while waiting is not monitored again', async () => {
   assert.deepEqual(await recheck({ episodes: season([1]) }), {
     recheck: 'ok',
     episode_ids: [202, 203, 204, 205],
-    command: { name: 'EpisodeSearch', episodeIds: [202, 203, 204, 205] },
+    command: { name: 'MissingEpisodeSearch', seriesId: 7, monitored: true },
   });
 });
 
@@ -80,5 +80,12 @@ test('what was chosen is no longer listed: the request stops, and the reply says
 
 test('episodes of other seasons in the list are ignored', async () => {
   const other = { id: 999, seasonNumber: 3, episodeNumber: 1, hasFile: true };
-  assert.equal((await recheck({ episodes: [...season(), other] })).command.name, 'SeasonSearch');
+  assert.deepEqual((await recheck({ episodes: [...season(), other] })).episode_ids, [201, 202, 203, 204, 205]);
+});
+
+test('no search that also looks for better copies of a whole season is ever sent', async () => {
+  // SeasonSearch considers episodes that got a file after this check.
+  const code = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'code', FILE), 'utf8');
+  assert.ok(!/name: 'SeasonSearch'/.test(code));
+  assert.ok(!/name: 'SeasonSearch'/.test(JSON.stringify(require('../workflows/request.json'))));
 });
