@@ -71,7 +71,14 @@ if (matches.length === 0) {
 }
 if (matches.length > 1) {
   const years = matches.map((show) => show.year).join(', ');
-  return fail(`Several shows match "${asked}" (${years}). Add the year, for example "${request.title} ${matches[0].year}".`);
+  // The example keeps the season or episode that was asked for, so that it
+  // can be sent as it is: a TV request without a season is refused.
+  const pad = (number) => String(number).padStart(2, '0');
+  const part =
+    request.episode != null ? `S${pad(request.season)}E${pad(request.episode)}` : `season ${request.season}`;
+  return fail(
+    `Several shows match "${asked}" (${years}). Add the year, for example "${request.title} ${matches[0].year} ${part}".`,
+  );
 }
 
 const show = matches[0];

@@ -93,3 +93,18 @@ test('an empty lookup result means nothing was found', async () => {
   });
   assert.deepEqual(out, { ok: false, reply: 'Nothing found for "Zzzqqqxx".' });
 });
+
+test('the example for several matches keeps the season or episode that was asked for', async () => {
+  const ask = async (request) => {
+    const [out] = await runNode(FILE, {
+      input: fixture('sonarr-lookup/the-office.json'),
+      nodes: { 'Check request': [{ request }] },
+    });
+    return out.reply;
+  };
+  const episode = await ask({ title: 'The Office', year: null, season: 1, episode: 1 });
+  assert.match(episode, /^Several shows match "The Office" \(/);
+  assert.match(episode, /Add the year, for example "The Office \d{4} S01E01"\.$/);
+  const season = await ask({ title: 'The Office', year: null, season: 12, episode: null });
+  assert.match(season, /Add the year, for example "The Office \d{4} season 12"\.$/);
+});
