@@ -7,6 +7,7 @@ const { runNode } = require('./helpers');
 
 const REQUEST = 'request/lock-the-request.js';
 const SHOW = 'request/lock-the-show.js';
+const UNLOCK = 'request/unlock-the-show.js';
 
 // A stand-in for the "net" module. Each connection answers with the next
 // entry of "answers": a string that Valkey would send, 'close' for a
@@ -76,19 +77,78 @@ const lockShow = (net) =>
     modules: { net },
   });
 
-test('show lock: passes its item on once the key is created', async () => {
+// The parts of a command in the Redis protocol, without their lengths.
+const parts = (command) => command.split('\r\n').filter((line, index) => index > 0 && index % 2 === 0);
+
+test('show lock: passes its item on with the key and its own token once the key is created', async () => {
   const net = fakeNet(['+OK\r\n']);
-  assert.deepEqual(await lockShow(net), [{ acquired: true, app: 'Sonarr' }]);
-  assert.deepEqual(net.commands, ['*6\r\n$3\r\nSET\r\n$16\r\ncouchcall:show:7\r\n$1\r\n1\r\n$2\r\nNX\r\n$2\r\nEX\r\n$2\r\n20\r\n']);
+  const [out] = await lockShow(net);
+  const [set, key, token, ...rest] = parts(net.commands[0]);
+  assert.deepEqual([set, key, ...rest], ['SET', 'couchcall:show:7', 'NX', 'EX', '30']);
+  assert.ok(token.length >= 10);
+  assert.deepEqual(out, { acquired: true, app: 'Sonarr', show_lock_key: 'couchcall:show:7', show_lock_token: token });
+});
+
+test('show lock: every request uses a token of its own', async () => {
+  const first = fakeNet(['+OK\r\n']);
+  const second = fakeNet(['+OK\r\n']);
+  await lockShow(first);
+  await lockShow(second);
+  assert.notEqual(parts(first.commands[0])[2], parts(second.commands[0])[2]);
+});
+
+test('show lock: outlasts the two monitoring steps it protects', () => {
+  const code = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'code', SHOW), 'utf8');
+  const hold = Number(/const HOLD_SECONDS = (\d+);/.exec(code)[1]);
+  const wait = Number(/const WAIT_MS = (\d+);/.exec(code)[1]);
+  const workflow = require('../workflows/request.json');
+  const node = (name) => workflow.nodes.find((candidate) => candidate.name === name);
+  // Nothing else may run between taking the key and removing it.
+  assert.deepEqual(workflow.connections['Lock the show'].main[0].map((to) => to.node), ['Monitor the show']);
+  assert.deepEqual(workflow.connections['Monitor the show'].main[0].map((to) => to.node), ['Monitor the episodes']);
+  assert.deepEqual(workflow.connections['Monitor the episodes'].main[0].map((to) => to.node), ['Unlock the show']);
+  const steps = ['Monitor the show', 'Monitor the episodes'].map(node);
+  for (const step of steps) assert.ok(!step.retryOnFail, `${step.name} must not retry while the key is held`);
+  const longest = steps.reduce((sum, step) => sum + step.parameters.options.timeout, 0);
+  assert.ok(hold * 1000 >= longest + 5000, `the key lasts ${hold} s, the steps can take ${longest / 1000} s`);
+  assert.ok(wait > hold * 1000);
 });
 
 test('show lock: tries again while another request holds the key', async () => {
   const net = fakeNet(['$-1\r\n', '_\r\n', '+OK\r\n']);
-  assert.deepEqual(await lockShow(net), [{ acquired: true, app: 'Sonarr' }]);
+  const [out] = await lockShow(net);
+  assert.equal(out.show_lock_key, 'couchcall:show:7');
   assert.equal(net.connections.length, 3);
 });
 
 test('show lock: fails when Valkey does not answer properly', async () => {
   await assert.rejects(lockShow(fakeNet(['close'])), /closed the connection before answering/);
   await assert.rejects(lockShow(fakeNet(['-ERR\r\n'])), /Unexpected answer from Valkey/);
+});
+
+const unlockShow = (net) =>
+  runNode(UNLOCK, {
+    input: [{}],
+    nodes: {
+      Settings: SETTINGS,
+      'Lock the show': [{ show_lock_key: 'couchcall:show:7', show_lock_token: 'token-of-this-request' }],
+    },
+    modules: { net },
+  });
+
+test('show unlock: asks Valkey to remove the key only while it holds the token of this request', async () => {
+  const net = fakeNet([':1\r\n']);
+  assert.deepEqual(await unlockShow(net), [{ released: true }]);
+  const [evalCommand, script, keys, key, token] = parts(net.commands[0]);
+  assert.deepEqual([evalCommand, keys, key, token], ['EVAL', '1', 'couchcall:show:7', 'token-of-this-request']);
+  assert.match(script, /get', KEYS\[1\]\) == ARGV\[1\]/);
+});
+
+test('show unlock: reports a key that another request holds by now, and leaves it', async () => {
+  assert.deepEqual(await unlockShow(fakeNet([':0\r\n'])), [{ released: false }]);
+});
+
+test('show unlock: fails when Valkey does not answer properly', async () => {
+  await assert.rejects(unlockShow(fakeNet(['close'])), /closed the connection before answering/);
+  await assert.rejects(unlockShow(fakeNet(['-ERR unknown command\r\n'])), /Unexpected answer from Valkey/);
 });
