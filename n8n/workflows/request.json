@@ -1230,7 +1230,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Decides which episodes to fetch, from the season's episode list in Sonarr.\n//\n// After a show is added, Sonarr loads its episode list and then applies the\n// \"monitor nothing\" option of the add, a moment later. Monitoring set before\n// that moment would be overwritten. The show carries \"addOptions\" until Sonarr\n// is done, so while it does, or while the list is empty, this step answers\n// \"wait\" and the workflow asks again a few seconds later, up to a limit.\n// Output: { state: 'wait' }, { state: 'fail', reply }, or\n// { state: 'ok', app, name, lock_key, series_id, season, whole_season, episode_ids,\n//   leave_off_ids, command }.\n\nconst MAX_TRIES = 20;\n\nconst request = $('Check request').first().json.request;\nconst { show, name } = $('Pick the show').first().json;\nconst { label } = $('Prepare the show').first().json;\nconst seriesId = $('Show id').first().json.series_id;\nconst fail = (reply) => [{ json: { state: 'fail', reply } }];\n\nconst episodes = $input\n  .all()\n  .map((item) => item.json)\n  .filter((episode) => episode && episode.id && episode.seasonNumber === request.season);\n\nconst settingUp = Boolean($('Get the show').last().json.addOptions);\nif (episodes.length === 0 || settingUp) {\n  if ($runIndex < MAX_TRIES - 1) return [{ json: { state: 'wait' } }];\n  if (settingUp) return fail(`Sonarr is still setting up ${name}. Try again in a minute.`);\n  return fail(`Sonarr has no episodes for ${name} season ${request.season} yet. Try again in a minute.`);\n}\n\nlet wanted;\nlet command;\n// Episodes to switch back to \"not monitored\" after the season is monitored.\nlet leaveOff = [];\nif (request.episode) {\n  const episode = episodes.find((candidate) => candidate.episodeNumber === request.episode);\n  if (!episode) return fail(`${name} season ${request.season} has no episode ${request.episode}.`);\n  if (episode.hasFile) return fail(`${label} is already in the library.`);\n  wanted = [episode];\n  command = { name: 'EpisodeSearch', episodeIds: [episode.id] };\n} else {\n  // Episodes that have not aired yet are included: they stay monitored, so\n  // Sonarr fetches each one when it is released.\n  wanted = episodes.filter((episode) => !episode.hasFile);\n  if (wanted.length === 0) return fail(`${label} is already in the library.`);\n  const downloaded = episodes.filter((episode) => episode.hasFile);\n  // Monitoring the season makes Sonarr monitor every episode in it. An episode\n  // that has a file and was not monitored is put back, so that Sonarr does not\n  // start replacing a file nobody asked it to replace.\n  leaveOff = downloaded.filter((episode) => !episode.monitored);\n  // A season search also looks for better copies of episodes that have a\n  // file. With nothing downloaded yet it is the better search, because it\n  // finds releases of the whole season; otherwise only the missing episodes\n  // are searched for.\n  command =\n    downloaded.length === 0\n      ? { name: 'SeasonSearch', seriesId, seasonNumber: request.season }\n      : { name: 'EpisodeSearch', episodeIds: wanted.map((episode) => episode.id) };\n}\n\nreturn [\n  {\n    json: {\n      state: 'ok',\n      app: 'Sonarr',\n      name: label,\n      lock_key: `couchcall:req:tv:${show.tvdbId}:s${request.season}:e${request.episode ?? 'all'}`,\n      series_id: seriesId,\n      season: request.season,\n      whole_season: !request.episode,\n      episode_ids: wanted.map((episode) => episode.id),\n      leave_off_ids: leaveOff.map((episode) => episode.id),\n      command,\n    },\n  },\n];\n"
+        "jsCode": "// Decides which episodes to fetch, from the season's episode list in Sonarr.\n//\n// After a show is added, Sonarr loads its episode list and then applies the\n// \"monitor nothing\" option of the add, a moment later. Monitoring set before\n// that moment would be overwritten. The show carries \"addOptions\" until Sonarr\n// is done, so while it does, or while the list is empty, this step answers\n// \"wait\" and the workflow asks again a few seconds later, up to a limit.\n// Output: { state: 'wait' }, { state: 'fail', reply }, or\n// { state: 'ok', app, name, lock_key, series_id, season, whole_season, episode_ids,\n//   season_pass, command }.\n\nconst MAX_TRIES = 20;\n\nconst request = $('Check request').first().json.request;\nconst { show, name } = $('Pick the show').first().json;\nconst { label } = $('Prepare the show').first().json;\nconst seriesId = $('Show id').first().json.series_id;\nconst fail = (reply) => [{ json: { state: 'fail', reply } }];\n\nconst episodes = $input\n  .all()\n  .map((item) => item.json)\n  .filter((episode) => episode && episode.id && episode.seasonNumber === request.season);\n\nconst settingUp = Boolean($('Get the show').last().json.addOptions);\nif (episodes.length === 0 || settingUp) {\n  if ($runIndex < MAX_TRIES - 1) return [{ json: { state: 'wait' } }];\n  if (settingUp) return fail(`Sonarr is still setting up ${name}. Try again in a minute.`);\n  return fail(`Sonarr has no episodes for ${name} season ${request.season} yet. Try again in a minute.`);\n}\n\nlet wanted;\nlet command;\nif (request.episode) {\n  const episode = episodes.find((candidate) => candidate.episodeNumber === request.episode);\n  if (!episode) return fail(`${name} season ${request.season} has no episode ${request.episode}.`);\n  if (episode.hasFile) return fail(`${label} is already in the library.`);\n  wanted = [episode];\n  command = { name: 'EpisodeSearch', episodeIds: [episode.id] };\n} else {\n  // Episodes that have not aired yet are included: they stay monitored, so\n  // Sonarr fetches each one when it is released.\n  wanted = episodes.filter((episode) => !episode.hasFile);\n  if (wanted.length === 0) return fail(`${label} is already in the library.`);\n  const downloaded = episodes.filter((episode) => episode.hasFile);\n  // A season search also looks for better copies of episodes that have a\n  // file. With nothing downloaded yet it is the better search, because it\n  // finds releases of the whole season; otherwise only the missing episodes\n  // are searched for.\n  command =\n    downloaded.length === 0\n      ? { name: 'SeasonSearch', seriesId, seasonNumber: request.season }\n      : { name: 'EpisodeSearch', episodeIds: wanted.map((episode) => episode.id) };\n}\n\nreturn [\n  {\n    json: {\n      state: 'ok',\n      app: 'Sonarr',\n      name: label,\n      lock_key: `couchcall:req:tv:${show.tvdbId}:s${request.season}:e${request.episode ?? 'all'}`,\n      series_id: seriesId,\n      season: request.season,\n      whole_season: !request.episode,\n      episode_ids: wanted.map((episode) => episode.id),\n      // What \"Monitor the show\" sends: the show itself and, for a season\n      // request, that season. Monitoring the season is what makes Sonarr fetch\n      // episodes that are added to it later. Episodes are not changed by this\n      // call, so the ones that already have a file stay as they are; the\n      // wanted ones are monitored by the step after it.\n      season_pass: {\n        series: [\n          {\n            id: seriesId,\n            monitored: true,\n            ...(request.episode ? {} : { seasons: [{ seasonNumber: request.season, monitored: true }] }),\n          },\n        ],\n      },\n      command,\n    },\n  },\n];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1412,7 +1412,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Builds the show as it should be saved back to Sonarr: the show itself\n// monitored and, for a season request, that season monitored. Monitoring the\n// season is what makes Sonarr fetch episodes that are released later.\n// Output: the show object to send.\n\nconst chosen = $('Choose the episodes').last().json;\nconst show = $('Get the show').last().json;\n\nreturn [\n  {\n    json: {\n      ...show,\n      monitored: true,\n      seasons: (show.seasons ?? []).map((season) =>\n        chosen.whole_season && season.seasonNumber === chosen.season ? { ...season, monitored: true } : season,\n      ),\n    },\n  },\n];\n"
+        "jsCode": "// Waits for its turn to change what Sonarr monitors for this show.\n//\n// Two requests for different seasons of one show do not block each other with\n// the request lock, and Sonarr can lose one of two changes to the same show\n// that arrive at the same moment. So the monitoring steps for one show run one\n// request at a time: this step creates a key for the show, and \"Unlock the\n// show\" removes it. While another request holds the key, this step tries again\n// a few times a second.\n//\n// The key expires by itself after HOLD_SECONDS, in case the request holding it\n// stops before removing it. The wait is longer than that, so a request that\n// finds the key taken still gets its turn.\n// Output: the item it was given. Fails if Valkey does not answer, or if the\n// show stays taken.\n\nconst net = require('net');\n\nconst HOLD_SECONDS = 20;\nconst WAIT_MS = 25000;\nconst PAUSE_MS = 250;\n\nconst settings = $('Settings').first().json;\nconst chosen = $('Choose the episodes').last().json;\nconst args = ['SET', `couchcall:show:${chosen.series_id}`, '1', 'NX', 'EX', String(HOLD_SECONDS)];\n\n// The Redis protocol: the number of parts, then each part with its length.\nconst command = `*${args.length}\\r\\n` + args.map((part) => `$${part.length}\\r\\n${part}\\r\\n`).join('');\n\nconst attempt = () =>\n  new Promise((resolve, reject) => {\n    const socket = net.createConnection({ host: settings.valkey_host, port: settings.valkey_port });\n    let received = '';\n    socket.setTimeout(5000);\n    socket.on('connect', () => socket.write(command));\n    socket.on('data', (chunk) => {\n      received += chunk.toString();\n      if (received.includes('\\r\\n')) {\n        socket.end();\n        resolve(received.trim());\n      }\n    });\n    socket.on('timeout', () => socket.destroy(new Error('Valkey did not answer in time')));\n    socket.on('error', reject);\n    // A connection that closes without a complete answer raises no error by\n    // itself. Rejecting after the answer was already accepted has no effect.\n    socket.on('close', () => reject(new Error('Valkey closed the connection before answering')));\n  });\n\nconst started = Date.now();\nfor (;;) {\n  const answer = await attempt();\n  // \"+OK\": the key was created. \"$-1\" or \"_\": another request holds it.\n  if (answer === '+OK') return $input.all();\n  if (answer !== '$-1' && answer !== '_') throw new Error(`Unexpected answer from Valkey: ${answer}`);\n  if (Date.now() - started > WAIT_MS) throw new Error('Another request for this show did not finish in time');\n  await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));\n}\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1420,26 +1420,27 @@
         6060,
         -200
       ],
-      "id": "1fd74195-9fc8-55f6-8a3c-b51a93d7d0cb",
-      "name": "What to monitor"
+      "id": "bf4535e5-05b7-5171-8cb1-15043b4b49e6",
+      "name": "Lock the show",
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
-        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/series/{{ $('Choose the episodes').last().json.series_id }}",
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/seasonpass",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
           "timeout": 30000
         },
-        "method": "PUT",
+        "method": "POST",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json) }}"
+        "jsonBody": "={{ JSON.stringify($('Choose the episodes').last().json.season_pass) }}"
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        6500,
+        6280,
         -200
       ],
       "id": "30033651-2a01-5a7e-8da2-c084ae0ab551",
@@ -1468,7 +1469,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        6720,
+        6500,
         -200
       ],
       "id": "7913350b-8896-5827-b51f-4f6a112ee5d2",
@@ -1483,34 +1484,25 @@
     },
     {
       "parameters": {
-        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/episode/monitor",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "options": {
-          "timeout": 30000
-        },
-        "method": "PUT",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ episodeIds: $('Choose the episodes').last().json.leave_off_ids, monitored: false }) }}"
+        "operation": "delete",
+        "key": "=couchcall:show:{{ $('Choose the episodes').last().json.series_id }}"
       },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
       "position": [
-        6940,
+        6720,
         -200
       ],
-      "id": "dcdfa5a6-544e-5cc6-9a82-32653493dbea",
-      "name": "Leave downloaded episodes",
+      "id": "6ff5ee1f-0428-54d3-8987-9df9b03b5c23",
+      "name": "Unlock the show",
       "credentials": {
-        "httpHeaderAuth": {
-          "id": "couchcallSonarr",
-          "name": "Sonarr API key"
+        "redis": {
+          "id": "couchcallValkey",
+          "name": "Valkey"
         }
       },
       "onError": "continueErrorOutput",
-      "executeOnce": true,
-      "alwaysOutputData": true
+      "executeOnce": true
     },
     {
       "parameters": {
@@ -1528,7 +1520,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        7160,
+        6940,
         -200
       ],
       "id": "8b2b7c51-ad53-57f6-bf16-ac8a79fc9c32",
@@ -1539,8 +1531,7 @@
           "name": "Sonarr API key"
         }
       },
-      "onError": "continueErrorOutput",
-      "executeOnce": true
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -1839,7 +1830,7 @@
         ],
         [
           {
-            "node": "What to monitor",
+            "node": "Lock the show",
             "type": "main",
             "index": 0
           }
@@ -2124,17 +2115,6 @@
         ]
       ]
     },
-    "What to monitor": {
-      "main": [
-        [
-          {
-            "node": "Monitor the show",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Monitor the show": {
       "main": [
         [
@@ -2153,11 +2133,11 @@
         ]
       ]
     },
-    "Monitor the episodes": {
+    "Lock the show": {
       "main": [
         [
           {
-            "node": "Leave downloaded episodes",
+            "node": "Monitor the show",
             "type": "main",
             "index": 0
           }
@@ -2171,7 +2151,25 @@
         ]
       ]
     },
-    "Leave downloaded episodes": {
+    "Monitor the episodes": {
+      "main": [
+        [
+          {
+            "node": "Unlock the show",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Release the lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unlock the show": {
       "main": [
         [
           {
@@ -2182,7 +2180,7 @@
         ],
         [
           {
-            "node": "Release the lock",
+            "node": "Start the search",
             "type": "main",
             "index": 0
           }
