@@ -857,6 +857,63 @@
     },
     {
       "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "24ba97f9-ec8a-4593-9426-60ed91b832d3",
+              "leftValue": "={{ $('Monitor the episodes').isExecuted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        6940,
+        820
+      ],
+      "id": "09a25fb6-53c2-42cd-a75b-87e5bc64da38",
+      "name": "Episode update failed?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fc0dad71-6022-4d0d-8dde-8a89fcec7934",
+              "name": "reply",
+              "value": "=Sonarr could not mark the episodes of {{ $('Lock the request').first().json.name }} as monitored, so nothing is being searched for. The show itself may already be monitored in Sonarr. Ask again to retry.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        7160,
+        660
+      ],
+      "id": "1a5942d3-4a99-4c73-aed0-cb8dbb3f23a5",
+      "name": "Reply: episodes not monitored"
+    },
+    {
+      "parameters": {
         "assignments": {
           "assignments": [
             {
@@ -885,7 +942,7 @@
             {
               "id": "1533c228-86c5-5333-a320-d7ed7eb91469",
               "name": "reply",
-              "value": "={{ $('Lock the request').first().json.app }} could not {{ $('Start the search').isExecuted ? 'start the search for' : 'add' }} {{ $('Lock the request').first().json.name }}. I also couldn't reach Valkey to clear the request, so asking again may be refused for up to {{ Math.ceil($('Settings').first().json.lock_ttl / 60) }} minutes.",
+              "value": "={{ $('Lock the request').first().json.app }} could not {{ $('Start the search').isExecuted ? 'start the search for' : $('Monitor the episodes').isExecuted ? 'mark the episodes as monitored for' : 'add' }} {{ $('Lock the request').first().json.name }}. I also couldn't reach Valkey to clear the request, so asking again may be refused for up to {{ Math.ceil($('Settings').first().json.lock_ttl / 60) }} minutes.",
               "type": "string"
             }
           ]
@@ -918,7 +975,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        6940,
+        7160,
         820
       ],
       "id": "07817d93-6009-59ea-b500-d2aa794e8a0b",
@@ -1748,7 +1805,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        7120,
+        7380,
         1020
       ],
       "id": "84f71392-a379-525b-a9a4-cc2a5f910665",
@@ -2085,7 +2142,7 @@
         ],
         [
           {
-            "node": "Reply: add failed",
+            "node": "Episode update failed?",
             "type": "main",
             "index": 0
           }
@@ -2600,6 +2657,35 @@
         [
           {
             "node": "Release the lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Episode update failed?": {
+      "main": [
+        [
+          {
+            "node": "Reply: episodes not monitored",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: add failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: episodes not monitored": {
+      "main": [
+        [
+          {
+            "node": "Send reply",
             "type": "main",
             "index": 0
           }
