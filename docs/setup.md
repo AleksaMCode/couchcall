@@ -165,7 +165,14 @@ If Plex does not pick up new files by itself, add **Settings > Connect > Plex Me
 
 ## 9. Do not block boot when the drive is missing (recommended)
 
-Without `nofail`, a boot with the drive unplugged can stop in emergency mode, which on a headless server means no SSH. Stop Plex and the stack, then edit `/etc/fstab` and replace the line for the drive with:
+Without `nofail`, a boot with the drive unplugged can stop in emergency mode, which on a headless server means no SSH. Stop Plex and the stack so nothing is using the drive:
+
+```bash
+sudo systemctl stop plexmediaserver
+docker compose stop
+```
+
+Edit `/etc/fstab` and replace the line for the drive with:
 
 ```
 UUID=CEB24836B24824F5 /media/rpi5 ntfs-3g uid=1000,gid=1000,umask=022,nofail,x-systemd.device-timeout=15s 0 0
@@ -177,7 +184,20 @@ Apply and check before rebooting:
 sudo umount /media/rpi5 && sudo mount -a && findmnt /media/rpi5
 ```
 
-Reboot once to confirm the drive, Docker and the stack all come back up.
+Start everything again **before** rebooting. Containers that were stopped by hand stay stopped across a reboot, so skipping this makes the reboot check fail for the wrong reason.
+
+```bash
+sudo systemctl start plexmediaserver
+mountpoint -q /media/rpi5 && docker compose up -d || echo "Drive not mounted: stack not started"
+docker compose ps
+```
+
+Then reboot once and confirm that the drive is mounted and all four services are running again:
+
+```bash
+findmnt /media/rpi5
+docker compose ps
+```
 
 ## Everyday commands
 
