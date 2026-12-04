@@ -883,6 +883,29 @@
         "assignments": {
           "assignments": [
             {
+              "id": "1533c228-86c5-5333-a320-d7ed7eb91469",
+              "name": "reply",
+              "value": "={{ $('Lock the request').first().json.app }} could not {{ $('Start the search').isExecuted ? 'start the search for' : 'add' }} {{ $('Lock the request').first().json.name }}. I also couldn't reach Valkey to clear the request, so asking again may be refused for up to {{ Math.ceil($('Settings').first().json.lock_ttl / 60) }} minutes.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        6940,
+        980
+      ],
+      "id": "38ff714b-78ba-5129-ae3a-f959eeca5039",
+      "name": "Reply: lock not released"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
               "id": "ed3ca638-2d45-5eda-b17e-df014be31cc6",
               "name": "reply",
               "value": "={{ $('Lock the request').first().json.app }} could not add {{ $('Lock the request').first().json.name }}. Check its log, then try again.",
@@ -1866,7 +1889,7 @@
         ],
         [
           {
-            "node": "Search failed?",
+            "node": "Reply: lock not released",
             "type": "main",
             "index": 0
           }
@@ -2283,6 +2306,17 @@
       ]
     },
     "Reply: search failed": {
+      "main": [
+        [
+          {
+            "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: lock not released": {
       "main": [
         [
           {

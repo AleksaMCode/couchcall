@@ -306,6 +306,7 @@ If something goes wrong:
 - **"I couldn't reach Radarr."** or **"I couldn't reach Sonarr."** Check the `Radarr API key` or `Sonarr API key` credential and that the application is running.
 - **"Sonarr could not add…"** Sonarr refused the show or the change to what it monitors. Check that `TV_ROOT` is a root folder in Sonarr, then read Sonarr's log (System > Logs).
 - **"Sonarr is now monitoring…, but it could not start the search."** The show and the season or episode are set up in Sonarr; only the search was refused. Send the request again, or use the search icon next to the season or episode in Sonarr.
+- **"…I also couldn't reach Valkey to clear the request…"** Radarr or Sonarr refused the request, and Valkey failed right after. The request stays marked as made, so asking again is refused until `LOCK_TTL_SECONDS` has passed. To retry sooner, remove the marks once Valkey is running: `docker compose exec valkey valkey-cli --scan --pattern 'couchcall:req:*'` lists them, and `docker compose exec valkey valkey-cli del <key>` removes one.
 - **"I couldn't reach Valkey…"** Check the `Valkey` credential and that the `valkey` service is running. While Valkey cannot be reached at all, n8n keeps retrying for about 15 minutes before this reply is sent; a request made in that time continues by itself once Valkey is back.
 
 ## 12. Do not block boot when the drive is missing (recommended)
