@@ -13,12 +13,12 @@ build:
 
 # Run the relay locally with the settings from .env. N8N_WEBHOOK_URL is not in
 # .env because Compose fixes it for the container, so a local run defaults to
-# n8n on localhost. Stop the relay container first (`docker compose stop
+# n8n on localhost at N8N_PORT. Stop the relay container first (`docker compose stop
 # relay`): Telegram allows only one receiver per bot token.
 run:
 	@test -f .env || { echo "No .env file. Copy .env.example to .env and fill it in."; exit 1; }
 	set -a && . ./.env && set +a && \
-		export N8N_WEBHOOK_URL="$${N8N_WEBHOOK_URL:-http://localhost:5678/webhook/couchcall}" && \
+		export N8N_WEBHOOK_URL="$${N8N_WEBHOOK_URL:-http://localhost:$${N8N_PORT:-5678}/webhook/couchcall}" && \
 		cd $(RELAY_DIR) && go run .
 
 # Run the relay's tests.
