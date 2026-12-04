@@ -1605,7 +1605,7 @@
                 "conditions": [
                   {
                     "id": "93a8d5bf-3314-52fe-9bf8-e664530be732",
-                    "leftValue": "={{ $json.app }}",
+                    "leftValue": "={{ $('Lock the request').first().json.app }}",
                     "rightValue": "Radarr",
                     "operator": {
                       "type": "string",
@@ -1629,7 +1629,7 @@
                 "conditions": [
                   {
                     "id": "93a8d5bf-3314-52fe-9bf8-e664530be732",
-                    "leftValue": "={{ $json.app }}",
+                    "leftValue": "={{ $('Lock the request').first().json.app }}",
                     "rightValue": "Sonarr",
                     "operator": {
                       "type": "string",
@@ -1921,7 +1921,7 @@
     },
     {
       "parameters": {
-        "content": "## Afterwards\nNote which chat asked, so the events workflow can tell it about the download. Then wait and look whether anything was found.",
+        "content": "## Afterwards\nSend the reply, then wait and look whether anything was found.",
         "height": 440,
         "width": 2260,
         "color": 5
@@ -1937,12 +1937,12 @@
     },
     {
       "parameters": {
-        "jsCode": "// Notes what was just requested, for the two things that happen later.\n//\n// 1. The events workflow tells the chat when Radarr or Sonarr downloads\n//    something. It finds the chat under who_key, which is built from the same\n//    catalogue id that Radarr and Sonarr send with their events.\n// 2. After a wait, this workflow looks whether anything was found for the\n//    request. For that it needs the ids Radarr or Sonarr gave the film or the\n//    episodes.\n// Output: { app, name, who_key, who_value, movie_id } for a film, or\n// { app, name, who_key, who_value, series_id, season, episode_ids } for TV.\n\nconst settings = $('Settings').first().json;\nconst { app, name } = $('Lock the request').first().json;\nconst who_value = JSON.stringify({ chat_id: settings.chat_id, name });\n\nif (app === 'Radarr') {\n  const film = $('Pick the match').first().json.movie;\n  return [\n    {\n      json: {\n        app,\n        name,\n        who_key: `couchcall:who:movie:${film.tmdbId}`,\n        who_value,\n        movie_id: $('Add the film').first().json.id,\n      },\n    },\n  ];\n}\n\nconst show = $('Pick the show').first().json.show;\nconst chosen = $('Choose the episodes').last().json;\nreturn [\n  {\n    json: {\n      app,\n      name,\n      who_key: `couchcall:who:tv:${show.tvdbId}`,\n      who_value,\n      series_id: chosen.series_id,\n      season: chosen.season,\n      // Output 0 is named: both outputs of that step lead here, and n8n would\n      // otherwise read the error output, which is empty.\n      episode_ids: $('Check the episodes again').first(0).json.episode_ids,\n    },\n  },\n];\n"
+        "jsCode": "// Notes what was just requested, for the look that follows after a wait.\n//\n// This workflow then checks whether anything was found for the request. For\n// that it needs the ids Radarr or Sonarr gave the film or the episodes.\n// Output: { app, name, movie_id } for a film, or\n// { app, name, series_id, season, episode_ids } for TV.\n\nconst { app, name } = $('Lock the request').first().json;\n\nif (app === 'Radarr') {\n  return [{ json: { app, name, movie_id: $('Add the film').first().json.id } }];\n}\n\nconst chosen = $('Choose the episodes').last().json;\nreturn [\n  {\n    json: {\n      app,\n      name,\n      series_id: chosen.series_id,\n      season: chosen.season,\n      // Output 0 is named: both outputs of that step lead here, and n8n would\n      // otherwise read the error output, which is empty.\n      episode_ids: $('Check the episodes again').first(0).json.episode_ids,\n    },\n  },\n];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        7160,
+        7380,
         280
       ],
       "id": "656bfc73-9ceb-4bf4-92ac-cb892fa0ac6b",
@@ -1960,8 +1960,8 @@
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        7380,
-        280
+        5840,
+        -120
       ],
       "id": "9798ec12-e592-44d0-a19f-7144dd2d161d",
       "name": "Remember who asked",
@@ -2261,6 +2261,46 @@
       ],
       "id": "45ba0c05-86c3-4026-91b4-5a81fe07408d",
       "name": "Reply: nothing found yet"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Notes which chat asked, before Radarr or Sonarr are told to fetch anything.\n//\n// The events workflow tells the chat when Radarr or Sonarr downloads\n// something. It finds the chat under who_key, which is built from the same\n// catalogue id that Radarr and Sonarr send with their events. The note is\n// written before the film is added or the search is started, so no download\n// can be reported before the note exists.\n// Output: { who_key, who_value }.\n\nconst settings = $('Settings').first().json;\nconst { app, name } = $('Lock the request').first().json;\n\nconst who_key =\n  app === 'Radarr'\n    ? `couchcall:who:movie:${$('Pick the match').first().json.movie.tmdbId}`\n    : `couchcall:who:tv:${$('Pick the show').first().json.show.tvdbId}`;\n\nreturn [{ json: { who_key, who_value: JSON.stringify({ chat_id: settings.chat_id, name }) } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5620,
+        -120
+      ],
+      "id": "634e2934-c570-4984-aedd-42709f9b5e7c",
+      "name": "Note who asked"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Settings').first().json.chat_id }}",
+        "text": "={{ $json.reply.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        7160,
+        280
+      ],
+      "id": "4fd7e89d-8628-4f40-84b0-84782f9e3575",
+      "name": "Send reply: added",
+      "credentials": {
+        "telegramApi": {
+          "id": "couchcallTelegram",
+          "name": "Couchcall bot"
+        }
+      },
+      "webhookId": "0f4f7248-965b-4469-9b98-6cf9beeea6ad"
     }
   ],
   "connections": {
@@ -2507,7 +2547,7 @@
       "main": [
         [
           {
-            "node": "Radarr or Sonarr?",
+            "node": "Note who asked",
             "type": "main",
             "index": 0
           }
@@ -3046,12 +3086,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Note the request",
+            "node": "Send reply: added",
             "type": "main",
             "index": 0
           }
@@ -3210,7 +3245,7 @@
       "main": [
         [
           {
-            "node": "Remember who asked",
+            "node": "Look again later?",
             "type": "main",
             "index": 0
           }
@@ -3221,7 +3256,7 @@
       "main": [
         [
           {
-            "node": "Look again later?",
+            "node": "Radarr or Sonarr?",
             "type": "main",
             "index": 0
           }
@@ -3345,6 +3380,28 @@
         [
           {
             "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Note who asked": {
+      "main": [
+        [
+          {
+            "node": "Remember who asked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send reply: added": {
+      "main": [
+        [
+          {
+            "node": "Note the request",
             "type": "main",
             "index": 0
           }

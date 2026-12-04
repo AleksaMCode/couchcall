@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { runNode } = require('./helpers');
 
+const WHO = 'request/note-who-asked.js';
 const NOTE = 'request/note-the-request.js';
 const CHECK = 'request/check-for-a-release.js';
 
@@ -12,38 +13,56 @@ const SETTINGS = [{ chat_id: 100 }];
 const FILM = {
   app: 'Radarr',
   name: 'The Matrix (1999)',
-  who_key: 'couchcall:who:movie:603',
-  who_value: '{"chat_id":100,"name":"The Matrix (1999)"}',
   movie_id: 12,
 };
 const SHOW = {
   app: 'Sonarr',
   name: 'Severance (2022) season 2',
-  who_key: 'couchcall:who:tv:371980',
-  who_value: '{"chat_id":100,"name":"Severance (2022) season 2"}',
   series_id: 7,
   season: 2,
   episode_ids: [202, 203],
 };
 
-test('a film request is noted under its TMDB id, with the id Radarr gave it', async () => {
-  const [out] = await runNode(NOTE, {
+test('who asked is noted under the TMDB id of the film or the TVDB id of the show', async () => {
+  // Only steps that ran before anything is added or searched for are read.
+  const [film] = await runNode(WHO, {
     nodes: {
       Settings: SETTINGS,
       'Lock the request': [{ app: 'Radarr', name: 'The Matrix (1999)' }],
       'Pick the match': [{ movie: { tmdbId: 603 } }],
+    },
+  });
+  assert.deepEqual(film, {
+    who_key: 'couchcall:who:movie:603',
+    who_value: '{"chat_id":100,"name":"The Matrix (1999)"}',
+  });
+  const [show] = await runNode(WHO, {
+    nodes: {
+      Settings: SETTINGS,
+      'Lock the request': [{ app: 'Sonarr', name: 'Severance (2022) season 2' }],
+      'Pick the show': [{ show: { tvdbId: 371980 } }],
+    },
+  });
+  assert.deepEqual(show, {
+    who_key: 'couchcall:who:tv:371980',
+    who_value: '{"chat_id":100,"name":"Severance (2022) season 2"}',
+  });
+});
+
+test('a film request is noted with the id Radarr gave it', async () => {
+  const [out] = await runNode(NOTE, {
+    nodes: {
+      'Lock the request': [{ app: 'Radarr', name: 'The Matrix (1999)' }],
       'Add the film': [{ id: 12, tmdbId: 603 }],
     },
   });
   assert.deepEqual(out, FILM);
 });
 
-test('a TV request is noted under the TVDB id of the show, with the episodes that were asked for', async () => {
+test('a TV request is noted with the episodes that were asked for', async () => {
   const [out] = await runNode(NOTE, {
     nodes: {
-      Settings: SETTINGS,
       'Lock the request': [{ app: 'Sonarr', name: 'Severance (2022) season 2' }],
-      'Pick the show': [{ show: { tvdbId: 371980 } }],
       'Choose the episodes': [{ state: 'wait' }, { state: 'ok', series_id: 7, season: 2 }],
       'Check the episodes again': [{ recheck: 'ok', episode_ids: [202, 203] }],
     },
@@ -90,4 +109,38 @@ test('one wanted episode queued or imported is enough', async () => {
   assert.deepEqual(await show(SEASON, [{ id: 9, episodeId: 203 }]), { found: true });
   const imported = [SEASON[0], { id: 202, hasFile: true }, SEASON[2]];
   assert.deepEqual(await show(imported), { found: true });
+});
+
+// The order of the steps, read from the workflow file.
+const workflow = JSON.parse(
+  require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'workflows', 'request.json'), 'utf8'),
+);
+const next = (name, output = 0) => (workflow.connections[name]?.main[output] ?? []).map((target) => target.node);
+const reaches = (from, target, seen = new Set()) => {
+  if (from === target) return true;
+  if (seen.has(from)) return false;
+  seen.add(from);
+  return (workflow.connections[from]?.main ?? []).flat().some((step) => reaches(step.node, target, seen));
+};
+
+test('who asked is saved before the film is added or the search is started', () => {
+  // A download can be reported as soon as Radarr or Sonarr know what to
+  // fetch, so the note has to exist by then.
+  assert.deepEqual(next('Not requested recently?'), ['Note who asked']);
+  assert.deepEqual(next('Note who asked'), ['Remember who asked']);
+  assert.deepEqual(next('Remember who asked'), ['Radarr or Sonarr?']);
+  assert.ok(reaches('Radarr or Sonarr?', 'Add the film'));
+  assert.ok(reaches('Radarr or Sonarr?', 'Start the search'));
+});
+
+test('the "Added" reply is sent before the wait, on the only path that leads to it', () => {
+  // Two branches leaving one step run one after the other, and a wait in the
+  // first would hold back the reply in the second.
+  assert.deepEqual(next('Reply: added'), ['Send reply: added']);
+  assert.deepEqual(next('Send reply: added'), ['Note the request']);
+  assert.ok(reaches('Note the request', 'Wait for a release'));
+  const into = Object.keys(workflow.connections).filter((name) =>
+    workflow.connections[name].main.flat().some((target) => target.node === 'Wait for a release'),
+  );
+  assert.deepEqual(into, ['Look again later?']);
 });
