@@ -54,7 +54,13 @@ if (matches.length === 0) {
 }
 if (matches.length > 1) {
   const years = matches.map((film) => film.year).join(', ');
-  return fail(`Several films match "${asked}" (${years}). Add the year, for example "${title} ${matches[0].year}".`);
+  // A year only helps when it belongs to one of the films alone. Films that
+  // share title and year cannot be told apart by anything a request can say.
+  const alone = matches.find((film) => film.year && matches.filter((other) => other.year === film.year).length === 1);
+  if (!alone) {
+    return fail(`Several films match "${asked}" (${years}), and the year does not tell them apart. Add the one you want in Radarr.`);
+  }
+  return fail(`Several films match "${asked}" (${years}). Add the year, for example "${title} ${alone.year}".`);
 }
 
 const movie = matches[0];

@@ -76,11 +76,36 @@ test('the example in the reply does not repeat a year from the title', async () 
   const films = [
     { title: 'Heat', year: 1995, tmdbId: 949 },
     { title: 'Heat', year: 1995, tmdbId: 950 },
+    { title: 'Heat', year: 1986, tmdbId: 951 },
+  ];
+  // Without a film of its own name, "Heat (1986)" would simply be picked; two
+  // films from 1986 make it ambiguous again.
+  const reply = (await pick('Heat (1995)', null, [...films, { title: 'Heat (1995)', year: 1972, tmdbId: 952 }, { title: 'Heat (1995)', year: 1987, tmdbId: 953 }])).reply;
+  assert.equal(reply, 'Several films match "Heat (1995)" (1972, 1987). Add the year, for example "Heat (1995) 1972".');
+});
+
+test('a year is suggested only when it belongs to one film alone', async () => {
+  const films = [
+    { title: 'Heat', year: 1995, tmdbId: 949 },
+    { title: 'Heat', year: 1995, tmdbId: 950 },
+    { title: 'Heat', year: 1986, tmdbId: 951 },
   ];
   assert.equal(
-    (await pick('Heat (1995)', null, films)).reply,
-    'Several films match "Heat (1995)" (1995, 1995). Add the year, for example "Heat 1995".',
+    (await pick('Heat', null, films)).reply,
+    'Several films match "Heat" (1995, 1995, 1986). Add the year, for example "Heat 1986".',
   );
+});
+
+test('films that share title and year: the reply does not suggest a retry that fails again', async () => {
+  const films = [
+    { title: 'Heat', year: 1995, tmdbId: 949 },
+    { title: 'Heat', year: 1995, tmdbId: 950 },
+  ];
+  const expected = (asked) =>
+    `Several films match "${asked}" (1995, 1995), and the year does not tell them apart. Add the one you want in Radarr.`;
+  assert.equal((await pick('Heat', null, films)).reply, expected('Heat'));
+  assert.equal((await pick('Heat', 1995, films)).reply, expected('Heat (1995)'));
+  assert.equal((await pick('Heat (1995)', null, films)).reply, expected('Heat (1995)'));
 });
 
 test('no film with the title: the closest results are named', async () => {
