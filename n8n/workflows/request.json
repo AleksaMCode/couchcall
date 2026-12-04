@@ -1034,7 +1034,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Works out how the show gets into Sonarr.\n//\n// A show Sonarr already has keeps the quality profile it was added with: a\n// profile belongs to the whole show, not to one season. A new show gets the\n// profile for the requested resolution, and is added without downloading\n// anything; the season or episode is chosen in a later step.\n// Output: { ok: true, series_id, label, body } or { ok: false, reply }.\n// series_id is 0 and body is set when the show still has to be added.\n\nconst settings = $('Settings').first().json;\nconst request = $('Check request').first().json.request;\nconst { show, name } = $('Pick the show').first().json;\n\nconst two = (number) => String(number).padStart(2, '0');\nconst what = request.episode\n  ? `S${two(request.season)}E${two(request.episode)}`\n  : `season ${request.season}`;\n\nconst profiles = $input\n  .all()\n  .map((item) => item.json)\n  .filter((profile) => profile && profile.id);\nconst wantsUhd = request.resolution === '2160p';\nconst profileName = wantsUhd ? settings.profile_4k : settings.profile_default;\n\nif (show.id) {\n  const current = profiles.find((profile) => profile.id === show.qualityProfileId);\n  const note = current && current.name !== profileName ? `, with the show's existing profile \"${current.name}\"` : '';\n  return [{ json: { ok: true, series_id: show.id, label: `${name} ${what}${note}`, body: null } }];\n}\n\nconst profile = profiles.find((candidate) => candidate.name === profileName);\nif (!profile) {\n  return [\n    {\n      json: {\n        ok: false,\n        reply: `Sonarr has no quality profile named \"${profileName}\". Create it in Sonarr, or correct the profile name in the settings.`,\n      },\n    },\n  ];\n}\n\nreturn [\n  {\n    json: {\n      ok: true,\n      series_id: 0,\n      label: `${name} ${what}${wantsUhd ? ', up to 4K' : ''}`,\n      body: {\n        ...show,\n        rootFolderPath: settings.tv_root,\n        qualityProfileId: profile.id,\n        monitored: true,\n        seasonFolder: true,\n        addOptions: { monitor: 'none', searchForMissingEpisodes: false, searchForCutoffUnmetEpisodes: false },\n      },\n    },\n  },\n];\n"
+        "jsCode": "// Works out how the show gets into Sonarr.\n//\n// A show Sonarr already has keeps the quality profile it was added with: a\n// profile belongs to the whole show, not to one season. A new show gets the\n// profile for the requested resolution, and is added without downloading\n// anything; the season or episode is chosen in a later step.\n// Output: { ok: true, series_id, label, body } or { ok: false, reply }.\n// series_id is 0 and body is set when the show still has to be added.\n\nconst settings = $('Settings').first().json;\nconst request = $('Check request').first().json.request;\nconst { show, name } = $('Pick the show').first().json;\n\nconst two = (number) => String(number).padStart(2, '0');\nconst what = request.episode\n  ? `S${two(request.season)}E${two(request.episode)}`\n  : `season ${request.season}`;\n\nconst profiles = $input\n  .all()\n  .map((item) => item.json)\n  .filter((profile) => profile && profile.id);\nconst wantsUhd = request.resolution === '2160p';\nconst profileName = wantsUhd ? settings.profile_4k : settings.profile_default;\n\nif (show.id) {\n  const current = profiles.find((profile) => profile.id === show.qualityProfileId);\n  const note = current && current.name !== profileName ? `, with the show's existing profile \"${current.name}\"` : '';\n  return [{ json: { ok: true, series_id: show.id, label: `${name} ${what}${note}`, body: null } }];\n}\n\nconst profile = profiles.find((candidate) => candidate.name === profileName);\nif (!profile) {\n  return [\n    {\n      json: {\n        ok: false,\n        reply: `Sonarr has no quality profile named \"${profileName}\". Create it in Sonarr, or correct the profile name in the settings.`,\n      },\n    },\n  ];\n}\n\nreturn [\n  {\n    json: {\n      ok: true,\n      series_id: 0,\n      label: `${name} ${what}${wantsUhd ? ', up to 4K' : ''}`,\n      body: {\n        ...show,\n        rootFolderPath: settings.tv_root,\n        qualityProfileId: profile.id,\n        monitored: true,\n        seasonFolder: true,\n        // Seasons that come out later are not monitored by themselves; the\n        // lookup result would otherwise carry Sonarr's default of \"all\".\n        monitorNewItems: 'none',\n        addOptions: { monitor: 'none', searchForMissingEpisodes: false, searchForCutoffUnmetEpisodes: false },\n      },\n    },\n  },\n];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1166,6 +1166,31 @@
     },
     {
       "parameters": {
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/series/{{ $('Show id').first().json.series_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4400,
+        -200
+      ],
+      "id": "1e15c11e-fee9-570c-8464-b441d9bcb7a9",
+      "name": "Get the show",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallSonarr",
+          "name": "Sonarr API key"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
         "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/episode",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
@@ -1189,7 +1214,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        4400,
+        4620,
         -200
       ],
       "id": "9c2bfc11-8427-54a0-b9ca-277ef3ffabbd",
@@ -1205,12 +1230,12 @@
     },
     {
       "parameters": {
-        "jsCode": "// Decides which episodes to fetch, from the season's episode list in Sonarr.\n//\n// After a show is added, Sonarr may still be loading its episode list. While\n// the list is empty this step answers \"wait\", and the workflow asks again a\n// few seconds later, up to a limit.\n// Output: { state: 'wait' }, { state: 'fail', reply }, or\n// { state: 'ok', app, name, lock_key, series_id, season, whole_season, episode_ids, command }.\n\nconst MAX_TRIES = 12;\n\nconst request = $('Check request').first().json.request;\nconst { show, name } = $('Pick the show').first().json;\nconst { label } = $('Prepare the show').first().json;\nconst seriesId = $('Show id').first().json.series_id;\nconst fail = (reply) => [{ json: { state: 'fail', reply } }];\n\nconst episodes = $input\n  .all()\n  .map((item) => item.json)\n  .filter((episode) => episode && episode.id && episode.seasonNumber === request.season);\n\nif (episodes.length === 0) {\n  if ($runIndex < MAX_TRIES - 1) return [{ json: { state: 'wait' } }];\n  return fail(`Sonarr has no episodes for ${name} season ${request.season} yet. Try again in a minute.`);\n}\n\nlet wanted;\nlet command;\nif (request.episode) {\n  const episode = episodes.find((candidate) => candidate.episodeNumber === request.episode);\n  if (!episode) return fail(`${name} season ${request.season} has no episode ${request.episode}.`);\n  if (episode.hasFile) return fail(`${label} is already in the library.`);\n  wanted = [episode];\n  command = { name: 'EpisodeSearch', episodeIds: [episode.id] };\n} else {\n  // Episodes that have not aired yet are included: they stay monitored, so\n  // Sonarr fetches each one when it is released.\n  wanted = episodes.filter((episode) => !episode.hasFile);\n  if (wanted.length === 0) return fail(`${label} is already in the library.`);\n  command = { name: 'SeasonSearch', seriesId, seasonNumber: request.season };\n}\n\nreturn [\n  {\n    json: {\n      state: 'ok',\n      app: 'Sonarr',\n      name: label,\n      lock_key: `couchcall:req:tv:${show.tvdbId}:s${request.season}:e${request.episode ?? 'all'}`,\n      series_id: seriesId,\n      season: request.season,\n      whole_season: !request.episode,\n      episode_ids: wanted.map((episode) => episode.id),\n      command,\n    },\n  },\n];\n"
+        "jsCode": "// Decides which episodes to fetch, from the season's episode list in Sonarr.\n//\n// After a show is added, Sonarr loads its episode list and then applies the\n// \"monitor nothing\" option of the add, a moment later. Monitoring set before\n// that moment would be overwritten. The show carries \"addOptions\" until Sonarr\n// is done, so while it does, or while the list is empty, this step answers\n// \"wait\" and the workflow asks again a few seconds later, up to a limit.\n// Output: { state: 'wait' }, { state: 'fail', reply }, or\n// { state: 'ok', app, name, lock_key, series_id, season, whole_season, episode_ids, command }.\n\nconst MAX_TRIES = 20;\n\nconst request = $('Check request').first().json.request;\nconst { show, name } = $('Pick the show').first().json;\nconst { label } = $('Prepare the show').first().json;\nconst seriesId = $('Show id').first().json.series_id;\nconst fail = (reply) => [{ json: { state: 'fail', reply } }];\n\nconst episodes = $input\n  .all()\n  .map((item) => item.json)\n  .filter((episode) => episode && episode.id && episode.seasonNumber === request.season);\n\nconst settingUp = Boolean($('Get the show').last().json.addOptions);\nif (episodes.length === 0 || settingUp) {\n  if ($runIndex < MAX_TRIES - 1) return [{ json: { state: 'wait' } }];\n  if (settingUp) return fail(`Sonarr is still setting up ${name}. Try again in a minute.`);\n  return fail(`Sonarr has no episodes for ${name} season ${request.season} yet. Try again in a minute.`);\n}\n\nlet wanted;\nlet command;\nif (request.episode) {\n  const episode = episodes.find((candidate) => candidate.episodeNumber === request.episode);\n  if (!episode) return fail(`${name} season ${request.season} has no episode ${request.episode}.`);\n  if (episode.hasFile) return fail(`${label} is already in the library.`);\n  wanted = [episode];\n  command = { name: 'EpisodeSearch', episodeIds: [episode.id] };\n} else {\n  // Episodes that have not aired yet are included: they stay monitored, so\n  // Sonarr fetches each one when it is released.\n  wanted = episodes.filter((episode) => !episode.hasFile);\n  if (wanted.length === 0) return fail(`${label} is already in the library.`);\n  command = { name: 'SeasonSearch', seriesId, seasonNumber: request.season };\n}\n\nreturn [\n  {\n    json: {\n      state: 'ok',\n      app: 'Sonarr',\n      name: label,\n      lock_key: `couchcall:req:tv:${show.tvdbId}:s${request.season}:e${request.episode ?? 'all'}`,\n      series_id: seriesId,\n      season: request.season,\n      whole_season: !request.episode,\n      episode_ids: wanted.map((episode) => episode.id),\n      command,\n    },\n  },\n];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4620,
+        4840,
         -200
       ],
       "id": "b4556e70-93a2-5eb3-972b-ca067caf42da",
@@ -1299,7 +1324,7 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
       "position": [
-        4840,
+        5060,
         -200
       ],
       "id": "e0fb6a6b-b736-5d38-80b5-512f11d8568d",
@@ -1307,13 +1332,13 @@
     },
     {
       "parameters": {
-        "amount": 5,
+        "amount": 3,
         "unit": "seconds"
       },
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        4620,
+        4840,
         -420
       ],
       "id": "02edfd2f-8698-5356-aaed-3635c8c3f03a",
@@ -1387,37 +1412,12 @@
     },
     {
       "parameters": {
-        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/series/{{ $('Choose the episodes').last().json.series_id }}",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "options": {
-          "timeout": 30000
-        }
-      },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
-      "position": [
-        6060,
-        -200
-      ],
-      "id": "1e15c11e-fee9-570c-8464-b441d9bcb7a9",
-      "name": "Get the show",
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "couchcallSonarr",
-          "name": "Sonarr API key"
-        }
-      },
-      "onError": "continueErrorOutput"
-    },
-    {
-      "parameters": {
-        "jsCode": "// Builds the show as it should be saved back to Sonarr: the show itself\n// monitored and, for a season request, that season monitored. Monitoring the\n// season is what makes Sonarr fetch episodes that are released later.\n// Output: the show object to send.\n\nconst chosen = $('Choose the episodes').last().json;\nconst show = $input.first().json;\n\nreturn [\n  {\n    json: {\n      ...show,\n      monitored: true,\n      seasons: (show.seasons ?? []).map((season) =>\n        chosen.whole_season && season.seasonNumber === chosen.season ? { ...season, monitored: true } : season,\n      ),\n    },\n  },\n];\n"
+        "jsCode": "// Builds the show as it should be saved back to Sonarr: the show itself\n// monitored and, for a season request, that season monitored. Monitoring the\n// season is what makes Sonarr fetch episodes that are released later.\n// Output: the show object to send.\n\nconst chosen = $('Choose the episodes').last().json;\nconst show = $('Get the show').last().json;\n\nreturn [\n  {\n    json: {\n      ...show,\n      monitored: true,\n      seasons: (show.seasons ?? []).map((season) =>\n        chosen.whole_season && season.seasonNumber === chosen.season ? { ...season, monitored: true } : season,\n      ),\n    },\n  },\n];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        6280,
+        6060,
         -200
       ],
       "id": "1fd74195-9fc8-55f6-8a3c-b51a93d7d0cb",
@@ -1808,7 +1808,7 @@
         ],
         [
           {
-            "node": "Get the show",
+            "node": "What to monitor",
             "type": "main",
             "index": 0
           }
@@ -2003,7 +2003,25 @@
       "main": [
         [
           {
+            "node": "Get the show",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the show": {
+      "main": [
+        [
+          {
             "node": "Get the episodes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: Sonarr failed",
             "type": "main",
             "index": 0
           }
@@ -2068,25 +2086,7 @@
       "main": [
         [
           {
-            "node": "Get the episodes",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Get the show": {
-      "main": [
-        [
-          {
-            "node": "What to monitor",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Release the lock",
+            "node": "Get the show",
             "type": "main",
             "index": 0
           }

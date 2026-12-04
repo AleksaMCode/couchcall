@@ -296,7 +296,7 @@ The relay ignores every chat that is not listed in `ALLOWED_CHAT_IDS`, without r
 
 Sending `/start` or `/help` returns a short usage hint and is not forwarded.
 
-A show that is new to Sonarr is added with nothing monitored except what was asked for. A season request also covers episodes of that season that have not aired yet: Sonarr fetches each one when it is released. A show that is already in Sonarr keeps its quality profile, and the reply says so when the message asked for a different one.
+A show that is new to Sonarr is added with nothing monitored except what was asked for. A season request also covers episodes of that season that have not aired yet: Sonarr fetches each one when it is released. A season that comes out later is not fetched until it is asked for. A show that is already in Sonarr keeps its quality profile, and the reply says so when the message asked for a different one.
 
 If something goes wrong:
 
