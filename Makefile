@@ -41,10 +41,13 @@ audit:
 
 # Build and start every service. Refuses to start when the media drive is not
 # mounted, so nothing is ever downloaded onto the system disk by mistake.
+# DATA_ROOT is resolved once, the way Compose does it (a value exported in the
+# shell wins over .env), and that one value is both checked and passed on.
 up:
 	@test -f .env || { echo "No .env file. Copy .env.example to .env and fill it in."; exit 1; }
-	@. ./.env && mountpoint -q "$$DATA_ROOT" || { echo "Drive not mounted at DATA_ROOT: stack not started."; exit 1; }
-	docker compose up -d --build
+	@data_root="$${DATA_ROOT:-$$(. ./.env && printf '%s' "$$DATA_ROOT")}" && \
+		{ mountpoint -q "$$data_root" || { echo "Drive not mounted at DATA_ROOT ($$data_root): stack not started."; exit 1; }; } && \
+		DATA_ROOT="$$data_root" docker compose up -d --build
 
 # Stop and remove the containers. Settings and data are kept.
 down:
