@@ -38,11 +38,27 @@ services:
       N8N_SECURE_COOKIE: "false"
       # Makes the webhook addresses shown in the n8n UI match the address the
       # relay uses inside Docker. Nothing is exposed to the internet.
-      WEBHOOK_URL: http://n8n:5678/
+      N8N_WEBHOOK_URL: http://n8n:5678/
       # Lets workflows read settings from environment variables ($env).
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      # Settings the workflows read. Secrets are not here: API keys and the
+      # bot token are saved as credentials inside n8n.
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-anthropic/claude-haiku-5.5}
+      RADARR_URL: http://radarr:7878
+      MOVIES_ROOT: ${MOVIES_ROOT:-/data/Media/Films}
+      PROFILE_DEFAULT: ${PROFILE_DEFAULT:-Couchcall-1080p}
+      PROFILE_4K: ${PROFILE_4K:-Couchcall-2160p}
+      LOCK_TTL_SECONDS: ${LOCK_TTL_SECONDS:-3600}
+      # Where the workflow's lock step reaches Valkey. That step runs as code
+      # and opens the connection itself, which n8n only allows when the
+      # `net` module is permitted.
+      VALKEY_HOST: valkey
+      VALKEY_PORT: "6379"
+      NODE_FUNCTION_ALLOW_BUILTIN: net
     volumes:
       - n8n-data:/home/node/.n8n
+      # The workflows kept in this repository, for importing into n8n.
+      - ./n8n/workflows:/workflows:ro
     ports:
       - ${N8N_PORT:-5678}:5678
     depends_on:
