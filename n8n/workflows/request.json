@@ -36,9 +36,9 @@
     },
     {
       "parameters": {
-        "content": "## 3. Film\nRadarr looks the title up. Exactly one match is added. A film already in the library, or requested within the last hour, is not added again.",
+        "content": "## 3. Film\nRadarr looks the title up. Exactly one match is used. A film already in the library is not added again.",
         "height": 420,
-        "width": 2640,
+        "width": 1380,
         "color": 7
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -52,9 +52,41 @@
     },
     {
       "parameters": {
+        "content": "## 4. TV\nSonarr looks the title up. A show it does not have yet is added without downloading anything. Then the requested season, or the one episode, is chosen from the show's episode list; what is already in the library is left out.",
+        "height": 700,
+        "width": 2920,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2360,
+        -560
+      ],
+      "id": "7a1641f2-18b9-5c15-850e-42278726722e",
+      "name": "Note: tv"
+    },
+    {
+      "parameters": {
+        "content": "## 5. Lock and fetch\nThe same request is refused for an hour, so asking twice does not start two downloads. Then Radarr adds the film, or Sonarr monitors the episodes and searches for them. If that fails, the lock is released so the request can be repeated at once.",
+        "height": 1160,
+        "width": 1980,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5320,
+        -560
+      ],
+      "id": "f8ee46ef-526d-5ade-b42b-b557ee31b7a1",
+      "name": "Note: add"
+    },
+    {
+      "parameters": {
         "content": "## Replies\nEvery path that ends with a message for the chat arrives at **Send reply**.",
         "height": 600,
-        "width": 3960,
+        "width": 6260,
         "color": 5
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -128,6 +160,18 @@
               "id": "13a55c7d-2cdc-559e-8ff7-27f3b4416905",
               "name": "movies_root",
               "value": "={{ $env.MOVIES_ROOT }}",
+              "type": "string"
+            },
+            {
+              "id": "02cb54f3-5e29-5a21-b472-0d98f6060030",
+              "name": "sonarr_url",
+              "value": "={{ $env.SONARR_URL }}",
+              "type": "string"
+            },
+            {
+              "id": "272bf848-aed0-5555-aacc-dce47099c64c",
+              "name": "tv_root",
+              "value": "={{ $env.TV_ROOT }}",
               "type": "string"
             },
             {
@@ -276,7 +320,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Reads the model's answer and applies the rules a request must pass.\n// Output: { ok: true, request } or { ok: false, reply }.\n\nconst UNCLEAR = \"I couldn't understand that request. Try wording it differently.\";\nconst fail = (reply) => [{ json: { ok: false, reply } }];\n\nlet answer;\ntry {\n  let content = $input.first().json.choices[0].message.content;\n  if (typeof content !== 'string') content = JSON.stringify(content);\n  // Some models wrap their JSON in a Markdown code block.\n  content = content.trim().replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\n  answer = JSON.parse(content);\n} catch (error) {\n  return fail(UNCLEAR);\n}\nif (answer === null || typeof answer !== 'object' || Array.isArray(answer)) return fail(UNCLEAR);\n\nconst text = (value) => (typeof value === 'string' && value.trim() !== '' ? value.trim() : null);\nconst whole = (value, min, max) => (Number.isInteger(value) && value >= min && value <= max ? value : null);\n\nconst reason = text(answer.reason);\nif (answer.intent === 'not_a_request') {\n  return fail(reason ?? \"That doesn't look like a download request. Send me a film title, for example \\\"get me Dune Part Two\\\".\");\n}\nif (answer.intent === 'unsupported') {\n  return fail(reason ?? \"I can't do that yet. Ask for one title at a time.\");\n}\nif (answer.intent !== 'download') return fail(UNCLEAR);\n\nconst title = text(answer.title);\nconst mediaType = ['movie', 'tv'].includes(answer.media_type) ? answer.media_type : null;\nif (!title || !mediaType) return fail(\"I couldn't tell what you want to download.\");\n\nreturn [\n  {\n    json: {\n      ok: true,\n      request: {\n        media_type: mediaType,\n        title,\n        year: whole(answer.year, 1880, 2100),\n        season: whole(answer.season, 0, 1000),\n        episode: whole(answer.episode, 1, 10000),\n        // No resolution in the message means 1080p.\n        resolution: answer.resolution === '2160p' ? '2160p' : '1080p',\n        language: answer.language === 'sr' ? 'sr' : 'en',\n      },\n    },\n  },\n];\n"
+        "jsCode": "// Reads the model's answer and applies the rules a request must pass.\n// Output: { ok: true, request } or { ok: false, reply }.\n\nconst UNCLEAR = \"I couldn't understand that request. Try wording it differently.\";\nconst fail = (reply) => [{ json: { ok: false, reply } }];\n\nlet answer;\ntry {\n  let content = $input.first().json.choices[0].message.content;\n  if (typeof content !== 'string') content = JSON.stringify(content);\n  // Some models wrap their JSON in a Markdown code block.\n  content = content.trim().replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\n  answer = JSON.parse(content);\n} catch (error) {\n  return fail(UNCLEAR);\n}\nif (answer === null || typeof answer !== 'object' || Array.isArray(answer)) return fail(UNCLEAR);\n\nconst text = (value) => (typeof value === 'string' && value.trim() !== '' ? value.trim() : null);\nconst whole = (value, min, max) => (Number.isInteger(value) && value >= min && value <= max ? value : null);\n\nconst reason = text(answer.reason);\nif (answer.intent === 'not_a_request') {\n  return fail(reason ?? \"That doesn't look like a download request. Send me a film title, for example \\\"get me Dune Part Two\\\".\");\n}\nif (answer.intent === 'unsupported') {\n  return fail(reason ?? \"I can't do that yet. Ask for one title at a time.\");\n}\nif (answer.intent !== 'download') return fail(UNCLEAR);\n\nconst title = text(answer.title);\nconst mediaType = ['movie', 'tv'].includes(answer.media_type) ? answer.media_type : null;\nif (!title || !mediaType) return fail(\"I couldn't tell what you want to download.\");\n\nconst season = whole(answer.season, 0, 1000);\nif (mediaType === 'tv' && season === null) {\n  return fail(\"TV requests need a season, for example \\\"Severance season 2\\\" or \\\"Severance S02E03\\\". Downloading a whole show is not supported yet.\");\n}\n\nreturn [\n  {\n    json: {\n      ok: true,\n      request: {\n        media_type: mediaType,\n        title,\n        year: whole(answer.year, 1880, 2100),\n        season,\n        episode: whole(answer.episode, 1, 10000),\n        // No resolution in the message means 1080p.\n        resolution: answer.resolution === '2160p' ? '2160p' : '1080p',\n        language: answer.language === 'sr' ? 'sr' : 'en',\n      },\n    },\n  },\n];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -496,7 +540,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Finds the quality profile by name and builds what is sent to Radarr.\n// The body is the lookup result itself, which already holds everything that\n// identifies the film, with the fields that say where and how to add it.\n// Output: { ok: true, name, lock_key, body } or { ok: false, reply }.\n\nconst settings = $('Settings').first().json;\nconst request = $('Check request').first().json.request;\nconst { movie, name } = $('Pick the match').first().json;\n\nconst wantsUhd = request.resolution === '2160p';\nconst profileName = wantsUhd ? settings.profile_4k : settings.profile_default;\nconst profile = $input\n  .all()\n  .map((item) => item.json)\n  .find((candidate) => candidate && candidate.name === profileName);\n\nif (!profile) {\n  return [\n    {\n      json: {\n        ok: false,\n        reply: `Radarr has no quality profile named \"${profileName}\". Create it in Radarr, or correct the profile name in the settings.`,\n      },\n    },\n  ];\n}\n\nreturn [\n  {\n    json: {\n      ok: true,\n      name: wantsUhd ? `${name}, up to 4K` : name,\n      lock_key: `couchcall:req:movie:${movie.tmdbId}`,\n      body: {\n        ...movie,\n        rootFolderPath: settings.movies_root,\n        qualityProfileId: profile.id,\n        monitored: true,\n        minimumAvailability: 'released',\n        addOptions: { searchForMovie: true },\n      },\n    },\n  },\n];\n"
+        "jsCode": "// Finds the quality profile by name and builds what is sent to Radarr.\n// The body is the lookup result itself, which already holds everything that\n// identifies the film, with the fields that say where and how to add it.\n// Output: { ok: true, app, name, lock_key, body } or { ok: false, reply }.\n\nconst settings = $('Settings').first().json;\nconst request = $('Check request').first().json.request;\nconst { movie, name } = $('Pick the match').first().json;\n\nconst wantsUhd = request.resolution === '2160p';\nconst profileName = wantsUhd ? settings.profile_4k : settings.profile_default;\nconst profile = $input\n  .all()\n  .map((item) => item.json)\n  .find((candidate) => candidate && candidate.name === profileName);\n\nif (!profile) {\n  return [\n    {\n      json: {\n        ok: false,\n        reply: `Radarr has no quality profile named \"${profileName}\". Create it in Radarr, or correct the profile name in the settings.`,\n      },\n    },\n  ];\n}\n\nreturn [\n  {\n    json: {\n      ok: true,\n      app: 'Radarr',\n      name: wantsUhd ? `${name}, up to 4K` : name,\n      lock_key: `couchcall:req:movie:${movie.tmdbId}`,\n      body: {\n        ...movie,\n        rootFolderPath: settings.movies_root,\n        qualityProfileId: profile.id,\n        monitored: true,\n        minimumAvailability: 'released',\n        addOptions: { searchForMovie: true },\n      },\n    },\n  },\n];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -543,13 +587,13 @@
     },
     {
       "parameters": {
-        "jsCode": "// Takes the request lock: creates the key only if it does not exist yet, and\n// gives it its expiry in the same command (SET key 1 NX EX seconds).\n//\n// n8n's Redis node cannot do this in one step. Its Increment operation sets\n// the expiry again on every call, so each refused request would make the lock\n// last longer. Here a refused request changes nothing.\n// Output: { acquired: true } or { acquired: false }. Fails if Valkey does not answer.\n\nconst net = require('net');\n\nconst settings = $('Settings').first().json;\nconst key = $input.first().json.lock_key;\nconst args = ['SET', key, '1', 'NX', 'EX', String(settings.lock_ttl)];\n\n// The Redis protocol: the number of parts, then each part with its length.\nconst command = `*${args.length}\\r\\n` + args.map((part) => `$${part.length}\\r\\n${part}\\r\\n`).join('');\n\nconst answer = await new Promise((resolve, reject) => {\n  const socket = net.createConnection({ host: settings.valkey_host, port: settings.valkey_port });\n  let received = '';\n  socket.setTimeout(5000);\n  socket.on('connect', () => socket.write(command));\n  socket.on('data', (chunk) => {\n    received += chunk.toString();\n    if (received.includes('\\r\\n')) {\n      socket.end();\n      resolve(received.trim());\n    }\n  });\n  socket.on('timeout', () => socket.destroy(new Error('Valkey did not answer in time')));\n  socket.on('error', reject);\n  // A connection that closes without a complete answer raises no error by\n  // itself. Rejecting after the answer was already accepted has no effect.\n  socket.on('close', () => reject(new Error('Valkey closed the connection before answering')));\n});\n\n// \"+OK\": the key was created. \"$-1\" or \"_\": it already existed.\nif (answer === '+OK') return [{ json: { acquired: true } }];\nif (answer === '$-1' || answer === '_') return [{ json: { acquired: false } }];\nthrow new Error(`Unexpected answer from Valkey: ${answer}`);\n"
+        "jsCode": "// Takes the request lock: creates the key only if it does not exist yet, and\n// gives it its expiry in the same command (SET key 1 NX EX seconds).\n//\n// n8n's Redis node cannot do this in one step. Its Increment operation sets\n// the expiry again on every call, so each refused request would make the lock\n// last longer. Here a refused request changes nothing.\n// Used for films and for TV. The app, name and lock key it was given are passed\n// on, so the steps after it can use them whichever branch they came from.\n// Output: { acquired: true or false, app, name, lock_key }. Fails if Valkey\n// does not answer.\n\nconst net = require('net');\n\nconst settings = $('Settings').first().json;\nconst { app, name, lock_key: key } = $input.first().json;\nconst args = ['SET', key, '1', 'NX', 'EX', String(settings.lock_ttl)];\n\n// The Redis protocol: the number of parts, then each part with its length.\nconst command = `*${args.length}\\r\\n` + args.map((part) => `$${part.length}\\r\\n${part}\\r\\n`).join('');\n\nconst answer = await new Promise((resolve, reject) => {\n  const socket = net.createConnection({ host: settings.valkey_host, port: settings.valkey_port });\n  let received = '';\n  socket.setTimeout(5000);\n  socket.on('connect', () => socket.write(command));\n  socket.on('data', (chunk) => {\n    received += chunk.toString();\n    if (received.includes('\\r\\n')) {\n      socket.end();\n      resolve(received.trim());\n    }\n  });\n  socket.on('timeout', () => socket.destroy(new Error('Valkey did not answer in time')));\n  socket.on('error', reject);\n  // A connection that closes without a complete answer raises no error by\n  // itself. Rejecting after the answer was already accepted has no effect.\n  socket.on('close', () => reject(new Error('Valkey closed the connection before answering')));\n});\n\n// \"+OK\": the key was created. \"$-1\" or \"_\": it already existed.\nif (answer === '+OK') return [{ json: { acquired: true, app, name, lock_key: key } }];\nif (answer === '$-1' || answer === '_') return [{ json: { acquired: false, app, name, lock_key: key } }];\nthrow new Error(`Unexpected answer from Valkey: ${answer}`);\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3740,
-        400
+        5400,
+        100
       ],
       "id": "c6bcaa67-a751-5505-8bb0-e5c3669d313f",
       "name": "Lock the request",
@@ -583,8 +627,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        3960,
-        400
+        5620,
+        100
       ],
       "id": "a25bbd9c-d6e7-558f-892a-01cd2641b802",
       "name": "Not requested recently?"
@@ -605,7 +649,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        4180,
+        6060,
         400
       ],
       "id": "49327c3f-db8e-5798-9a07-54298bb99b36",
@@ -621,12 +665,12 @@
     {
       "parameters": {
         "operation": "delete",
-        "key": "={{ $('Build the add request').first().json.lock_key }}"
+        "key": "={{ $('Lock the request').first().json.lock_key }}"
       },
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        4400,
+        6500,
         820
       ],
       "id": "991111ac-9262-5488-a12d-1cd48f023d17",
@@ -690,29 +734,6 @@
         "assignments": {
           "assignments": [
             {
-              "id": "e07ce719-ed9b-54fd-a1e4-2b9c1754546d",
-              "name": "reply",
-              "value": "TV shows are not supported yet. I can fetch films for now.",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.5,
-      "position": [
-        2200,
-        820
-      ],
-      "id": "eb50036a-4218-560f-acd0-17ac96f4ac94",
-      "name": "Reply: TV not supported"
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
               "id": "f9fd7594-ba2a-592d-af8c-b1cbaa0d6585",
               "name": "reply",
               "value": "I couldn't reach Radarr. Check that it is running, then try again.",
@@ -736,9 +757,32 @@
         "assignments": {
           "assignments": [
             {
-              "id": "62714c44-e25a-537c-80bc-6e81d69ea507",
+              "id": "75c7294e-835e-5bd6-b402-3b837bf02e07",
               "name": "reply",
-              "value": "={{ $('Build the add request').first().json.name }} was already requested a short while ago.",
+              "value": "I couldn't reach Sonarr. Check that it is running, then try again.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        3960,
+        1020
+      ],
+      "id": "c409a491-48d9-5e47-84f0-b9b25c7445cc",
+      "name": "Reply: Sonarr failed"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "04e36493-7bee-5072-a8e6-0e5100b450e2",
+              "name": "reply",
+              "value": "=Sonarr could not add {{ $('Pick the show').first().json.name }}. Check Sonarr's log, then try again.",
               "type": "string"
             }
           ]
@@ -751,6 +795,29 @@
         4180,
         820
       ],
+      "id": "fe44149e-8f23-5fa5-901c-e3ce87229f2f",
+      "name": "Reply: show not added"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "62714c44-e25a-537c-80bc-6e81d69ea507",
+              "name": "reply",
+              "value": "={{ $('Lock the request').first().json.name }} was already requested a short while ago.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        5620,
+        820
+      ],
       "id": "d6ffe962-2cbc-5871-a506-9b96f40718a4",
       "name": "Reply: already requested"
     },
@@ -761,7 +828,7 @@
             {
               "id": "ed3ca638-2d45-5eda-b17e-df014be31cc6",
               "name": "reply",
-              "value": "=Radarr could not add {{ $('Build the add request').first().json.name }}. Check Radarr's log, then try again.",
+              "value": "={{ $('Lock the request').first().json.app }} could not add {{ $('Lock the request').first().json.name }}. Check its log, then try again.",
               "type": "string"
             }
           ]
@@ -771,7 +838,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        4620,
+        6720,
         820
       ],
       "id": "07817d93-6009-59ea-b500-d2aa794e8a0b",
@@ -784,7 +851,7 @@
             {
               "id": "91c23968-48e3-5db8-bd38-5e462bccaf47",
               "name": "reply",
-              "value": "=Added {{ $('Build the add request').first().json.name }}. Searching for a release.",
+              "value": "=Added {{ $('Lock the request').first().json.name }}. Searching for a release.",
               "type": "string"
             }
           ]
@@ -794,11 +861,598 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        4620,
-        400
+        6940,
+        100
       ],
       "id": "78fb873c-6df3-5b8c-8380-6fa98d977be5",
       "name": "Reply: added"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/series/lookup",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "term",
+              "value": "={{ $json.request.title }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2420,
+        -200
+      ],
+      "id": "ea38fc14-9f40-55df-b1db-b9f734dc9fb6",
+      "name": "Look up the show",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallSonarr",
+          "name": "Sonarr API key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Chooses the show from Sonarr's lookup results, by the same rule as for\n// films: exactly one show with the requested title (and year, when one was\n// given) is used. Anything else ends with a reason.\n// Output: { ok: true, show, name } or { ok: false, reply }.\n\nconst request = $('Check request').first().json.request;\nconst fail = (reply) => [{ json: { ok: false, reply } }];\n\n// Lower case, no accents, no punctuation. TVDB adds a year or a country to\n// some titles to tell shows apart (\"Doctor Who (2005)\", \"The Office (US)\");\n// that ending is ignored, and the year is compared separately.\nconst normalise = (value) =>\n  String(value ?? '')\n    .replace(/\\s*\\((\\d{4}|[A-Z]{2})\\)\\s*$/, '')\n    .normalize('NFKD')\n    .replace(/[\\u0300-\\u036f]/g, '')\n    .toLowerCase()\n    .replace(/&/g, ' and ')\n    .replace(/[^\\p{L}\\p{N}]+/gu, ' ')\n    .trim();\nconst label = (show) => (show.year && !/\\(\\d{4}\\)\\s*$/.test(show.title) ? `${show.title} (${show.year})` : show.title);\n\nconst seen = new Set();\nconst candidates = $input\n  .all()\n  .map((item) => item.json)\n  .filter((show) => show && show.tvdbId && !seen.has(show.tvdbId) && seen.add(show.tvdbId));\n\nconst asked = request.year ? `${request.title} (${request.year})` : request.title;\nif (candidates.length === 0) return fail(`Nothing found for \"${asked}\".`);\n\nconst wanted = normalise(request.title);\nlet matches = candidates.filter((show) => normalise(show.title) === wanted);\nif (request.year) matches = matches.filter((show) => show.year === request.year);\n\nif (matches.length === 0) {\n  const closest = candidates.slice(0, 3).map(label).join(', ');\n  return fail(`No exact match for \"${asked}\". Closest: ${closest}.`);\n}\nif (matches.length > 1) {\n  const years = matches.map((show) => show.year).join(', ');\n  return fail(`Several shows match \"${asked}\" (${years}). Add the year, for example \"${request.title} ${matches[0].year}\".`);\n}\n\nconst show = matches[0];\nconst name = label(show);\n\n// The lookup lists the show's seasons, so a season that does not exist is\n// refused before anything is added to Sonarr.\nconst seasons = (show.seasons ?? []).map((season) => season.seasonNumber);\nif (seasons.length > 0 && !seasons.includes(request.season)) {\n  return fail(`${name} has no season ${request.season}.`);\n}\n\nreturn [{ json: { ok: true, show, name } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        -200
+      ],
+      "id": "da101e93-725b-5e35-87a4-043754aa3ca6",
+      "name": "Pick the show"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f0875fec-129e-5855-bbc6-1efda3e19596",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2860,
+        -200
+      ],
+      "id": "2f9108ed-18d6-50a7-889b-6a2b67464919",
+      "name": "Show found?"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/qualityprofile",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3080,
+        -200
+      ],
+      "id": "5bb9d6f2-3170-5e9c-ba9c-c6ed575b33b4",
+      "name": "Get Sonarr's quality profiles",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallSonarr",
+          "name": "Sonarr API key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Works out how the show gets into Sonarr.\n//\n// A show Sonarr already has keeps the quality profile it was added with: a\n// profile belongs to the whole show, not to one season. A new show gets the\n// profile for the requested resolution, and is added without downloading\n// anything; the season or episode is chosen in a later step.\n// Output: { ok: true, series_id, label, body } or { ok: false, reply }.\n// series_id is 0 and body is set when the show still has to be added.\n\nconst settings = $('Settings').first().json;\nconst request = $('Check request').first().json.request;\nconst { show, name } = $('Pick the show').first().json;\n\nconst two = (number) => String(number).padStart(2, '0');\nconst what = request.episode\n  ? `S${two(request.season)}E${two(request.episode)}`\n  : `season ${request.season}`;\n\nconst profiles = $input\n  .all()\n  .map((item) => item.json)\n  .filter((profile) => profile && profile.id);\nconst wantsUhd = request.resolution === '2160p';\nconst profileName = wantsUhd ? settings.profile_4k : settings.profile_default;\n\nif (show.id) {\n  const current = profiles.find((profile) => profile.id === show.qualityProfileId);\n  const note = current && current.name !== profileName ? `, with the show's existing profile \"${current.name}\"` : '';\n  return [{ json: { ok: true, series_id: show.id, label: `${name} ${what}${note}`, body: null } }];\n}\n\nconst profile = profiles.find((candidate) => candidate.name === profileName);\nif (!profile) {\n  return [\n    {\n      json: {\n        ok: false,\n        reply: `Sonarr has no quality profile named \"${profileName}\". Create it in Sonarr, or correct the profile name in the settings.`,\n      },\n    },\n  ];\n}\n\nreturn [\n  {\n    json: {\n      ok: true,\n      series_id: 0,\n      label: `${name} ${what}${wantsUhd ? ', up to 4K' : ''}`,\n      body: {\n        ...show,\n        rootFolderPath: settings.tv_root,\n        qualityProfileId: profile.id,\n        monitored: true,\n        seasonFolder: true,\n        addOptions: { monitor: 'none', searchForMissingEpisodes: false, searchForCutoffUnmetEpisodes: false },\n      },\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        -200
+      ],
+      "id": "c70ad793-e894-59c4-94a1-2624504f024a",
+      "name": "Prepare the show"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f0875fec-129e-5855-bbc6-1efda3e19596",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        3520,
+        -200
+      ],
+      "id": "1d00d1ea-4b3b-58f7-ae45-efead1be4935",
+      "name": "Show ready?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0a6037ba-839e-5bd1-83b6-81c010fcc1ac",
+              "leftValue": "={{ $json.series_id }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        3740,
+        -200
+      ],
+      "id": "3f7824f0-44f2-5482-ab1d-301f0fd10647",
+      "name": "Already in Sonarr?"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/series",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3960,
+        -20
+      ],
+      "id": "fd02ebfd-67d4-5aa3-8b79-bf57d9df93ff",
+      "name": "Add the show",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallSonarr",
+          "name": "Sonarr API key"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8655360e-9119-5be9-ad8f-0f605db88108",
+              "name": "series_id",
+              "value": "={{ $json.series_id || $json.id }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        4180,
+        -200
+      ],
+      "id": "038e7aa4-b6dd-5aed-8d44-93ffb12f9949",
+      "name": "Show id"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/episode",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "seriesId",
+              "value": "={{ $('Show id').first().json.series_id }}"
+            },
+            {
+              "name": "seasonNumber",
+              "value": "={{ $('Check request').first().json.request.season }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4400,
+        -200
+      ],
+      "id": "9c2bfc11-8427-54a0-b9ca-277ef3ffabbd",
+      "name": "Get the episodes",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallSonarr",
+          "name": "Sonarr API key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Decides which episodes to fetch, from the season's episode list in Sonarr.\n//\n// After a show is added, Sonarr may still be loading its episode list. While\n// the list is empty this step answers \"wait\", and the workflow asks again a\n// few seconds later, up to a limit.\n// Output: { state: 'wait' }, { state: 'fail', reply }, or\n// { state: 'ok', app, name, lock_key, series_id, season, whole_season, episode_ids, command }.\n\nconst MAX_TRIES = 12;\n\nconst request = $('Check request').first().json.request;\nconst { show, name } = $('Pick the show').first().json;\nconst { label } = $('Prepare the show').first().json;\nconst seriesId = $('Show id').first().json.series_id;\nconst fail = (reply) => [{ json: { state: 'fail', reply } }];\n\nconst episodes = $input\n  .all()\n  .map((item) => item.json)\n  .filter((episode) => episode && episode.id && episode.seasonNumber === request.season);\n\nif (episodes.length === 0) {\n  if ($runIndex < MAX_TRIES - 1) return [{ json: { state: 'wait' } }];\n  return fail(`Sonarr has no episodes for ${name} season ${request.season} yet. Try again in a minute.`);\n}\n\nlet wanted;\nlet command;\nif (request.episode) {\n  const episode = episodes.find((candidate) => candidate.episodeNumber === request.episode);\n  if (!episode) return fail(`${name} season ${request.season} has no episode ${request.episode}.`);\n  if (episode.hasFile) return fail(`${label} is already in the library.`);\n  wanted = [episode];\n  command = { name: 'EpisodeSearch', episodeIds: [episode.id] };\n} else {\n  // Episodes that have not aired yet are included: they stay monitored, so\n  // Sonarr fetches each one when it is released.\n  wanted = episodes.filter((episode) => !episode.hasFile);\n  if (wanted.length === 0) return fail(`${label} is already in the library.`);\n  command = { name: 'SeasonSearch', seriesId, seasonNumber: request.season };\n}\n\nreturn [\n  {\n    json: {\n      state: 'ok',\n      app: 'Sonarr',\n      name: label,\n      lock_key: `couchcall:req:tv:${show.tvdbId}:s${request.season}:e${request.episode ?? 'all'}`,\n      series_id: seriesId,\n      season: request.season,\n      whole_season: !request.episode,\n      episode_ids: wanted.map((episode) => episode.id),\n      command,\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4620,
+        -200
+      ],
+      "id": "b4556e70-93a2-5eb3-972b-ca067caf42da",
+      "name": "Choose the episodes"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "1103f23e-8c00-526b-88d8-d653db64ad35",
+                    "leftValue": "={{ $json.state }}",
+                    "rightValue": "ok",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Ready"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "1103f23e-8c00-526b-88d8-d653db64ad35",
+                    "leftValue": "={{ $json.state }}",
+                    "rightValue": "wait",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Not yet"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "1103f23e-8c00-526b-88d8-d653db64ad35",
+                    "leftValue": "={{ $json.state }}",
+                    "rightValue": "fail",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "No"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        4840,
+        -200
+      ],
+      "id": "e0fb6a6b-b736-5d38-80b5-512f11d8568d",
+      "name": "Episodes ready?"
+    },
+    {
+      "parameters": {
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4620,
+        -420
+      ],
+      "id": "02edfd2f-8698-5356-aaed-3635c8c3f03a",
+      "name": "Wait a moment",
+      "webhookId": "348d957e-617e-5cf9-b156-56bfef334c6a"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "93a8d5bf-3314-52fe-9bf8-e664530be732",
+                    "leftValue": "={{ $json.app }}",
+                    "rightValue": "Radarr",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Radarr"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "93a8d5bf-3314-52fe-9bf8-e664530be732",
+                    "leftValue": "={{ $json.app }}",
+                    "rightValue": "Sonarr",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Sonarr"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        5840,
+        100
+      ],
+      "id": "c3d68817-6020-5e83-a163-733f9b93953b",
+      "name": "Radarr or Sonarr?"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/series/{{ $('Choose the episodes').last().json.series_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        6060,
+        -200
+      ],
+      "id": "1e15c11e-fee9-570c-8464-b441d9bcb7a9",
+      "name": "Get the show",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallSonarr",
+          "name": "Sonarr API key"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds the show as it should be saved back to Sonarr: the show itself\n// monitored and, for a season request, that season monitored. Monitoring the\n// season is what makes Sonarr fetch episodes that are released later.\n// Output: the show object to send.\n\nconst chosen = $('Choose the episodes').last().json;\nconst show = $input.first().json;\n\nreturn [\n  {\n    json: {\n      ...show,\n      monitored: true,\n      seasons: (show.seasons ?? []).map((season) =>\n        chosen.whole_season && season.seasonNumber === chosen.season ? { ...season, monitored: true } : season,\n      ),\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6280,
+        -200
+      ],
+      "id": "1fd74195-9fc8-55f6-8a3c-b51a93d7d0cb",
+      "name": "What to monitor"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/series/{{ $('Choose the episodes').last().json.series_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "method": "PUT",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        6500,
+        -200
+      ],
+      "id": "30033651-2a01-5a7e-8da2-c084ae0ab551",
+      "name": "Monitor the show",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallSonarr",
+          "name": "Sonarr API key"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/episode/monitor",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "method": "PUT",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ episodeIds: $('Choose the episodes').last().json.episode_ids, monitored: true }) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        6720,
+        -200
+      ],
+      "id": "7913350b-8896-5827-b51f-4f6a112ee5d2",
+      "name": "Monitor the episodes",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallSonarr",
+          "name": "Sonarr API key"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/command",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Choose the episodes').last().json.command) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        6940,
+        -200
+      ],
+      "id": "8b2b7c51-ad53-57f6-bf16-ac8a79fc9c32",
+      "name": "Start the search",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallSonarr",
+          "name": "Sonarr API key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "executeOnce": true
     },
     {
       "parameters": {
@@ -814,7 +1468,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        4880,
+        7120,
         1020
       ],
       "id": "84f71392-a379-525b-a9a4-cc2a5f910665",
@@ -949,7 +1603,7 @@
         ],
         [
           {
-            "node": "Reply: TV not supported",
+            "node": "Look up the show",
             "type": "main",
             "index": 0
           }
@@ -1072,7 +1726,7 @@
       "main": [
         [
           {
-            "node": "Add the film",
+            "node": "Radarr or Sonarr?",
             "type": "main",
             "index": 0
           }
@@ -1080,6 +1734,24 @@
         [
           {
             "node": "Reply: already requested",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Radarr or Sonarr?": {
+      "main": [
+        [
+          {
+            "node": "Add the film",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get the show",
             "type": "main",
             "index": 0
           }
@@ -1122,6 +1794,295 @@
         ]
       ]
     },
+    "Look up the show": {
+      "main": [
+        [
+          {
+            "node": "Pick the show",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: Sonarr failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick the show": {
+      "main": [
+        [
+          {
+            "node": "Show found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Show found?": {
+      "main": [
+        [
+          {
+            "node": "Get Sonarr's quality profiles",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Sonarr's quality profiles": {
+      "main": [
+        [
+          {
+            "node": "Prepare the show",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: Sonarr failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare the show": {
+      "main": [
+        [
+          {
+            "node": "Show ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Show ready?": {
+      "main": [
+        [
+          {
+            "node": "Already in Sonarr?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already in Sonarr?": {
+      "main": [
+        [
+          {
+            "node": "Show id",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Add the show",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add the show": {
+      "main": [
+        [
+          {
+            "node": "Show id",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: show not added",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Show id": {
+      "main": [
+        [
+          {
+            "node": "Get the episodes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the episodes": {
+      "main": [
+        [
+          {
+            "node": "Choose the episodes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: Sonarr failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choose the episodes": {
+      "main": [
+        [
+          {
+            "node": "Episodes ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Episodes ready?": {
+      "main": [
+        [
+          {
+            "node": "Lock the request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait a moment",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait a moment": {
+      "main": [
+        [
+          {
+            "node": "Get the episodes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the show": {
+      "main": [
+        [
+          {
+            "node": "What to monitor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Release the lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What to monitor": {
+      "main": [
+        [
+          {
+            "node": "Monitor the show",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monitor the show": {
+      "main": [
+        [
+          {
+            "node": "Monitor the episodes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Release the lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monitor the episodes": {
+      "main": [
+        [
+          {
+            "node": "Start the search",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Release the lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start the search": {
+      "main": [
+        [
+          {
+            "node": "Reply: added",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Release the lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Reply: model failed": {
       "main": [
         [
@@ -1144,7 +2105,18 @@
         ]
       ]
     },
-    "Reply: TV not supported": {
+    "Reply: Sonarr failed": {
+      "main": [
+        [
+          {
+            "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: show not added": {
       "main": [
         [
           {
