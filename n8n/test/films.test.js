@@ -1,0 +1,105 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { runNode } = require('./helpers');
+
+const PICK = 'request/pick-the-match.js';
+const BUILD = 'request/build-the-add-request.js';
+
+const DUNES = [
+  { title: 'Dune', year: 2021, tmdbId: 438631 },
+  { title: 'Dune', year: 1984, tmdbId: 841 },
+  { title: 'Dune: Part Two', year: 2024, tmdbId: 693134 },
+  { title: 'The Godfather', originalTitle: 'Kum', year: 1972, tmdbId: 238 },
+];
+
+const pick = async (title, year, films = DUNES) => {
+  const [out] = await runNode(PICK, { input: films, nodes: { 'Check request': [{ request: { title, year } }] } });
+  return out;
+};
+
+test('one film with the title is picked', async () => {
+  const out = await pick('dune part two', null);
+  assert.equal(out.ok, true);
+  assert.equal(out.movie.tmdbId, 693134);
+  assert.equal(out.name, 'Dune: Part Two (2024)');
+});
+
+test('the original title matches too', async () => {
+  assert.equal((await pick('Kum', null)).movie.tmdbId, 238);
+});
+
+test('several films with the title: the year is asked for', async () => {
+  const out = await pick('Dune', null);
+  assert.deepEqual(out, { ok: false, reply: 'Several films match "Dune" (2021, 1984). Add the year, for example "Dune 2021".' });
+});
+
+test('the year decides between films with the same title', async () => {
+  assert.equal((await pick('Dune', 1984)).movie.tmdbId, 841);
+});
+
+test('no film with the title: the closest results are named', async () => {
+  const out = await pick('Dunes', null);
+  assert.equal(out.reply, 'No exact match for "Dunes". Closest: Dune (2021), Dune (1984), Dune: Part Two (2024).');
+});
+
+test('an empty lookup result means nothing was found', async () => {
+  assert.deepEqual(await pick('Zzzqqqxx', 1999, [{}]), { ok: false, reply: 'Nothing found for "Zzzqqqxx (1999)".' });
+});
+
+test('a film Radarr already has is not added again', async () => {
+  const have = (extra) => [{ title: 'Heat', year: 1995, tmdbId: 949, id: 12, ...extra }];
+  assert.equal((await pick('Heat', null, have({ hasFile: true }))).reply, 'Heat (1995) is already in the library.');
+  assert.equal(
+    (await pick('Heat', null, have({ hasFile: false, monitored: true }))).reply,
+    'Heat (1995) was already requested. Radarr is still looking for it.',
+  );
+  assert.match((await pick('Heat', null, have({ hasFile: false, monitored: false }))).reply, /in Radarr but not monitored/);
+});
+
+const build = async (resolution, profiles) => {
+  const [out] = await runNode(BUILD, {
+    input: profiles,
+    nodes: {
+      Settings: [{ profile_default: 'Couchcall-1080p', profile_4k: 'Couchcall-2160p', movies_root: '/data/Media/Films' }],
+      'Check request': [{ request: { resolution } }],
+      'Pick the match': [{ movie: { title: 'Heat', year: 1995, tmdbId: 949 }, name: 'Heat (1995)' }],
+    },
+  });
+  return out;
+};
+const PROFILES = [
+  { id: 4, name: 'Couchcall-1080p' },
+  { id: 5, name: 'Couchcall-2160p' },
+];
+
+test('the add request uses the default profile and the films folder', async () => {
+  const out = await build('1080p', PROFILES);
+  assert.equal(out.ok, true);
+  assert.equal(out.app, 'Radarr');
+  assert.equal(out.name, 'Heat (1995)');
+  assert.equal(out.lock_key, 'couchcall:req:movie:949');
+  assert.deepEqual(out.body, {
+    title: 'Heat',
+    year: 1995,
+    tmdbId: 949,
+    rootFolderPath: '/data/Media/Films',
+    qualityProfileId: 4,
+    monitored: true,
+    minimumAvailability: 'released',
+    addOptions: { searchForMovie: true },
+  });
+});
+
+test('a 4K request uses the 4K profile and says so', async () => {
+  const out = await build('2160p', PROFILES);
+  assert.equal(out.body.qualityProfileId, 5);
+  assert.equal(out.name, 'Heat (1995), up to 4K');
+});
+
+test('a profile that Radarr does not have is reported by name', async () => {
+  const out = await build('2160p', [PROFILES[0]]);
+  assert.equal(out.ok, false);
+  assert.match(out.reply, /Radarr has no quality profile named "Couchcall-2160p"/);
+});

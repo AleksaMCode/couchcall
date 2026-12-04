@@ -1,0 +1,107 @@
+// Decides which episodes to fetch, from the season's episode list in Sonarr.
+//
+// After a show is added, Sonarr loads its episode list and then applies the
+// "monitor nothing" option of the add, a moment later. Monitoring set before
+// that moment would be overwritten. The show carries "addOptions" until Sonarr
+// is done, so while it does, or while the list is empty, this step answers
+// "wait" and the workflow asks again a few seconds later, up to a limit.
+// Output: { state: 'wait' }, { state: 'fail', reply }, { state: 'undo', reply }, or
+// { state: 'ok', app, name, lock_key, series_id, season, whole_season, episode_ids,
+//   season_pass, command }.
+
+const MAX_TRIES = 20;
+
+const request = $('Check request').first().json.request;
+const { show, name } = $('Pick the show').first().json;
+const prepared = $('Prepare the show').first().json;
+let label = prepared.label;
+// When another request added the show a moment before this one, the show has
+// the profile that request chose. The reply then names it, as it does for any
+// show that was already in Sonarr.
+if ($('Find the show').isExecuted) {
+  const current = $('Get the show').last().json;
+  if (prepared.body && current.qualityProfileId !== prepared.body.qualityProfileId) {
+    const profile = $("Get Sonarr's quality profiles")
+      .all()
+      .map((item) => item.json)
+      .find((candidate) => candidate.id === current.qualityProfileId);
+    label = `${label.replace(/, up to 4K$/, '')}, with the show's existing profile "${profile ? profile.name : 'unknown'}"`;
+  }
+}
+const seriesId = $('Show id').first().json.series_id;
+const fail = (reply) => [{ json: { state: 'fail', reply } }];
+
+const episodes = $input
+  .all()
+  .map((item) => item.json)
+  .filter((episode) => episode && episode.id && episode.seasonNumber === request.season);
+
+const settingUp = Boolean($('Get the show').last().json.addOptions);
+if (episodes.length === 0 || settingUp) {
+  if ($runIndex < MAX_TRIES - 1) return [{ json: { state: 'wait' } }];
+  if (settingUp) return fail(`Sonarr is still setting up ${name}. Try again in a minute.`);
+  return fail(`Sonarr has no episodes for ${name} season ${request.season} yet. Try again in a minute.`);
+}
+
+let wanted;
+let command;
+if (request.episode) {
+  const episode = episodes.find((candidate) => candidate.episodeNumber === request.episode);
+  if (!episode) {
+    // Sonarr only lists a show's episodes once the show is added, so a new
+    // show is added before this can be checked. A show that this request
+    // added is taken out again; one that was there before is left alone.
+    // "Find the show" runs only when this request's own add was refused, so
+    // then the show belongs to another request.
+    const addedHere = $('Add the show').isExecuted && !$('Find the show').isExecuted;
+    const state = addedHere ? 'undo' : 'fail';
+    return [{ json: { state, reply: `${name} season ${request.season} has no episode ${request.episode}.` } }];
+  }
+  if (episode.hasFile) return fail(`${label} is already in the library.`);
+  wanted = [episode];
+  command = { name: 'EpisodeSearch', episodeIds: [episode.id] };
+} else {
+  // Episodes that have not aired yet are included: they stay monitored, so
+  // Sonarr fetches each one when it is released.
+  wanted = episodes.filter((episode) => !episode.hasFile);
+  if (wanted.length === 0) return fail(`${label} is already in the library.`);
+  const downloaded = episodes.filter((episode) => episode.hasFile);
+  // A season search also looks for better copies of episodes that have a
+  // file. With nothing downloaded yet it is the better search, because it
+  // finds releases of the whole season; otherwise only the missing episodes
+  // are searched for.
+  command =
+    downloaded.length === 0
+      ? { name: 'SeasonSearch', seriesId, seasonNumber: request.season }
+      : { name: 'EpisodeSearch', episodeIds: wanted.map((episode) => episode.id) };
+}
+
+return [
+  {
+    json: {
+      state: 'ok',
+      app: 'Sonarr',
+      name: label,
+      lock_key: `couchcall:req:tv:${show.tvdbId}:s${request.season}:e${request.episode ?? 'all'}`,
+      series_id: seriesId,
+      season: request.season,
+      whole_season: !request.episode,
+      episode_ids: wanted.map((episode) => episode.id),
+      // What "Monitor the show" sends: the show itself and, for a season
+      // request, that season. Monitoring the season is what makes Sonarr fetch
+      // episodes that are added to it later. Episodes are not changed by this
+      // call, so the ones that already have a file stay as they are; the
+      // wanted ones are monitored by the step after it.
+      season_pass: {
+        series: [
+          {
+            id: seriesId,
+            monitored: true,
+            ...(request.episode ? {} : { seasons: [{ seasonNumber: request.season, monitored: true }] }),
+          },
+        ],
+      },
+      command,
+    },
+  },
+];

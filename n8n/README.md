@@ -1,0 +1,66 @@
+# n8n workflow
+
+`workflows/request.json` is the workflow that n8n runs. It is imported as it is; the [setup guide](../docs/setup.md#10-n8n) has the commands.
+
+## Where the code is
+
+n8n stores the JavaScript of a Code node as one long string inside the workflow file, which is hard to read, review and test. So that code is kept in files of its own, and a script copies it into the workflow file.
+
+```
+n8n/
+  workflows/request.json     the workflow n8n imports
+  code/request/*.js          the code of its Code nodes, one file per node
+  test/*.test.js             tests for that code
+  sync.js                    copies the code files into the workflow file
+```
+
+A node named "Check request" in `workflows/request.json` belongs to `code/request/check-request.js`: the node's name in lower case, with hyphens.
+
+The workflow file always contains the code as well, so n8n needs nothing but that one file. Everything else in it (the other nodes, connections, positions, notes) is edited in n8n and exported, as usual.
+
+## Changing the code
+
+You need [Node.js](https://nodejs.org/) 22 or newer. Nothing has to be installed with npm.
+
+1. Edit the file in `code/request/`.
+2. Copy it into the workflow file:
+
+   ```bash
+   make workflow
+   ```
+
+3. Run the tests:
+
+   ```bash
+   make test-workflow
+   ```
+
+4. Commit the code file and `workflows/request.json` together, then import and publish the workflow on the server again.
+
+The tests check that the workflow file and the code files match, so a change to one without the other fails in CI.
+
+To see how much of each code file the tests cover, and which lines no test reaches:
+
+```bash
+make coverage-workflow
+```
+
+`make test` and `make coverage` run these together with the relay's tests.
+
+## Changing the workflow in n8n
+
+After changing nodes or connections in the n8n editor, export the workflow and replace `workflows/request.json` with it. If you also edited the code of a Code node there, write it back to the code files:
+
+```bash
+node n8n/sync.js --extract
+```
+
+Then run `make workflow`, which puts the file into the form the check expects, and `make test-workflow`.
+
+A new Code node needs its code file: `--extract` creates it. A renamed or deleted Code node leaves its old file behind, and the check names it so you can delete it.
+
+## How the code files differ from ordinary JavaScript
+
+n8n runs the code of a Code node as the body of a function. So a file ends with a `return` at the top level, and uses names that n8n provides: `$input` for the items the node receives, `$('Node name')` for what an earlier node produced, and `$runIndex`. An editor may mark these as errors.
+
+The tests run each file the same way, with stand-ins for those names (`test/helpers.js`). The files in `test/fixtures/sonarr-lookup/` are real answers of Sonarr's series lookup, cut down to the fields the code reads.

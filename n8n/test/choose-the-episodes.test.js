@@ -1,0 +1,139 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { runNode } = require('./helpers');
+
+const FILE = 'request/choose-the-episodes.js';
+
+const PROFILES = [
+  { id: 4, name: 'Couchcall-1080p' },
+  { id: 5, name: 'Couchcall-2160p' },
+];
+
+// Season 2 of a show with ids 201..205; "files" and "monitored" list episode numbers.
+const season = ({ files = [], monitored = [], count = 5 } = {}) =>
+  Array.from({ length: count }, (_, index) => ({
+    id: 201 + index,
+    seasonNumber: 2,
+    episodeNumber: index + 1,
+    hasFile: files.includes(index + 1),
+    monitored: monitored.includes(index + 1),
+  }));
+
+// How the request reached this node:
+//   'existing' the lookup found the show in Sonarr
+//   'added'    this request added the show
+//   'reused'   this request's add was refused, and the show was found after all
+const choose = async ({ episode = null, episodes = season(), route = 'existing', show = {}, label, body = null, runIndex = 0 } = {}) => {
+  const nodes = {
+    'Check request': [{ request: { season: 2, episode } }],
+    'Pick the show': [{ show: { tvdbId: 371980 }, name: 'Severance (2022)' }],
+    'Prepare the show': [{ label: label ?? `Severance (2022) ${episode ? `S02E0${episode}` : 'season 2'}`, body }],
+    'Show id': [{ series_id: 7 }],
+    'Get the show': [{ id: 7, qualityProfileId: 4, ...show }],
+    "Get Sonarr's quality profiles": PROFILES,
+  };
+  if (route !== 'existing') nodes['Add the show'] = [{}];
+  if (route === 'reused') nodes['Find the show'] = [{ id: 7 }];
+  const [out] = await runNode(FILE, { input: episodes, nodes, runIndex });
+  return out;
+};
+
+test('waits while Sonarr has no episodes for the season yet', async () => {
+  assert.deepEqual(await choose({ episodes: [{}] }), { state: 'wait' });
+});
+
+test('waits while Sonarr is still setting the show up, even with episodes listed', async () => {
+  assert.deepEqual(await choose({ show: { addOptions: { monitor: 'none' } } }), { state: 'wait' });
+});
+
+test('gives up waiting on the last try, with the reason', async () => {
+  const empty = await choose({ episodes: [{}], runIndex: 19 });
+  assert.equal(empty.state, 'fail');
+  assert.match(empty.reply, /has no episodes for Severance \(2022\) season 2 yet/);
+  const settingUp = await choose({ show: { addOptions: {} }, runIndex: 19 });
+  assert.equal(settingUp.state, 'fail');
+  assert.match(settingUp.reply, /still setting up Severance \(2022\)/);
+  assert.equal((await choose({ episodes: [{}], runIndex: 18 })).state, 'wait');
+});
+
+test('one episode: monitors the show and that episode, and searches for it', async () => {
+  const out = await choose({ episode: 3 });
+  assert.equal(out.state, 'ok');
+  assert.equal(out.app, 'Sonarr');
+  assert.equal(out.whole_season, false);
+  assert.equal(out.lock_key, 'couchcall:req:tv:371980:s2:e3');
+  assert.deepEqual(out.episode_ids, [203]);
+  assert.deepEqual(out.command, { name: 'EpisodeSearch', episodeIds: [203] });
+  // No season in the season pass: only the show itself is switched on.
+  assert.deepEqual(out.season_pass, { series: [{ id: 7, monitored: true }] });
+});
+
+test('one episode that already has a file is not requested again', async () => {
+  const out = await choose({ episode: 3, episodes: season({ files: [3] }) });
+  assert.deepEqual(out, { state: 'fail', reply: 'Severance (2022) S02E03 is already in the library.' });
+});
+
+test('an episode that does not exist: a show that was already there is left alone', async () => {
+  const out = await choose({ episode: 9 });
+  assert.deepEqual(out, { state: 'fail', reply: 'Severance (2022) season 2 has no episode 9.' });
+});
+
+test('an episode that does not exist: a show this request added is removed again', async () => {
+  const out = await choose({ episode: 9, route: 'added' });
+  assert.deepEqual(out, { state: 'undo', reply: 'Severance (2022) season 2 has no episode 9.' });
+});
+
+test('an episode that does not exist: a show another request added is left alone', async () => {
+  assert.equal((await choose({ episode: 9, route: 'reused' })).state, 'fail');
+});
+
+test('a season with nothing downloaded: season search, season monitored', async () => {
+  const out = await choose();
+  assert.equal(out.state, 'ok');
+  assert.equal(out.whole_season, true);
+  assert.equal(out.lock_key, 'couchcall:req:tv:371980:s2:eall');
+  assert.deepEqual(out.episode_ids, [201, 202, 203, 204, 205]);
+  assert.deepEqual(out.command, { name: 'SeasonSearch', seriesId: 7, seasonNumber: 2 });
+  assert.deepEqual(out.season_pass, { series: [{ id: 7, monitored: true, seasons: [{ seasonNumber: 2, monitored: true }] }] });
+});
+
+test('a partly downloaded season: only the missing episodes are monitored and searched', async () => {
+  const out = await choose({ episodes: season({ files: [1, 4] }) });
+  assert.deepEqual(out.episode_ids, [202, 203, 205]);
+  assert.deepEqual(out.command, { name: 'EpisodeSearch', episodeIds: [202, 203, 205] });
+  // The season itself is still monitored, for episodes added to it later.
+  assert.deepEqual(out.season_pass.series[0].seasons, [{ seasonNumber: 2, monitored: true }]);
+});
+
+test('a fully downloaded season is not requested again', async () => {
+  const out = await choose({ episodes: season({ files: [1, 2, 3, 4, 5] }) });
+  assert.deepEqual(out, { state: 'fail', reply: 'Severance (2022) season 2 is already in the library.' });
+});
+
+test('episodes of other seasons in the list are ignored', async () => {
+  const other = { id: 101, seasonNumber: 1, episodeNumber: 1, hasFile: false, monitored: false };
+  const out = await choose({ episodes: [other, ...season()] });
+  assert.deepEqual(out.episode_ids, [201, 202, 203, 204, 205]);
+});
+
+test('a reused show with another profile: the reply names the profile it has', async () => {
+  const out = await choose({
+    route: 'reused',
+    label: 'Severance (2022) season 2, up to 4K',
+    body: { qualityProfileId: 5 },
+    show: { qualityProfileId: 4 },
+  });
+  assert.equal(out.name, 'Severance (2022) season 2, with the show\'s existing profile "Couchcall-1080p"');
+});
+
+test('a reused show with the same profile keeps the reply as it was', async () => {
+  const out = await choose({
+    route: 'reused',
+    label: 'Severance (2022) season 2, up to 4K',
+    body: { qualityProfileId: 5 },
+    show: { qualityProfileId: 5 },
+  });
+  assert.equal(out.name, 'Severance (2022) season 2, up to 4K');
+});

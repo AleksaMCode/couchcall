@@ -1,0 +1,99 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { runNode } = require('./helpers');
+
+const FILE = 'request/check-request.js';
+
+// The node receives the model's reply as OpenRouter returns it.
+const check = async (content) => {
+  const text = typeof content === 'string' ? content : JSON.stringify(content);
+  const [out] = await runNode(FILE, { input: [{ choices: [{ message: { content: text } }] }] });
+  return out;
+};
+const tv = (extra) => ({ intent: 'download', media_type: 'tv', title: 'Severance', ...extra });
+const film = (extra) => ({ intent: 'download', media_type: 'movie', title: 'Dune', ...extra });
+
+test('a film request is accepted with defaults', async () => {
+  const out = await check(film({ year: 2021 }));
+  assert.deepEqual(out, {
+    ok: true,
+    request: { media_type: 'movie', title: 'Dune', year: 2021, season: null, episode: null, resolution: '1080p', language: 'en' },
+  });
+});
+
+test('resolution and language are kept when stated', async () => {
+  const out = await check(film({ resolution: '2160p', language: 'sr' }));
+  assert.equal(out.request.resolution, '2160p');
+  assert.equal(out.request.language, 'sr');
+});
+
+test('an answer wrapped in a Markdown code block is read', async () => {
+  const out = await check('```json\n' + JSON.stringify(film({})) + '\n```');
+  assert.equal(out.ok, true);
+});
+
+test('an answer that is not JSON gets the "could not understand" reply', async () => {
+  for (const content of ['not json', '[]', 'null']) {
+    const out = await check(content);
+    assert.equal(out.ok, false);
+    assert.match(out.reply, /couldn't understand/);
+  }
+});
+
+test('"not a request" and "unsupported" use the model\'s reason', async () => {
+  assert.deepEqual(await check({ intent: 'not_a_request', reason: 'That is a thank-you.' }), { ok: false, reply: 'That is a thank-you.' });
+  assert.deepEqual(await check({ intent: 'unsupported', reason: 'One title at a time.' }), { ok: false, reply: 'One title at a time.' });
+  assert.match((await check({ intent: 'not_a_request' })).reply, /doesn't look like a download request/);
+});
+
+test('a request without a title or a known media type is refused', async () => {
+  assert.equal((await check({ intent: 'download', media_type: 'movie', title: ' ' })).ok, false);
+  assert.equal((await check({ intent: 'download', media_type: 'book', title: 'Dune' })).ok, false);
+});
+
+test('a TV request needs a season', async () => {
+  for (const answer of [tv({ season: null }), tv({})]) {
+    const out = await check(answer);
+    assert.equal(out.ok, false);
+    assert.match(out.reply, /TV requests need a season/);
+  }
+});
+
+test('a TV request for a season has no episode', async () => {
+  for (const answer of [tv({ season: 1, episode: null }), tv({ season: 1 }), tv({ season: 0 })]) {
+    const out = await check(answer);
+    assert.equal(out.ok, true);
+    assert.equal(out.request.episode, null);
+  }
+});
+
+test('a TV request for an episode keeps the episode', async () => {
+  assert.equal((await check(tv({ season: 2, episode: 3 }))).request.episode, 3);
+  assert.equal((await check(tv({ season: 1, episode: 10000 }))).request.episode, 10000);
+});
+
+test('an episode number out of range is refused, not read as the whole season', async () => {
+  for (const episode of [10001, 0, -3, 2.5, 'three', {}]) {
+    const out = await check(tv({ season: 1, episode }));
+    assert.equal(out.ok, false, `episode ${JSON.stringify(episode)}`);
+    assert.match(out.reply, /is not a valid episode number/);
+  }
+  assert.equal((await check(tv({ season: 1, episode: 10001 }))).reply, 'Episode 10001 is not a valid episode number. Use a number from 1 to 10000.');
+});
+
+test('a season number out of range is refused with its own reply', async () => {
+  for (const season of [1001, -1]) {
+    const out = await check(tv({ season }));
+    assert.equal(out.ok, false);
+    assert.match(out.reply, /is not a valid season number/);
+  }
+});
+
+test('season and episode values are ignored for a film', async () => {
+  const out = await check(film({ season: 5000, episode: 0 }));
+  assert.equal(out.ok, true);
+  assert.equal(out.request.season, null);
+  assert.equal(out.request.episode, null);
+});
