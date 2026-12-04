@@ -49,6 +49,12 @@ services:
       PROFILE_DEFAULT: ${PROFILE_DEFAULT:-Couchcall-1080p}
       PROFILE_4K: ${PROFILE_4K:-Couchcall-2160p}
       LOCK_TTL_SECONDS: ${LOCK_TTL_SECONDS:-3600}
+      # Where the workflow's lock step reaches Valkey. That step runs as code
+      # and opens the connection itself, which n8n only allows when the
+      # `net` module is permitted.
+      VALKEY_HOST: valkey
+      VALKEY_PORT: "6379"
+      NODE_FUNCTION_ALLOW_BUILTIN: net
     volumes:
       - n8n-data:/home/node/.n8n
       # The workflows kept in this repository, for importing into n8n.

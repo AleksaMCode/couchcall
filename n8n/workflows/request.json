@@ -143,6 +143,18 @@
               "type": "string"
             },
             {
+              "id": "94d9752a-2488-56ee-992b-530501128922",
+              "name": "valkey_host",
+              "value": "={{ $env.VALKEY_HOST }}",
+              "type": "string"
+            },
+            {
+              "id": "5c22c651-bb4a-58b3-a782-11f7198c6794",
+              "name": "valkey_port",
+              "value": "={{ Number($env.VALKEY_PORT) }}",
+              "type": "number"
+            },
+            {
               "id": "6d45497e-9082-58f7-a842-a2a466ae8ba2",
               "name": "lock_ttl",
               "value": "={{ Number($env.LOCK_TTL_SECONDS) }}",
@@ -531,25 +543,16 @@
     },
     {
       "parameters": {
-        "operation": "incr",
-        "key": "={{ $json.lock_key }}",
-        "expire": true,
-        "ttl": "={{ $('Settings').first().json.lock_ttl }}"
+        "jsCode": "// Takes the request lock: creates the key only if it does not exist yet, and\n// gives it its expiry in the same command (SET key 1 NX EX seconds).\n//\n// n8n's Redis node cannot do this in one step. Its Increment operation sets\n// the expiry again on every call, so each refused request would make the lock\n// last longer. Here a refused request changes nothing.\n// Output: { acquired: true } or { acquired: false }. Fails if Valkey does not answer.\n\nconst net = require('net');\n\nconst settings = $('Settings').first().json;\nconst key = $input.first().json.lock_key;\nconst args = ['SET', key, '1', 'NX', 'EX', String(settings.lock_ttl)];\n\n// The Redis protocol: the number of parts, then each part with its length.\nconst command = `*${args.length}\\r\\n` + args.map((part) => `$${part.length}\\r\\n${part}\\r\\n`).join('');\n\nconst answer = await new Promise((resolve, reject) => {\n  const socket = net.createConnection({ host: settings.valkey_host, port: settings.valkey_port });\n  let received = '';\n  socket.setTimeout(5000);\n  socket.on('connect', () => socket.write(command));\n  socket.on('data', (chunk) => {\n    received += chunk.toString();\n    if (received.includes('\\r\\n')) {\n      socket.end();\n      resolve(received.trim());\n    }\n  });\n  socket.on('timeout', () => socket.destroy(new Error('Valkey did not answer in time')));\n  socket.on('error', reject);\n});\n\n// \"+OK\": the key was created. \"$-1\" or \"_\": it already existed.\nif (answer === '+OK') return [{ json: { acquired: true } }];\nif (answer === '$-1' || answer === '_') return [{ json: { acquired: false } }];\nthrow new Error(`Unexpected answer from Valkey: ${answer}`);\n"
       },
-      "type": "n8n-nodes-base.redis",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         3740,
         400
       ],
       "id": "c6bcaa67-a751-5505-8bb0-e5c3669d313f",
       "name": "Lock the request",
-      "credentials": {
-        "redis": {
-          "id": "couchcallValkey",
-          "name": "Valkey"
-        }
-      },
       "onError": "continueErrorOutput"
     },
     {
@@ -563,12 +566,13 @@
           },
           "conditions": [
             {
-              "id": "5a4da8b6-8c15-5a93-a4a2-2310f72061b6",
-              "leftValue": "={{ Object.values($json)[0] }}",
-              "rightValue": 1,
+              "id": "699d8e5c-30cd-5a63-a19c-055e6b091254",
+              "leftValue": "={{ $json.acquired }}",
+              "rightValue": "",
               "operator": {
-                "type": "number",
-                "operation": "equals"
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
               }
             }
           ],
