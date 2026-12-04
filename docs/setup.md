@@ -270,7 +270,7 @@ The relay ignores every chat that is not listed in `ALLOWED_CHAT_IDS`, without r
    | Message | Expected reply |
    | --- | --- |
    | "get me" and a film you do not have | "Added <title> (<year>). Searching for a release." The film appears in Radarr and starts downloading |
-   | The same film again | "<title> (<year>) was already requested a short while ago." |
+   | The same film again | "<title> (<year>) was already requested. Radarr is still looking for it." Once the film has been downloaded, the reply is the "already in the library" one below |
    | A film in Serbian, for example "skini mi Kuma" | "Added The Godfather (1972). Searching for a release." |
    | A film already in the library | "<title> (<year>) is already in the library." |
    | A title shared by several films, for example "get me Dune" | "Several films match…", asking for the year |
