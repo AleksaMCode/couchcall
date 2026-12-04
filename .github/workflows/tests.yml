@@ -51,8 +51,13 @@ jobs:
         run: docker build ./relay
       - name: Import the workflows into n8n
         # Uses the n8n image named in compose.yaml, so the workflow files are
-        # checked against the version that will run them.
+        # checked against the version that will run them. Each file is
+        # imported on its own: importing the folder in one go skips a file
+        # that is not a workflow and still reports success.
         run: |
           image="$(sed -n 's/^ *image: *\(.*n8nio\/n8n:.*\)$/\1/p' compose.yaml)"
-          docker run --rm -v "$PWD/n8n/workflows:/workflows:ro" "$image" \
-            import:workflow --separate --input=/workflows
+          docker run --rm -v "$PWD/n8n/workflows:/workflows:ro" --entrypoint sh "$image" -ec '
+            for file in /workflows/*.json; do
+              echo "Importing $file"
+              n8n import:workflow --input="$file"
+            done'
