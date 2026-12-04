@@ -75,6 +75,26 @@ test('one episode that already has a file is not requested again', async () => {
   assert.deepEqual(out, { state: 'fail', reply: 'Severance (2022) S02E03 is already in the library.' });
 });
 
+test('a season the set-up show does not have is refused instead of waited for', async () => {
+  const show = { seasons: [{ seasonNumber: 0 }, { seasonNumber: 1 }] };
+  const reply = 'Severance (2022) has no season 2.';
+  assert.deepEqual(await choose({ episodes: [{}], show }), { state: 'fail', reply });
+  assert.deepEqual(await choose({ episodes: [{}], show, route: 'added' }), { state: 'undo', reply });
+  assert.deepEqual(await choose({ episodes: [{}], show, route: 'reused' }), { state: 'fail', reply });
+});
+
+test('a season the show lists keeps waiting for its episodes', async () => {
+  const show = { seasons: [{ seasonNumber: 1 }, { seasonNumber: 2 }] };
+  assert.deepEqual(await choose({ episodes: [{}], show }), { state: 'wait' });
+  // No season list at all says nothing about the season.
+  assert.deepEqual(await choose({ episodes: [{}], show: { seasons: [] } }), { state: 'wait' });
+});
+
+test('the season list is not trusted while Sonarr is still setting the show up', async () => {
+  const show = { addOptions: { monitor: 'none' }, seasons: [{ seasonNumber: 1 }] };
+  assert.deepEqual(await choose({ episodes: [{}], show, route: 'added' }), { state: 'wait' });
+});
+
 test('an episode that does not exist: a show that was already there is left alone', async () => {
   const out = await choose({ episode: 9 });
   assert.deepEqual(out, { state: 'fail', reply: 'Severance (2022) season 2 has no episode 9.' });

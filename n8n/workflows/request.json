@@ -914,6 +914,63 @@
     },
     {
       "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "81c89e93-9e55-430a-bd92-9e1b871bbfb3",
+              "leftValue": "={{ $('Unlock the show').isExecuted && $('Unlock the show').first().json.nothing_left === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        7160,
+        820
+      ],
+      "id": "74dce107-d8cf-40c7-a609-769ab5f94da9",
+      "name": "Nothing left to fetch?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5e1342f4-8a7c-4517-b450-ebd641d71500",
+              "name": "reply",
+              "value": "={{ $('Check the episodes again').first().json.reply }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        7380,
+        660
+      ],
+      "id": "6d091519-691d-4fe6-bbb8-fb316171d242",
+      "name": "Reply: nothing left to fetch"
+    },
+    {
+      "parameters": {
         "assignments": {
           "assignments": [
             {
@@ -942,7 +999,7 @@
             {
               "id": "1533c228-86c5-5333-a320-d7ed7eb91469",
               "name": "reply",
-              "value": "={{ $('Lock the request').first().json.app }} could not {{ $('Start the search').isExecuted ? 'start the search for' : $('Monitor the episodes').isExecuted ? 'mark the episodes as monitored for' : 'add' }} {{ $('Lock the request').first().json.name }}. I also couldn't reach Valkey to clear the request, so asking again may be refused for up to {{ Math.ceil($('Settings').first().json.lock_ttl / 60) }} minutes.",
+              "value": "={{ $('Unlock the show').isExecuted && $('Unlock the show').first().json.nothing_left === true ? $('Lock the request').first().json.name + ' is already in the library. I' : $('Lock the request').first().json.app + ' could not ' + ($('Start the search').isExecuted ? 'start the search for' : $('Monitor the episodes').isExecuted ? 'mark the episodes as monitored for' : 'add') + ' ' + $('Lock the request').first().json.name + '. I also' }} couldn't reach Valkey to clear the request, so asking again may be refused for up to {{ Math.ceil($('Settings').first().json.lock_ttl / 60) }} minutes.",
               "type": "string"
             }
           ]
@@ -975,7 +1032,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        7160,
+        7380,
         820
       ],
       "id": "07817d93-6009-59ea-b500-d2aa794e8a0b",
@@ -1378,7 +1435,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Decides which episodes to fetch, from the season's episode list in Sonarr.\n//\n// After a show is added, Sonarr loads its episode list and then applies the\n// \"monitor nothing\" option of the add, a moment later. Monitoring set before\n// that moment would be overwritten. The show carries \"addOptions\" until Sonarr\n// is done, so while it does, or while the list is empty, this step answers\n// \"wait\" and the workflow asks again a few seconds later, up to a limit.\n// Output: { state: 'wait' }, { state: 'fail', reply }, { state: 'undo', reply }, or\n// { state: 'ok', app, name, lock_key, series_id, season, whole_season, episode_ids,\n//   season_pass, command }.\n\nconst MAX_TRIES = 20;\n\nconst request = $('Check request').first().json.request;\nconst { show, name } = $('Pick the show').first().json;\nconst prepared = $('Prepare the show').first().json;\nlet label = prepared.label;\n// When another request added the show a moment before this one, the show has\n// the profile that request chose. The reply then names it, as it does for any\n// show that was already in Sonarr.\nif ($('Find the show').isExecuted) {\n  const current = $('Get the show').last().json;\n  if (prepared.body && current.qualityProfileId !== prepared.body.qualityProfileId) {\n    const profile = $(\"Get Sonarr's quality profiles\")\n      .all()\n      .map((item) => item.json)\n      .find((candidate) => candidate.id === current.qualityProfileId);\n    label = `${label.replace(/, up to 4K$/, '')}, with the show's existing profile \"${profile ? profile.name : 'unknown'}\"`;\n  }\n}\nconst seriesId = $('Show id').first().json.series_id;\nconst fail = (reply) => [{ json: { state: 'fail', reply } }];\n\nconst episodes = $input\n  .all()\n  .map((item) => item.json)\n  .filter((episode) => episode && episode.id && episode.seasonNumber === request.season);\n\nconst settingUp = Boolean($('Get the show').last().json.addOptions);\nif (episodes.length === 0 || settingUp) {\n  if ($runIndex < MAX_TRIES - 1) return [{ json: { state: 'wait' } }];\n  if (settingUp) return fail(`Sonarr is still setting up ${name}. Try again in a minute.`);\n  return fail(`Sonarr has no episodes for ${name} season ${request.season} yet. Try again in a minute.`);\n}\n\nlet wanted;\nlet command;\nif (request.episode) {\n  const episode = episodes.find((candidate) => candidate.episodeNumber === request.episode);\n  if (!episode) {\n    // Sonarr only lists a show's episodes once the show is added, so a new\n    // show is added before this can be checked. A show that this request\n    // added is taken out again; one that was there before is left alone.\n    // \"Find the show\" runs only when this request's own add was refused, so\n    // then the show belongs to another request.\n    const addedHere = $('Add the show').isExecuted && !$('Find the show').isExecuted;\n    const state = addedHere ? 'undo' : 'fail';\n    return [{ json: { state, reply: `${name} season ${request.season} has no episode ${request.episode}.` } }];\n  }\n  if (episode.hasFile) return fail(`${label} is already in the library.`);\n  wanted = [episode];\n  command = { name: 'EpisodeSearch', episodeIds: [episode.id] };\n} else {\n  // Episodes that have not aired yet are included: they stay monitored, so\n  // Sonarr fetches each one when it is released.\n  wanted = episodes.filter((episode) => !episode.hasFile);\n  if (wanted.length === 0) return fail(`${label} is already in the library.`);\n  const downloaded = episodes.filter((episode) => episode.hasFile);\n  // A season search also looks for better copies of episodes that have a\n  // file. With nothing downloaded yet it is the better search, because it\n  // finds releases of the whole season; otherwise only the missing episodes\n  // are searched for.\n  command =\n    downloaded.length === 0\n      ? { name: 'SeasonSearch', seriesId, seasonNumber: request.season }\n      : { name: 'EpisodeSearch', episodeIds: wanted.map((episode) => episode.id) };\n}\n\nreturn [\n  {\n    json: {\n      state: 'ok',\n      app: 'Sonarr',\n      name: label,\n      lock_key: `couchcall:req:tv:${show.tvdbId}:s${request.season}:e${request.episode ?? 'all'}`,\n      series_id: seriesId,\n      season: request.season,\n      whole_season: !request.episode,\n      episode_ids: wanted.map((episode) => episode.id),\n      // What \"Monitor the show\" sends: the show itself and, for a season\n      // request, that season. Monitoring the season is what makes Sonarr fetch\n      // episodes that are added to it later. Episodes are not changed by this\n      // call, so the ones that already have a file stay as they are; the\n      // wanted ones are monitored by the step after it.\n      season_pass: {\n        series: [\n          {\n            id: seriesId,\n            monitored: true,\n            ...(request.episode ? {} : { seasons: [{ seasonNumber: request.season, monitored: true }] }),\n          },\n        ],\n      },\n      command,\n    },\n  },\n];\n"
+        "jsCode": "// Decides which episodes to fetch, from the season's episode list in Sonarr.\n//\n// After a show is added, Sonarr loads its episode list and then applies the\n// \"monitor nothing\" option of the add, a moment later. Monitoring set before\n// that moment would be overwritten. The show carries \"addOptions\" until Sonarr\n// is done, so while it does, or while the list is empty, this step answers\n// \"wait\" and the workflow asks again a few seconds later, up to a limit.\n//\n// What this step chooses can be out of date by the time the show's turn comes\n// (\"Lock the show\"): Sonarr may have imported an episode meanwhile. \"Check the\n// episodes again\" therefore repeats the choice of episodes and of the search\n// from a fresh list; this step's result decides whether the request is made\n// at all, and what it is called.\n// Output: { state: 'wait' }, { state: 'fail', reply }, { state: 'undo', reply }, or\n// { state: 'ok', app, name, lock_key, series_id, season, whole_season, episode_ids,\n//   season_pass, command }.\n\nconst MAX_TRIES = 20;\n\nconst request = $('Check request').first().json.request;\nconst { show, name } = $('Pick the show').first().json;\nconst prepared = $('Prepare the show').first().json;\nlet label = prepared.label;\n// When another request added the show a moment before this one, the show has\n// the profile that request chose. The reply then names it, as it does for any\n// show that was already in Sonarr.\nif ($('Find the show').isExecuted) {\n  const current = $('Get the show').last().json;\n  if (prepared.body && current.qualityProfileId !== prepared.body.qualityProfileId) {\n    const profile = $(\"Get Sonarr's quality profiles\")\n      .all()\n      .map((item) => item.json)\n      .find((candidate) => candidate.id === current.qualityProfileId);\n    label = `${label.replace(/, up to 4K$/, '')}, with the show's existing profile \"${profile ? profile.name : 'unknown'}\"`;\n  }\n}\nconst seriesId = $('Show id').first().json.series_id;\nconst fail = (reply) => [{ json: { state: 'fail', reply } }];\n\nconst episodes = $input\n  .all()\n  .map((item) => item.json)\n  .filter((episode) => episode && episode.id && episode.seasonNumber === request.season);\n\n// Sonarr only lists a show's seasons and episodes in full once the show is\n// added, so a new show is added before they can be checked. When the season or\n// the episode then turns out not to exist, a show that this request added is\n// taken out again; one that was there before is left alone. \"Find the show\"\n// runs only when this request's own add was refused, so then the show belongs\n// to another request.\nconst addedHere = $('Add the show').isExecuted && !$('Find the show').isExecuted;\nconst missing = (reply) => [{ json: { state: addedHere ? 'undo' : 'fail', reply } }];\n\nconst current = $('Get the show').last().json;\nconst settingUp = Boolean(current.addOptions);\nif (episodes.length === 0 && !settingUp) {\n  // The lookup listed the season, but the show as Sonarr has set it up does\n  // not have it: waiting would not bring it. A season that the show does list\n  // can still be waiting for its episodes.\n  const seasons = (current.seasons ?? []).map((season) => season.seasonNumber);\n  if (seasons.length > 0 && !seasons.includes(request.season)) {\n    return missing(`${name} has no season ${request.season}.`);\n  }\n}\nif (episodes.length === 0 || settingUp) {\n  if ($runIndex < MAX_TRIES - 1) return [{ json: { state: 'wait' } }];\n  if (settingUp) return fail(`Sonarr is still setting up ${name}. Try again in a minute.`);\n  return fail(`Sonarr has no episodes for ${name} season ${request.season} yet. Try again in a minute.`);\n}\n\nlet wanted;\nlet command;\nif (request.episode) {\n  const episode = episodes.find((candidate) => candidate.episodeNumber === request.episode);\n  if (!episode) return missing(`${name} season ${request.season} has no episode ${request.episode}.`);\n  if (episode.hasFile) return fail(`${label} is already in the library.`);\n  wanted = [episode];\n  command = { name: 'EpisodeSearch', episodeIds: [episode.id] };\n} else {\n  // Episodes that have not aired yet are included: they stay monitored, so\n  // Sonarr fetches each one when it is released.\n  wanted = episodes.filter((episode) => !episode.hasFile);\n  if (wanted.length === 0) return fail(`${label} is already in the library.`);\n  const downloaded = episodes.filter((episode) => episode.hasFile);\n  // A season search also looks for better copies of episodes that have a\n  // file. With nothing downloaded yet it is the better search, because it\n  // finds releases of the whole season; otherwise only the missing episodes\n  // are searched for.\n  command =\n    downloaded.length === 0\n      ? { name: 'SeasonSearch', seriesId, seasonNumber: request.season }\n      : { name: 'EpisodeSearch', episodeIds: wanted.map((episode) => episode.id) };\n}\n\nreturn [\n  {\n    json: {\n      state: 'ok',\n      app: 'Sonarr',\n      name: label,\n      lock_key: `couchcall:req:tv:${show.tvdbId}:s${request.season}:e${request.episode ?? 'all'}`,\n      series_id: seriesId,\n      season: request.season,\n      whole_season: !request.episode,\n      episode_ids: wanted.map((episode) => episode.id),\n      // What \"Monitor the show\" sends: the show itself and, for a season\n      // request, that season. Monitoring the season is what makes Sonarr fetch\n      // episodes that are added to it later. Episodes are not changed by this\n      // call, so the ones that already have a file stay as they are; the\n      // wanted ones are monitored by the step after it.\n      season_pass: {\n        series: [\n          {\n            id: seriesId,\n            monitored: true,\n            ...(request.episode ? {} : { seasons: [{ seasonNumber: request.season, monitored: true }] }),\n          },\n        ],\n      },\n      command,\n    },\n  },\n];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1643,7 +1700,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Waits for its turn to change what Sonarr monitors for this show.\n//\n// Two requests for different seasons of one show do not block each other with\n// the request lock, and Sonarr can lose one of two changes to the same show\n// that arrive at the same moment. So the monitoring steps for one show run one\n// request at a time: this step creates a key for the show, and \"Unlock the\n// show\" removes it. While another request holds the key, this step tries again\n// a few times a second.\n//\n// The key expires by itself after HOLD_SECONDS, in case the request holding it\n// stops before removing it. HOLD_SECONDS must stay longer than the two steps\n// between this one and \"Unlock the show\" can take together: \"Monitor the show\"\n// and \"Monitor the episodes\" each give Sonarr 10 seconds to answer. Otherwise\n// the key could expire, and another request take it, while this request is\n// still changing the show. The wait is longer again, so a request that finds\n// the key taken still gets its turn.\n//\n// The key's value is a token that only this request knows. \"Unlock the show\"\n// removes the key only while it still holds that token, so it can never remove\n// a key that another request has taken since.\n// Output: the items it was given, each with show_lock_key and\n// show_lock_token. Fails if Valkey does not answer, or if the show stays\n// taken.\n\nconst net = require('net');\n\nconst HOLD_SECONDS = 30;\nconst WAIT_MS = 35000;\nconst PAUSE_MS = 250;\n\nconst settings = $('Settings').first().json;\nconst chosen = $('Choose the episodes').last().json;\nconst key = `couchcall:show:${chosen.series_id}`;\nconst token = `${Date.now()}-${Math.random().toString(36).slice(2)}`;\nconst args = ['SET', key, token, 'NX', 'EX', String(HOLD_SECONDS)];\n\n// The Redis protocol: the number of parts, then each part with its length.\nconst command = `*${args.length}\\r\\n` + args.map((part) => `$${part.length}\\r\\n${part}\\r\\n`).join('');\n\nconst attempt = () =>\n  new Promise((resolve, reject) => {\n    const socket = net.createConnection({ host: settings.valkey_host, port: settings.valkey_port });\n    let received = '';\n    socket.setTimeout(5000);\n    socket.on('connect', () => socket.write(command));\n    socket.on('data', (chunk) => {\n      received += chunk.toString();\n      if (received.includes('\\r\\n')) {\n        socket.end();\n        resolve(received.trim());\n      }\n    });\n    socket.on('timeout', () => socket.destroy(new Error('Valkey did not answer in time')));\n    socket.on('error', reject);\n    // A connection that closes without a complete answer raises no error by\n    // itself. Rejecting after the answer was already accepted has no effect.\n    socket.on('close', () => reject(new Error('Valkey closed the connection before answering')));\n  });\n\nconst started = Date.now();\nfor (;;) {\n  const answer = await attempt();\n  // \"+OK\": the key was created. \"$-1\" or \"_\": another request holds it.\n  if (answer === '+OK') {\n    return $input.all().map((item) => ({ json: { ...item.json, show_lock_key: key, show_lock_token: token } }));\n  }\n  if (answer !== '$-1' && answer !== '_') throw new Error(`Unexpected answer from Valkey: ${answer}`);\n  if (Date.now() - started > WAIT_MS) throw new Error('Another request for this show did not finish in time');\n  await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));\n}\n"
+        "jsCode": "// Waits for its turn to change what Sonarr monitors for this show.\n//\n// Two requests for different seasons of one show do not block each other with\n// the request lock, and Sonarr can lose one of two changes to the same show\n// that arrive at the same moment. So the monitoring steps for one show run one\n// request at a time: this step creates a key for the show, and \"Unlock the\n// show\" removes it. While another request holds the key, this step tries again\n// a few times a second.\n//\n// The key expires by itself after HOLD_SECONDS, in case the request holding it\n// stops before removing it. HOLD_SECONDS must stay longer than the steps\n// between this one and \"Unlock the show\" can take together: \"Get the episodes\n// again\", \"Monitor the show\" and \"Monitor the episodes\" each give Sonarr 10\n// seconds to answer. Otherwise\n// the key could expire, and another request take it, while this request is\n// still changing the show. The wait is longer again, so a request that finds\n// the key taken still gets its turn.\n//\n// The key's value is a token that only this request knows. \"Unlock the show\"\n// removes the key only while it still holds that token, so it can never remove\n// a key that another request has taken since.\n// Output: the items it was given, each with show_lock_key and\n// show_lock_token. Fails if Valkey does not answer, or if the show stays\n// taken.\n\nconst net = require('net');\n\nconst HOLD_SECONDS = 40;\nconst WAIT_MS = 45000;\nconst PAUSE_MS = 250;\n\nconst settings = $('Settings').first().json;\nconst chosen = $('Choose the episodes').last().json;\nconst key = `couchcall:show:${chosen.series_id}`;\nconst token = `${Date.now()}-${Math.random().toString(36).slice(2)}`;\nconst args = ['SET', key, token, 'NX', 'EX', String(HOLD_SECONDS)];\n\n// The Redis protocol: the number of parts, then each part with its length.\nconst command = `*${args.length}\\r\\n` + args.map((part) => `$${part.length}\\r\\n${part}\\r\\n`).join('');\n\nconst attempt = () =>\n  new Promise((resolve, reject) => {\n    const socket = net.createConnection({ host: settings.valkey_host, port: settings.valkey_port });\n    let received = '';\n    socket.setTimeout(5000);\n    socket.on('connect', () => socket.write(command));\n    socket.on('data', (chunk) => {\n      received += chunk.toString();\n      if (received.includes('\\r\\n')) {\n        socket.end();\n        resolve(received.trim());\n      }\n    });\n    socket.on('timeout', () => socket.destroy(new Error('Valkey did not answer in time')));\n    socket.on('error', reject);\n    // A connection that closes without a complete answer raises no error by\n    // itself. Rejecting after the answer was already accepted has no effect.\n    socket.on('close', () => reject(new Error('Valkey closed the connection before answering')));\n  });\n\nconst started = Date.now();\nfor (;;) {\n  const answer = await attempt();\n  // \"+OK\": the key was created. \"$-1\" or \"_\": another request holds it.\n  if (answer === '+OK') {\n    return $input.all().map((item) => ({ json: { ...item.json, show_lock_key: key, show_lock_token: token } }));\n  }\n  if (answer !== '$-1' && answer !== '_') throw new Error(`Unexpected answer from Valkey: ${answer}`);\n  if (Date.now() - started > WAIT_MS) throw new Error('Another request for this show did not finish in time');\n  await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));\n}\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1654,6 +1711,93 @@
       "id": "bf4535e5-05b7-5171-8cb1-15043b4b49e6",
       "name": "Lock the show",
       "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/episode",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 10000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "seriesId",
+              "value": "={{ $('Show id').first().json.series_id }}"
+            },
+            {
+              "name": "seasonNumber",
+              "value": "={{ $('Check request').first().json.request.season }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        6280,
+        -200
+      ],
+      "id": "9bbfcaa5-092a-4357-b5f6-401a58c9ee65",
+      "name": "Get the episodes again",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallSonarr",
+          "name": "Sonarr API key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Chooses the episodes and the search again, from an episode list read after\n// \"Lock the show\".\n//\n// \"Choose the episodes\" made the same choice before the request waited for\n// its turn, and Sonarr may have imported an episode since. Monitoring that\n// episode again, or sending a season search that was chosen while the season\n// had no files, could make Sonarr fetch another copy of it. So what is sent to\n// Sonarr comes from this step: the episodes that have no file now, and a\n// season search only if the season still has no file at all.\n//\n// Whether the request is valid, and what it is called, was settled by \"Choose\n// the episodes\" and is not decided again here.\n// Output: { recheck: 'ok', episode_ids, command }, { recheck: 'done', reply }\n// when every wanted episode has a file by now, or { recheck: 'fail' } when\n// Sonarr no longer lists what was chosen.\n\nconst chosen = $('Choose the episodes').last().json;\nconst request = $('Check request').first().json.request;\n\nconst episodes = $input\n  .all()\n  .map((item) => item.json)\n  .filter((episode) => episode && episode.id && episode.seasonNumber === chosen.season);\n\nconst done = [{ json: { recheck: 'done', reply: `${chosen.name} is already in the library.` } }];\nconst fail = [{ json: { recheck: 'fail' } }];\n\nif (!chosen.whole_season) {\n  const episode = episodes.find((candidate) => candidate.episodeNumber === request.episode);\n  if (!episode) return fail;\n  if (episode.hasFile) return done;\n  return [{ json: { recheck: 'ok', episode_ids: [episode.id], command: { name: 'EpisodeSearch', episodeIds: [episode.id] } } }];\n}\n\nif (episodes.length === 0) return fail;\n// Episodes that have not aired yet are included: they stay monitored, so\n// Sonarr fetches each one when it is released.\nconst wanted = episodes.filter((episode) => !episode.hasFile).map((episode) => episode.id);\nif (wanted.length === 0) return done;\n\n// A season search also looks for better copies of episodes that have a file.\n// With nothing downloaded it is the better search, because it finds releases\n// of the whole season; otherwise only the missing episodes are searched for.\nconst command =\n  wanted.length === episodes.length\n    ? { name: 'SeasonSearch', seriesId: chosen.series_id, seasonNumber: chosen.season }\n    : { name: 'EpisodeSearch', episodeIds: wanted };\n\nreturn [{ json: { recheck: 'ok', episode_ids: wanted, command } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6500,
+        -200
+      ],
+      "id": "b3b54895-bcbe-4de3-ae83-bef5e4282f19",
+      "name": "Check the episodes again",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d0986771-e6c8-4b66-99d5-a4796b6783e6",
+              "leftValue": "={{ $json.recheck === 'ok' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        6720,
+        -200
+      ],
+      "id": "5b3c063b-2b82-4e07-9971-16d163d050ca",
+      "name": "Anything left to fetch?"
     },
     {
       "parameters": {
@@ -1671,7 +1815,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        6280,
+        6940,
         -200
       ],
       "id": "30033651-2a01-5a7e-8da2-c084ae0ab551",
@@ -1695,12 +1839,12 @@
         "method": "PUT",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ episodeIds: $('Choose the episodes').last().json.episode_ids, monitored: true }) }}"
+        "jsonBody": "={{ JSON.stringify({ episodeIds: $('Check the episodes again').first().json.episode_ids, monitored: true }) }}"
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        6500,
+        7160,
         -200
       ],
       "id": "7913350b-8896-5827-b51f-4f6a112ee5d2",
@@ -1715,12 +1859,12 @@
     },
     {
       "parameters": {
-        "jsCode": "// Gives up this request's turn to change what Sonarr monitors for the show:\n// removes the key that \"Lock the show\" created.\n//\n// The key is removed only if it still holds this request's token. If this\n// request took longer than the key lasts, the key has expired and another\n// request may hold a new one under the same name. Removing that one would let\n// a third request in while the second is still changing the show. Valkey\n// compares and removes in one step (a script), so nothing can change the key\n// in between.\n//\n// n8n's Redis node can only remove a key whatever its value, so this is done\n// here.\n//\n// This step also runs when \"Monitor the show\" or \"Monitor the episodes\"\n// failed, so that the next request for the show does not have to wait for the\n// key to expire. It passes on whether they worked, and \"Monitoring worked?\"\n// then continues with the search or with the reply about the failure.\n//\n// A Valkey that does not answer is not a reason to stop the request: the key\n// expires by itself. So that is reported in the output instead of failing.\n// Output: { monitored: true or false, released: true or false }. \"released\"\n// is false when the key was no longer this request's, or when Valkey did not\n// answer; release_error then says why.\n\nconst net = require('net');\n\nconst REMOVE_IF_MINE = \"if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end\";\n\nconst settings = $('Settings').first().json;\nconst lock = $('Lock the show').first().json;\nconst args = ['EVAL', REMOVE_IF_MINE, '1', lock.show_lock_key, lock.show_lock_token];\n\n// The Redis protocol: the number of parts, then each part with its length.\nconst command = `*${args.length}\\r\\n` + args.map((part) => `$${part.length}\\r\\n${part}\\r\\n`).join('');\n\n// A failed monitoring step hands over an item that describes its error.\nconst monitored = !$input.all().some((item) => item.json.error !== undefined);\n\nconst ask = () =>\n  new Promise((resolve, reject) => {\n    const socket = net.createConnection({ host: settings.valkey_host, port: settings.valkey_port });\n    let received = '';\n    socket.setTimeout(5000);\n    socket.on('connect', () => socket.write(command));\n    socket.on('data', (chunk) => {\n      received += chunk.toString();\n      if (received.includes('\\r\\n')) {\n        socket.end();\n        resolve(received.trim());\n      }\n    });\n    socket.on('timeout', () => socket.destroy(new Error('Valkey did not answer in time')));\n    socket.on('error', reject);\n    // A connection that closes without a complete answer raises no error by\n    // itself. Rejecting after the answer was already accepted has no effect.\n    socket.on('close', () => reject(new Error('Valkey closed the connection before answering')));\n  });\n\nlet answer;\ntry {\n  answer = await ask();\n} catch (error) {\n  return [{ json: { monitored, released: false, release_error: error.message } }];\n}\n\n// \":1\": the key was removed. \":0\": it was not this request's any more.\nif (answer === ':1') return [{ json: { monitored, released: true } }];\nif (answer === ':0') return [{ json: { monitored, released: false } }];\nreturn [{ json: { monitored, released: false, release_error: `Unexpected answer from Valkey: ${answer}` } }];\n"
+        "jsCode": "// Gives up this request's turn to change what Sonarr monitors for the show:\n// removes the key that \"Lock the show\" created.\n//\n// The key is removed only if it still holds this request's token. If this\n// request took longer than the key lasts, the key has expired and another\n// request may hold a new one under the same name. Removing that one would let\n// a third request in while the second is still changing the show. Valkey\n// compares and removes in one step (a script), so nothing can change the key\n// in between.\n//\n// n8n's Redis node can only remove a key whatever its value, so this is done\n// here.\n//\n// This step also runs when a step since \"Lock the show\" failed, and when\n// \"Check the episodes again\" found nothing left to fetch, so that the next\n// request for the show does not have to wait for the key to expire. It passes\n// on whether the monitoring was done, and \"Monitoring worked?\" then continues\n// with the search or with the reply that fits.\n//\n// A Valkey that does not answer is not a reason to stop the request: the key\n// expires by itself. So that is reported in the output instead of failing.\n// Output: { monitored: true or false, nothing_left: true or false, released:\n// true or false }. \"released\" is false when the key was no longer this\n// request's, or when Valkey did not answer; release_error then says why.\n\nconst net = require('net');\n\nconst REMOVE_IF_MINE = \"if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end\";\n\nconst settings = $('Settings').first().json;\nconst lock = $('Lock the show').first().json;\nconst args = ['EVAL', REMOVE_IF_MINE, '1', lock.show_lock_key, lock.show_lock_token];\n\n// The Redis protocol: the number of parts, then each part with its length.\nconst command = `*${args.length}\\r\\n` + args.map((part) => `$${part.length}\\r\\n${part}\\r\\n`).join('');\n\n// A failed step hands over an item that describes its error. \"Check the\n// episodes again\" hands over its own item when there is nothing to monitor.\nconst items = $input.all().map((item) => item.json);\nconst nothing_left = items.some((item) => item.recheck === 'done');\nconst monitored = !items.some((item) => item.error !== undefined || (item.recheck && item.recheck !== 'ok'));\n\nconst ask = () =>\n  new Promise((resolve, reject) => {\n    const socket = net.createConnection({ host: settings.valkey_host, port: settings.valkey_port });\n    let received = '';\n    socket.setTimeout(5000);\n    socket.on('connect', () => socket.write(command));\n    socket.on('data', (chunk) => {\n      received += chunk.toString();\n      if (received.includes('\\r\\n')) {\n        socket.end();\n        resolve(received.trim());\n      }\n    });\n    socket.on('timeout', () => socket.destroy(new Error('Valkey did not answer in time')));\n    socket.on('error', reject);\n    // A connection that closes without a complete answer raises no error by\n    // itself. Rejecting after the answer was already accepted has no effect.\n    socket.on('close', () => reject(new Error('Valkey closed the connection before answering')));\n  });\n\nlet answer;\ntry {\n  answer = await ask();\n} catch (error) {\n  return [{ json: { monitored, nothing_left, released: false, release_error: error.message } }];\n}\n\n// \":1\": the key was removed. \":0\": it was not this request's any more.\nif (answer === ':1') return [{ json: { monitored, nothing_left, released: true } }];\nif (answer === ':0') return [{ json: { monitored, nothing_left, released: false } }];\nreturn [{ json: { monitored, nothing_left, released: false, release_error: `Unexpected answer from Valkey: ${answer}` } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        6720,
+        7380,
         -200
       ],
       "id": "6ff5ee1f-0428-54d3-8987-9df9b03b5c23",
@@ -1756,7 +1900,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        6940,
+        7600,
         -200
       ],
       "id": "877cca8c-caad-44fb-88b8-0c01ec924f3b",
@@ -1773,12 +1917,12 @@
         "method": "POST",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($('Choose the episodes').last().json.command) }}"
+        "jsonBody": "={{ JSON.stringify($('Check the episodes again').first().json.command) }}"
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        7160,
+        7820,
         -200
       ],
       "id": "8b2b7c51-ad53-57f6-bf16-ac8a79fc9c32",
@@ -1805,7 +1949,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        7380,
+        7600,
         1020
       ],
       "id": "84f71392-a379-525b-a9a4-cc2a5f910665",
@@ -2456,7 +2600,7 @@
       "main": [
         [
           {
-            "node": "Monitor the show",
+            "node": "Get the episodes again",
             "type": "main",
             "index": 0
           }
@@ -2674,7 +2818,7 @@
         ],
         [
           {
-            "node": "Reply: add failed",
+            "node": "Nothing left to fetch?",
             "type": "main",
             "index": 0
           }
@@ -2682,6 +2826,89 @@
       ]
     },
     "Reply: episodes not monitored": {
+      "main": [
+        [
+          {
+            "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the episodes again": {
+      "main": [
+        [
+          {
+            "node": "Check the episodes again",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unlock the show",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the episodes again": {
+      "main": [
+        [
+          {
+            "node": "Anything left to fetch?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unlock the show",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything left to fetch?": {
+      "main": [
+        [
+          {
+            "node": "Monitor the show",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unlock the show",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nothing left to fetch?": {
+      "main": [
+        [
+          {
+            "node": "Reply: nothing left to fetch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: add failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: nothing left to fetch": {
       "main": [
         [
           {

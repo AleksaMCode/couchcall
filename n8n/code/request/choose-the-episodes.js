@@ -5,6 +5,12 @@
 // that moment would be overwritten. The show carries "addOptions" until Sonarr
 // is done, so while it does, or while the list is empty, this step answers
 // "wait" and the workflow asks again a few seconds later, up to a limit.
+//
+// What this step chooses can be out of date by the time the show's turn comes
+// ("Lock the show"): Sonarr may have imported an episode meanwhile. "Check the
+// episodes again" therefore repeats the choice of episodes and of the search
+// from a fresh list; this step's result decides whether the request is made
+// at all, and what it is called.
 // Output: { state: 'wait' }, { state: 'fail', reply }, { state: 'undo', reply }, or
 // { state: 'ok', app, name, lock_key, series_id, season, whole_season, episode_ids,
 //   season_pass, command }.
@@ -36,7 +42,26 @@ const episodes = $input
   .map((item) => item.json)
   .filter((episode) => episode && episode.id && episode.seasonNumber === request.season);
 
-const settingUp = Boolean($('Get the show').last().json.addOptions);
+// Sonarr only lists a show's seasons and episodes in full once the show is
+// added, so a new show is added before they can be checked. When the season or
+// the episode then turns out not to exist, a show that this request added is
+// taken out again; one that was there before is left alone. "Find the show"
+// runs only when this request's own add was refused, so then the show belongs
+// to another request.
+const addedHere = $('Add the show').isExecuted && !$('Find the show').isExecuted;
+const missing = (reply) => [{ json: { state: addedHere ? 'undo' : 'fail', reply } }];
+
+const current = $('Get the show').last().json;
+const settingUp = Boolean(current.addOptions);
+if (episodes.length === 0 && !settingUp) {
+  // The lookup listed the season, but the show as Sonarr has set it up does
+  // not have it: waiting would not bring it. A season that the show does list
+  // can still be waiting for its episodes.
+  const seasons = (current.seasons ?? []).map((season) => season.seasonNumber);
+  if (seasons.length > 0 && !seasons.includes(request.season)) {
+    return missing(`${name} has no season ${request.season}.`);
+  }
+}
 if (episodes.length === 0 || settingUp) {
   if ($runIndex < MAX_TRIES - 1) return [{ json: { state: 'wait' } }];
   if (settingUp) return fail(`Sonarr is still setting up ${name}. Try again in a minute.`);
@@ -47,16 +72,7 @@ let wanted;
 let command;
 if (request.episode) {
   const episode = episodes.find((candidate) => candidate.episodeNumber === request.episode);
-  if (!episode) {
-    // Sonarr only lists a show's episodes once the show is added, so a new
-    // show is added before this can be checked. A show that this request
-    // added is taken out again; one that was there before is left alone.
-    // "Find the show" runs only when this request's own add was refused, so
-    // then the show belongs to another request.
-    const addedHere = $('Add the show').isExecuted && !$('Find the show').isExecuted;
-    const state = addedHere ? 'undo' : 'fail';
-    return [{ json: { state, reply: `${name} season ${request.season} has no episode ${request.episode}.` } }];
-  }
+  if (!episode) return missing(`${name} season ${request.season} has no episode ${request.episode}.`);
   if (episode.hasFile) return fail(`${label} is already in the library.`);
   wanted = [episode];
   command = { name: 'EpisodeSearch', episodeIds: [episode.id] };

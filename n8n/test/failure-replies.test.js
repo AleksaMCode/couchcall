@@ -21,7 +21,16 @@ test('after the request lock is released, the reply names the step that failed',
 
   assert.equal(condition('Episode update failed?'), "={{ $('Monitor the episodes').isExecuted }}");
   assert.deepEqual(targets('Episode update failed?', 0), ['Reply: episodes not monitored']);
-  assert.deepEqual(targets('Episode update failed?', 1), ['Reply: add failed']);
+  assert.deepEqual(targets('Episode update failed?', 1), ['Nothing left to fetch?']);
+
+  assert.equal(
+    condition('Nothing left to fetch?'),
+    "={{ $('Unlock the show').isExecuted && $('Unlock the show').first().json.nothing_left === true }}",
+  );
+  assert.deepEqual(targets('Nothing left to fetch?', 0), ['Reply: nothing left to fetch']);
+  assert.deepEqual(targets('Nothing left to fetch?', 1), ['Reply: add failed']);
+  assert.deepEqual(targets('Reply: nothing left to fetch', 0), ['Send reply']);
+  assert.equal(reply('Reply: nothing left to fetch'), "={{ $('Check the episodes again').first().json.reply }}");
 });
 
 test('the search starts only after "Monitor the episodes" worked', () => {
@@ -43,9 +52,20 @@ test('the reply for a failed episode update names the step and what Sonarr may h
   assert.match(reply('Reply: add failed'), /could not add/);
 });
 
-test('the reply for a lock that was not released names the same three steps', () => {
+test('the reply for a lock that was not released covers the same cases', () => {
   const text = reply('Reply: lock not released');
   assert.match(text, /'start the search for'/);
   assert.match(text, /\$\('Monitor the episodes'\)\.isExecuted \? 'mark the episodes as monitored for'/);
-  assert.match(text, /: 'add'/);
+  assert.match(text, /: 'add'\)/);
+  assert.match(text, /nothing_left === true \? .* \+ ' is already in the library\. I'/);
+});
+
+test('what is sent to Sonarr after the show lock comes from the fresh episode list', () => {
+  const fresh = "$('Check the episodes again').first().json";
+  assert.ok(node('Monitor the episodes').parameters.jsonBody.includes(`${fresh}.episode_ids`));
+  assert.ok(node('Start the search').parameters.jsonBody.includes(`${fresh}.command`));
+  assert.equal(condition('Anything left to fetch?'), "={{ $json.recheck === 'ok' }}");
+  // An empty answer must still reach the check, or the request would stop
+  // with the show lock held.
+  assert.equal(node('Get the episodes again').alwaysOutputData, true);
 });

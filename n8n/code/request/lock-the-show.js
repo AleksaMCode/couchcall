@@ -8,9 +8,10 @@
 // a few times a second.
 //
 // The key expires by itself after HOLD_SECONDS, in case the request holding it
-// stops before removing it. HOLD_SECONDS must stay longer than the two steps
-// between this one and "Unlock the show" can take together: "Monitor the show"
-// and "Monitor the episodes" each give Sonarr 10 seconds to answer. Otherwise
+// stops before removing it. HOLD_SECONDS must stay longer than the steps
+// between this one and "Unlock the show" can take together: "Get the episodes
+// again", "Monitor the show" and "Monitor the episodes" each give Sonarr 10
+// seconds to answer. Otherwise
 // the key could expire, and another request take it, while this request is
 // still changing the show. The wait is longer again, so a request that finds
 // the key taken still gets its turn.
@@ -24,8 +25,8 @@
 
 const net = require('net');
 
-const HOLD_SECONDS = 30;
-const WAIT_MS = 35000;
+const HOLD_SECONDS = 40;
+const WAIT_MS = 45000;
 const PAUSE_MS = 250;
 
 const settings = $('Settings').first().json;

@@ -84,7 +84,7 @@ test('show lock: passes its item on with the key and its own token once the key 
   const net = fakeNet(['+OK\r\n']);
   const [out] = await lockShow(net);
   const [set, key, token, ...rest] = parts(net.commands[0]);
-  assert.deepEqual([set, key, ...rest], ['SET', 'couchcall:show:7', 'NX', 'EX', '30']);
+  assert.deepEqual([set, key, ...rest], ['SET', 'couchcall:show:7', 'NX', 'EX', '40']);
   assert.ok(token.length >= 10);
   assert.deepEqual(out, { acquired: true, app: 'Sonarr', show_lock_key: 'couchcall:show:7', show_lock_token: token });
 });
@@ -97,17 +97,20 @@ test('show lock: every request uses a token of its own', async () => {
   assert.notEqual(parts(first.commands[0])[2], parts(second.commands[0])[2]);
 });
 
-test('show lock: outlasts the two monitoring steps it protects', () => {
+test('show lock: outlasts the steps it protects', () => {
   const code = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'code', SHOW), 'utf8');
   const hold = Number(/const HOLD_SECONDS = (\d+);/.exec(code)[1]);
   const wait = Number(/const WAIT_MS = (\d+);/.exec(code)[1]);
   const workflow = require('../workflows/request.json');
   const node = (name) => workflow.nodes.find((candidate) => candidate.name === name);
   // Nothing else may run between taking the key and removing it.
-  assert.deepEqual(workflow.connections['Lock the show'].main[0].map((to) => to.node), ['Monitor the show']);
+  assert.deepEqual(workflow.connections['Lock the show'].main[0].map((to) => to.node), ['Get the episodes again']);
+  assert.deepEqual(workflow.connections['Get the episodes again'].main[0].map((to) => to.node), ['Check the episodes again']);
+  assert.deepEqual(workflow.connections['Check the episodes again'].main[0].map((to) => to.node), ['Anything left to fetch?']);
+  assert.deepEqual(workflow.connections['Anything left to fetch?'].main[0].map((to) => to.node), ['Monitor the show']);
   assert.deepEqual(workflow.connections['Monitor the show'].main[0].map((to) => to.node), ['Monitor the episodes']);
   assert.deepEqual(workflow.connections['Monitor the episodes'].main[0].map((to) => to.node), ['Unlock the show']);
-  const steps = ['Monitor the show', 'Monitor the episodes'].map(node);
+  const steps = ['Get the episodes again', 'Monitor the show', 'Monitor the episodes'].map(node);
   for (const step of steps) assert.ok(!step.retryOnFail, `${step.name} must not retry while the key is held`);
   const longest = steps.reduce((sum, step) => sum + step.parameters.options.timeout, 0);
   assert.ok(hold * 1000 >= longest + 5000, `the key lasts ${hold} s, the steps can take ${longest / 1000} s`);
@@ -138,28 +141,28 @@ const unlockShow = (net, input = [{ id: 1, monitored: true }]) =>
 
 test('show unlock: asks Valkey to remove the key only while it holds the token of this request', async () => {
   const net = fakeNet([':1\r\n']);
-  assert.deepEqual(await unlockShow(net), [{ monitored: true, released: true }]);
+  assert.deepEqual(await unlockShow(net), [{ monitored: true, nothing_left: false, released: true }]);
   const [evalCommand, script, keys, key, token] = parts(net.commands[0]);
   assert.deepEqual([evalCommand, keys, key, token], ['EVAL', '1', 'couchcall:show:7', 'token-of-this-request']);
   assert.match(script, /get', KEYS\[1\]\) == ARGV\[1\]/);
 });
 
 test('show unlock: reports a key that another request holds by now, and leaves it', async () => {
-  assert.deepEqual(await unlockShow(fakeNet([':0\r\n'])), [{ monitored: true, released: false }]);
+  assert.deepEqual(await unlockShow(fakeNet([':0\r\n'])), [{ monitored: true, nothing_left: false, released: false }]);
 });
 
 test('show unlock: after a failed monitoring step it still removes the key, and says the step failed', async () => {
   const net = fakeNet([':1\r\n']);
   const failed = [{ error: { message: 'connect ECONNREFUSED sonarr:8989' } }];
-  assert.deepEqual(await unlockShow(net, failed), [{ monitored: false, released: true }]);
+  assert.deepEqual(await unlockShow(net, failed), [{ monitored: false, nothing_left: false, released: true }]);
   assert.equal(net.commands.length, 1);
 });
 
 test('show unlock: a Valkey that does not answer properly does not stop the request', async () => {
   const [closed] = await unlockShow(fakeNet(['close']));
-  assert.deepEqual(closed, { monitored: true, released: false, release_error: 'Valkey closed the connection before answering' });
+  assert.deepEqual(closed, { monitored: true, nothing_left: false, released: false, release_error: 'Valkey closed the connection before answering' });
   const [refused] = await unlockShow(fakeNet(['error']), [{ error: {} }]);
-  assert.deepEqual(refused, { monitored: false, released: false, release_error: 'connection refused' });
+  assert.deepEqual(refused, { monitored: false, nothing_left: false, released: false, release_error: 'connection refused' });
   const [odd] = await unlockShow(fakeNet(['-ERR unknown command\r\n']));
   assert.equal(odd.monitored, true);
   assert.match(odd.release_error, /Unexpected answer from Valkey/);
@@ -168,11 +171,17 @@ test('show unlock: a Valkey that does not answer properly does not stop the requ
 test('show unlock: runs after the monitoring steps whether they worked or not', () => {
   const { connections } = require('../workflows/request.json');
   const targets = (name, output) => connections[name].main[output].map((to) => to.node);
-  for (const step of ['Monitor the show', 'Monitor the episodes']) {
-    assert.deepEqual(targets(step, 1), ['Unlock the show']);
-  }
+  const between = ['Get the episodes again', 'Check the episodes again', 'Anything left to fetch?', 'Monitor the show', 'Monitor the episodes'];
+  for (const step of between) assert.deepEqual(targets(step, 1), ['Unlock the show']);
   assert.deepEqual(targets('Unlock the show', 0), ['Monitoring worked?']);
   assert.deepEqual(targets('Unlock the show', 1), ['Monitoring worked?']);
   assert.deepEqual(targets('Monitoring worked?', 0), ['Start the search']);
   assert.deepEqual(targets('Monitoring worked?', 1), ['Release the lock']);
+});
+
+test('show unlock: nothing left to fetch is passed on, and is not taken for finished monitoring', async () => {
+  const [done] = await unlockShow(fakeNet([':1\r\n']), [{ recheck: 'done', reply: 'x' }]);
+  assert.deepEqual(done, { monitored: false, nothing_left: true, released: true });
+  const [failed] = await unlockShow(fakeNet([':1\r\n']), [{ recheck: 'fail' }]);
+  assert.deepEqual(failed, { monitored: false, nothing_left: false, released: true });
 });
