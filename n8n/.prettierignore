@@ -1,0 +1,6 @@
+# The workflow files are written by sync.js in its own form, and its check
+# fails when anything else reformats them.
+workflows/
+
+# Real answers from Sonarr, kept as they were cut down.
+test/fixtures/

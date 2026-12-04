@@ -9,7 +9,10 @@ try {
   let content = $input.first().json.choices[0].message.content;
   if (typeof content !== 'string') content = JSON.stringify(content);
   // Some models wrap their JSON in a Markdown code block.
-  content = content.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  content = content
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '');
   answer = JSON.parse(content);
 } catch (error) {
   return fail(UNCLEAR);
@@ -21,7 +24,9 @@ const whole = (value, min, max) => (Number.isInteger(value) && value >= min && v
 
 const reason = text(answer.reason);
 if (answer.intent === 'not_a_request') {
-  return fail(reason ?? "That doesn't look like a download request. Send me a film title, for example \"get me Dune Part Two\".");
+  return fail(
+    reason ?? 'That doesn\'t look like a download request. Send me a film title, for example "get me Dune Part Two".',
+  );
 }
 if (answer.intent === 'unsupported') {
   return fail(reason ?? "I can't do that yet. Ask for one title at a time.");
@@ -45,7 +50,9 @@ if (mediaType === 'tv') {
     return fail(`Season${shown(answer.season)} is not a valid season number. Use a number from 0 to 1000.`);
   }
   if (season === null) {
-    return fail("TV requests need a season, for example \"Severance season 2\" or \"Severance S02E03\". Downloading a whole show is not supported yet.");
+    return fail(
+      'TV requests need a season, for example "Severance season 2" or "Severance S02E03". Downloading a whole show is not supported yet.',
+    );
   }
   if (episode === null && stated(answer.episode)) {
     return fail(`Episode${shown(answer.episode)} is not a valid episode number. Use a number from 1 to 10000.`);

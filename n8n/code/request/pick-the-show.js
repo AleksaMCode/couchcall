@@ -54,7 +54,9 @@ const sameTitle = (show) => split(show.title).base === wanted.base;
 if (!wanted.edition && !candidates.some(sameTitle)) {
   // "The Office US": a country written without brackets is read as an
   // edition only when no show has it as part of its title.
-  const bare = String(request.title).trim().match(/^(.*\S)\s+([A-Z]{2})$/);
+  const bare = String(request.title)
+    .trim()
+    .match(/^(.*\S)\s+([A-Z]{2})$/);
   if (bare) wanted = { ...split(bare[1]), edition: bare[2] };
 }
 let matches = candidates.filter(sameTitle);
@@ -87,8 +89,7 @@ if (matches.length > 1) {
   // The example keeps the season or episode that was asked for, so that it
   // can be sent as it is: a TV request without a season is refused.
   const pad = (number) => String(number).padStart(2, '0');
-  const part =
-    request.episode != null ? `S${pad(request.season)}E${pad(request.episode)}` : `season ${request.season}`;
+  const part = request.episode != null ? `S${pad(request.season)}E${pad(request.episode)}` : `season ${request.season}`;
   // Only an addition that leaves exactly one of these shows is suggested: a
   // year, or else a country, or else both. What the request already says
   // cannot be changed by adding to it.

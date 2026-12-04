@@ -15,7 +15,9 @@ const prepare = async ({ show = {}, season = 2, episode = null, resolution = '10
   const [out] = await runNode(FILE, {
     input: profiles,
     nodes: {
-      Settings: [{ profile_default: 'Couchcall-1080p', profile_4k: 'Couchcall-2160p', tv_root: '/data/Media/TV Shows/Shows' }],
+      Settings: [
+        { profile_default: 'Couchcall-1080p', profile_4k: 'Couchcall-2160p', tv_root: '/data/Media/TV Shows/Shows' },
+      ],
       'Check request': [{ request: { season, episode, resolution } }],
       'Pick the show': [{ show: { title: 'Severance', tvdbId: 371980, ...show }, name: 'Severance (2022)' }],
     },

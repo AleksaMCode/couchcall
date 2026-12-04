@@ -25,7 +25,8 @@
 
 const net = require('net');
 
-const REMOVE_IF_MINE = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
+const REMOVE_IF_MINE =
+  "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
 
 const settings = $('Settings').first().json;
 const lock = $('Lock the show').first().json;

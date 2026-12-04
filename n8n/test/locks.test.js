@@ -53,7 +53,9 @@ test('request lock: taken when Valkey creates the key', async () => {
   assert.deepEqual(out, { acquired: true, app: 'Radarr', name: 'Heat (1995)', lock_key: 'couchcall:req:movie:949' });
   assert.deepEqual(net.connections, [{ host: 'valkey', port: 6379 }]);
   // One command that creates the key only if it is absent, with its expiry.
-  assert.deepEqual(net.commands, ['*6\r\n$3\r\nSET\r\n$23\r\ncouchcall:req:movie:949\r\n$1\r\n1\r\n$2\r\nNX\r\n$2\r\nEX\r\n$4\r\n3600\r\n']);
+  assert.deepEqual(net.commands, [
+    '*6\r\n$3\r\nSET\r\n$23\r\ncouchcall:req:movie:949\r\n$1\r\n1\r\n$2\r\nNX\r\n$2\r\nEX\r\n$4\r\n3600\r\n',
+  ]);
 });
 
 test('request lock: refused when the key exists, in either protocol version', async () => {
@@ -104,12 +106,30 @@ test('show lock: outlasts the steps it protects', () => {
   const workflow = require('../workflows/request.json');
   const node = (name) => workflow.nodes.find((candidate) => candidate.name === name);
   // Nothing else may run between taking the key and removing it.
-  assert.deepEqual(workflow.connections['Lock the show'].main[0].map((to) => to.node), ['Get the episodes again']);
-  assert.deepEqual(workflow.connections['Get the episodes again'].main[0].map((to) => to.node), ['Check the episodes again']);
-  assert.deepEqual(workflow.connections['Check the episodes again'].main[0].map((to) => to.node), ['Anything left to fetch?']);
-  assert.deepEqual(workflow.connections['Anything left to fetch?'].main[0].map((to) => to.node), ['Monitor the show']);
-  assert.deepEqual(workflow.connections['Monitor the show'].main[0].map((to) => to.node), ['Monitor the episodes']);
-  assert.deepEqual(workflow.connections['Monitor the episodes'].main[0].map((to) => to.node), ['Unlock the show']);
+  assert.deepEqual(
+    workflow.connections['Lock the show'].main[0].map((to) => to.node),
+    ['Get the episodes again'],
+  );
+  assert.deepEqual(
+    workflow.connections['Get the episodes again'].main[0].map((to) => to.node),
+    ['Check the episodes again'],
+  );
+  assert.deepEqual(
+    workflow.connections['Check the episodes again'].main[0].map((to) => to.node),
+    ['Anything left to fetch?'],
+  );
+  assert.deepEqual(
+    workflow.connections['Anything left to fetch?'].main[0].map((to) => to.node),
+    ['Monitor the show'],
+  );
+  assert.deepEqual(
+    workflow.connections['Monitor the show'].main[0].map((to) => to.node),
+    ['Monitor the episodes'],
+  );
+  assert.deepEqual(
+    workflow.connections['Monitor the episodes'].main[0].map((to) => to.node),
+    ['Unlock the show'],
+  );
   const steps = ['Get the episodes again', 'Monitor the show', 'Monitor the episodes'].map(node);
   for (const step of steps) assert.ok(!step.retryOnFail, `${step.name} must not retry while the key is held`);
   const longest = steps.reduce((sum, step) => sum + step.parameters.options.timeout, 0);
@@ -160,7 +180,12 @@ test('show unlock: after a failed monitoring step it still removes the key, and 
 
 test('show unlock: a Valkey that does not answer properly does not stop the request', async () => {
   const [closed] = await unlockShow(fakeNet(['close']));
-  assert.deepEqual(closed, { monitored: true, stopped: false, released: false, release_error: 'Valkey closed the connection before answering' });
+  assert.deepEqual(closed, {
+    monitored: true,
+    stopped: false,
+    released: false,
+    release_error: 'Valkey closed the connection before answering',
+  });
   const [refused] = await unlockShow(fakeNet(['error']), [{ error: {} }]);
   assert.deepEqual(refused, { monitored: false, stopped: false, released: false, release_error: 'connection refused' });
   const [odd] = await unlockShow(fakeNet(['-ERR unknown command\r\n']));
@@ -171,7 +196,13 @@ test('show unlock: a Valkey that does not answer properly does not stop the requ
 test('show unlock: runs after the monitoring steps whether they worked or not', () => {
   const { connections } = require('../workflows/request.json');
   const targets = (name, output) => connections[name].main[output].map((to) => to.node);
-  const between = ['Get the episodes again', 'Check the episodes again', 'Anything left to fetch?', 'Monitor the show', 'Monitor the episodes'];
+  const between = [
+    'Get the episodes again',
+    'Check the episodes again',
+    'Anything left to fetch?',
+    'Monitor the show',
+    'Monitor the episodes',
+  ];
   for (const step of between) assert.deepEqual(targets(step, 1), ['Unlock the show']);
   assert.deepEqual(targets('Unlock the show', 0), ['Monitoring worked?']);
   assert.deepEqual(targets('Unlock the show', 1), ['Monitoring worked?']);

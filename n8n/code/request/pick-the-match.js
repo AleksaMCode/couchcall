@@ -58,7 +58,9 @@ if (matches.length > 1) {
   // share title and year cannot be told apart by anything a request can say.
   const alone = matches.find((film) => film.year && matches.filter((other) => other.year === film.year).length === 1);
   if (!alone) {
-    return fail(`Several films match "${asked}" (${years}), and the year does not tell them apart. Add the one you want in Radarr.`);
+    return fail(
+      `Several films match "${asked}" (${years}), and the year does not tell them apart. Add the one you want in Radarr.`,
+    );
   }
   return fail(`Several films match "${asked}" (${years}). Add the year, for example "${title} ${alone.year}".`);
 }
@@ -70,7 +72,9 @@ const name = label(movie);
 if (movie.id) {
   if (movie.hasFile) return fail(`${name} is already in the library.`);
   if (movie.monitored) return fail(`${name} was already requested. Radarr is still looking for it.`);
-  return fail(`${name} is in Radarr but not monitored, so nothing is searching for it. Turn monitoring on for it in Radarr.`);
+  return fail(
+    `${name} is in Radarr but not monitored, so nothing is searching for it. Turn monitoring on for it in Radarr.`,
+  );
 }
 
 return [{ json: { ok: true, movie, name } }];

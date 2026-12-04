@@ -45,7 +45,10 @@ const shown = (file) => path.relative(process.cwd(), file).split(path.sep).join(
 const problems = [];
 let changed = 0;
 
-for (const workflowFile of fs.readdirSync(WORKFLOWS).filter((name) => name.endsWith('.json')).sort()) {
+for (const workflowFile of fs
+  .readdirSync(WORKFLOWS)
+  .filter((name) => name.endsWith('.json'))
+  .sort()) {
   const workflowPath = path.join(WORKFLOWS, workflowFile);
   const codeDir = path.join(CODE, path.basename(workflowFile, '.json'));
   const original = read(workflowPath);
@@ -57,7 +60,9 @@ for (const workflowFile of fs.readdirSync(WORKFLOWS).filter((name) => name.endsW
   for (const node of codeNodes) {
     const name = fileName(node.name);
     if (expected.has(name)) {
-      problems.push(`${shown(workflowPath)}: nodes "${expected.get(name).name}" and "${node.name}" would share ${name}`);
+      problems.push(
+        `${shown(workflowPath)}: nodes "${expected.get(name).name}" and "${node.name}" would share ${name}`,
+      );
       collision = true;
       continue;
     }
@@ -87,7 +92,8 @@ for (const workflowFile of fs.readdirSync(WORKFLOWS).filter((name) => name.endsW
       }
       const code = read(source);
       if (code !== node.parameters.jsCode) {
-        if (mode === '--check') problems.push(`${shown(source)} differs from node "${node.name}" in ${shown(workflowPath)}`);
+        if (mode === '--check')
+          problems.push(`${shown(source)} differs from node "${node.name}" in ${shown(workflowPath)}`);
         node.parameters.jsCode = code;
       }
     }
@@ -109,7 +115,8 @@ for (const workflowFile of fs.readdirSync(WORKFLOWS).filter((name) => name.endsW
   // A code file that no node uses is a renamed or deleted node left behind.
   const present = fs.existsSync(codeDir) ? fs.readdirSync(codeDir).filter((name) => name.endsWith('.js')) : [];
   for (const name of present) {
-    if (!expected.has(name)) problems.push(`${shown(path.join(codeDir, name))} belongs to no Code node in ${shown(workflowPath)}`);
+    if (!expected.has(name))
+      problems.push(`${shown(path.join(codeDir, name))} belongs to no Code node in ${shown(workflowPath)}`);
   }
 }
 

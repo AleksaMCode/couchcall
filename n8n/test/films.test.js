@@ -32,7 +32,10 @@ test('the original title matches too', async () => {
 
 test('several films with the title: the year is asked for', async () => {
   const out = await pick('Dune', null);
-  assert.deepEqual(out, { ok: false, reply: 'Several films match "Dune" (2021, 1984). Add the year, for example "Dune 2021".' });
+  assert.deepEqual(out, {
+    ok: false,
+    reply: 'Several films match "Dune" (2021, 1984). Add the year, for example "Dune 2021".',
+  });
 });
 
 test('the year decides between films with the same title', async () => {
@@ -80,7 +83,13 @@ test('the example in the reply does not repeat a year from the title', async () 
   ];
   // Without a film of its own name, "Heat (1986)" would simply be picked; two
   // films from 1986 make it ambiguous again.
-  const reply = (await pick('Heat (1995)', null, [...films, { title: 'Heat (1995)', year: 1972, tmdbId: 952 }, { title: 'Heat (1995)', year: 1987, tmdbId: 953 }])).reply;
+  const reply = (
+    await pick('Heat (1995)', null, [
+      ...films,
+      { title: 'Heat (1995)', year: 1972, tmdbId: 952 },
+      { title: 'Heat (1995)', year: 1987, tmdbId: 953 },
+    ])
+  ).reply;
   assert.equal(reply, 'Several films match "Heat (1995)" (1972, 1987). Add the year, for example "Heat (1995) 1972".');
 });
 
@@ -124,14 +133,19 @@ test('a film Radarr already has is not added again', async () => {
     (await pick('Heat', null, have({ hasFile: false, monitored: true }))).reply,
     'Heat (1995) was already requested. Radarr is still looking for it.',
   );
-  assert.match((await pick('Heat', null, have({ hasFile: false, monitored: false }))).reply, /in Radarr but not monitored/);
+  assert.match(
+    (await pick('Heat', null, have({ hasFile: false, monitored: false }))).reply,
+    /in Radarr but not monitored/,
+  );
 });
 
 const build = async (resolution, profiles) => {
   const [out] = await runNode(BUILD, {
     input: profiles,
     nodes: {
-      Settings: [{ profile_default: 'Couchcall-1080p', profile_4k: 'Couchcall-2160p', movies_root: '/data/Media/Films' }],
+      Settings: [
+        { profile_default: 'Couchcall-1080p', profile_4k: 'Couchcall-2160p', movies_root: '/data/Media/Films' },
+      ],
       'Check request': [{ request: { resolution } }],
       'Pick the match': [{ movie: { title: 'Heat', year: 1995, tmdbId: 949 }, name: 'Heat (1995)' }],
     },

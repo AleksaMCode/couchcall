@@ -27,7 +27,15 @@ const KEPT = ' The show was added to Sonarr with nothing monitored.';
 //   'existing' the lookup found the show in Sonarr
 //   'added'    this request added the show
 //   'reused'   this request's add was refused, and the show was found after all
-const choose = async ({ episode = null, episodes = season(), route = 'existing', show = {}, label, body = null, runIndex = 0 } = {}) => {
+const choose = async ({
+  episode = null,
+  episodes = season(),
+  route = 'existing',
+  show = {},
+  label,
+  body = null,
+  runIndex = 0,
+} = {}) => {
   const nodes = {
     'Check request': [{ request: { season: 2, episode } }],
     'Pick the show': [{ show: { tvdbId: 371980 }, name: 'Severance (2022)' }],
@@ -107,7 +115,10 @@ test('an episode that does not exist: a show this request added is kept, and the
 });
 
 test('an episode that does not exist: a show another request added is left alone', async () => {
-  assert.deepEqual(await choose({ episode: 9, route: 'reused' }), { state: 'fail', reply: 'Severance (2022) season 2 has no episode 9.' });
+  assert.deepEqual(await choose({ episode: 9, route: 'reused' }), {
+    state: 'fail',
+    reply: 'Severance (2022) season 2 has no episode 9.',
+  });
 });
 
 test('a season with nothing downloaded: every episode chosen, season monitored', async () => {
@@ -116,7 +127,9 @@ test('a season with nothing downloaded: every episode chosen, season monitored',
   assert.equal(out.whole_season, true);
   assert.equal(out.lock_key, 'couchcall:req:tv:371980:s2:eall');
   assert.deepEqual(out.episode_ids, [201, 202, 203, 204, 205]);
-  assert.deepEqual(out.season_pass, { series: [{ id: 7, monitored: true, seasons: [{ seasonNumber: 2, monitored: true }] }] });
+  assert.deepEqual(out.season_pass, {
+    series: [{ id: 7, monitored: true, seasons: [{ seasonNumber: 2, monitored: true }] }],
+  });
 });
 
 test('a partly downloaded season: only the missing episodes are chosen', async () => {

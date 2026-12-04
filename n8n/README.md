@@ -47,6 +47,17 @@ make coverage-workflow
 
 `make test` and `make coverage` run these together with the relay's tests.
 
+## Formatting
+
+The code files, the tests and `sync.js` are formatted with [Prettier](https://prettier.io/). It is not installed into the repository: `npx` fetches the version named in the Makefile the first time it is used.
+
+```bash
+make fmt-workflow          # format, then copy the code files into the workflow file
+make fmt-check-workflow    # change nothing; report files that are not formatted
+```
+
+Prettier is a formatter, not a linter: it settles how the code is laid out and does not look for mistakes in it. The pipeline runs the second command. The settings are in `.prettierrc.json`. `.prettierignore` keeps Prettier away from `workflows/`, which `sync.js` writes in its own form, and from the test fixtures.
+
 ## Changing the workflow in n8n
 
 After changing nodes or connections in the n8n editor, export the workflow and replace `workflows/request.json` with it. If you also edited the code of a Code node there, write it back to the code files:

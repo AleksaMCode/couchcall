@@ -40,7 +40,11 @@ test('sync: copies a code file into its node, and the check then passes', (t) =>
 });
 
 test('sync: --extract writes a code file for each node', (t) => {
-  const box = sandbox(t, { 'Check request': 'return 1;\n', 'Pick the show': 'return 3;\n' }, { 'check-request.js': 'return 2;\n' });
+  const box = sandbox(
+    t,
+    { 'Check request': 'return 1;\n', 'Pick the show': 'return 3;\n' },
+    { 'check-request.js': 'return 2;\n' },
+  );
   assert.equal(box.run('--extract').status, 0);
   assert.deepEqual(box.files(), ['check-request.js', 'pick-the-show.js']);
   assert.equal(box.file('check-request.js'), 'return 1;\n');
@@ -65,7 +69,11 @@ test('sync: two nodes that would share a file stop every mode before anything is
 });
 
 test('sync: a code file that no node uses is reported', (t) => {
-  const box = sandbox(t, { 'Check request': 'return 1;\n' }, { 'check-request.js': 'return 1;\n', 'old-node.js': 'return 0;\n' });
+  const box = sandbox(
+    t,
+    { 'Check request': 'return 1;\n' },
+    { 'check-request.js': 'return 1;\n', 'old-node.js': 'return 0;\n' },
+  );
   const result = box.run('--check');
   assert.equal(result.status, 1);
   assert.match(result.stderr, /old-node\.js belongs to no Code node/);

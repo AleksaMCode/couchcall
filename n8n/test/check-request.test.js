@@ -19,7 +19,15 @@ test('a film request is accepted with defaults', async () => {
   const out = await check(film({ year: 2021 }));
   assert.deepEqual(out, {
     ok: true,
-    request: { media_type: 'movie', title: 'Dune', year: 2021, season: null, episode: null, resolution: '1080p', language: 'en' },
+    request: {
+      media_type: 'movie',
+      title: 'Dune',
+      year: 2021,
+      season: null,
+      episode: null,
+      resolution: '1080p',
+      language: 'en',
+    },
   });
 });
 
@@ -43,8 +51,14 @@ test('an answer that is not JSON gets the "could not understand" reply', async (
 });
 
 test('"not a request" and "unsupported" use the model\'s reason', async () => {
-  assert.deepEqual(await check({ intent: 'not_a_request', reason: 'That is a thank-you.' }), { ok: false, reply: 'That is a thank-you.' });
-  assert.deepEqual(await check({ intent: 'unsupported', reason: 'One title at a time.' }), { ok: false, reply: 'One title at a time.' });
+  assert.deepEqual(await check({ intent: 'not_a_request', reason: 'That is a thank-you.' }), {
+    ok: false,
+    reply: 'That is a thank-you.',
+  });
+  assert.deepEqual(await check({ intent: 'unsupported', reason: 'One title at a time.' }), {
+    ok: false,
+    reply: 'One title at a time.',
+  });
   assert.match((await check({ intent: 'not_a_request' })).reply, /doesn't look like a download request/);
 });
 
@@ -80,7 +94,10 @@ test('an episode number out of range is refused, not read as the whole season', 
     assert.equal(out.ok, false, `episode ${JSON.stringify(episode)}`);
     assert.match(out.reply, /is not a valid episode number/);
   }
-  assert.equal((await check(tv({ season: 1, episode: 10001 }))).reply, 'Episode 10001 is not a valid episode number. Use a number from 1 to 10000.');
+  assert.equal(
+    (await check(tv({ season: 1, episode: 10001 }))).reply,
+    'Episode 10001 is not a valid episode number. Use a number from 1 to 10000.',
+  );
 });
 
 test('a season number out of range is refused with its own reply', async () => {

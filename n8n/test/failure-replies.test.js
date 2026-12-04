@@ -93,5 +93,8 @@ test('a failed read of the episodes after the show lock releases both locks and 
   assert.deepEqual(targets('Get the episodes again', 1), ['Unlock the show']);
   assert.deepEqual(targets('Monitoring worked?', 1), ['Release the lock']);
   assert.match(reply('Reply: Sonarr failed'), /couldn't reach Sonarr/);
-  assert.match(reply('Reply: lock not released'), /!\$\('Check the episodes again'\)\.isExecuted \? 'list the episodes of'/);
+  assert.match(
+    reply('Reply: lock not released'),
+    /!\$\('Check the episodes again'\)\.isExecuted \? 'list the episodes of'/,
+  );
 });

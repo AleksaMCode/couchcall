@@ -170,7 +170,13 @@ test('several shows that nothing tells apart: no retry is suggested', async () =
 });
 
 test('several shows in a real lookup: every suggested example selects one show', async () => {
-  for (const [title, lookup] of [['The Office', 'the-office'], ['The Office (CA)', 'the-office'], ['Shameless', 'shameless'], ['Doctor Who', 'doctor-who'], ['This Is Us', 'this-is-us']]) {
+  for (const [title, lookup] of [
+    ['The Office', 'the-office'],
+    ['The Office (CA)', 'the-office'],
+    ['Shameless', 'shameless'],
+    ['Doctor Who', 'doctor-who'],
+    ['This Is Us', 'this-is-us'],
+  ]) {
     const reply = (await pick(title, null, lookup)).reply;
     const example = /for example "(.*) season 1"\.$/.exec(reply);
     assert.ok(example, reply);

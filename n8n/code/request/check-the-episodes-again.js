@@ -36,14 +36,23 @@ const episodes = $input
 
 const done = [{ json: { recheck: 'done', reply: `${chosen.name} is already in the library.` } }];
 const fail = (what) => [
-  { json: { recheck: 'fail', reply: `Sonarr no longer lists ${what} of ${show} season ${chosen.season}. Ask again to retry.` } },
+  {
+    json: {
+      recheck: 'fail',
+      reply: `Sonarr no longer lists ${what} of ${show} season ${chosen.season}. Ask again to retry.`,
+    },
+  },
 ];
 
 if (!chosen.whole_season) {
   const episode = episodes.find((candidate) => candidate.episodeNumber === request.episode);
   if (!episode) return fail(`episode ${request.episode}`);
   if (episode.hasFile) return done;
-  return [{ json: { recheck: 'ok', episode_ids: [episode.id], command: { name: 'EpisodeSearch', episodeIds: [episode.id] } } }];
+  return [
+    {
+      json: { recheck: 'ok', episode_ids: [episode.id], command: { name: 'EpisodeSearch', episodeIds: [episode.id] } },
+    },
+  ];
 }
 
 if (episodes.length === 0) return fail('any episode');

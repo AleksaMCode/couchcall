@@ -12,9 +12,7 @@ const request = $('Check request').first().json.request;
 const { show, name } = $('Pick the show').first().json;
 
 const two = (number) => String(number).padStart(2, '0');
-const what = request.episode
-  ? `S${two(request.season)}E${two(request.episode)}`
-  : `season ${request.season}`;
+const what = request.episode ? `S${two(request.season)}E${two(request.episode)}` : `season ${request.season}`;
 
 const profiles = $input
   .all()
