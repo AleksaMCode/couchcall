@@ -58,12 +58,19 @@ docker compose ps
 
 Always start the stack by hand this way, with the mount check in front. All four services should show as running. If qBittorrent fails with "bind source path does not exist", the `torrents` folder from step 1 is missing.
 
-| App | Address |
-| --- | --- |
-| qBittorrent | `http://<server>:18080` |
-| Prowlarr | `http://<server>:9696` |
-| Radarr | `http://<server>:7878` |
-| Sonarr | `http://<server>:8989` |
+Each app's port comes from `.env`. The table shows the defaults; if you changed a value, use yours.
+
+| App | Address | Port setting in `.env` |
+| --- | --- | --- |
+| qBittorrent | `http://<server>:18080` | `QBT_WEBUI_PORT` |
+| Prowlarr | `http://<server>:9696` | `PROWLARR_PORT` |
+| Radarr | `http://<server>:7878` | `RADARR_PORT` |
+| Sonarr | `http://<server>:8989` | `SONARR_PORT` |
+
+These settings behave differently when the apps talk to each other inside Docker:
+
+- `QBT_WEBUI_PORT` also changes the port qBittorrent listens on inside its container. Radarr and Sonarr must connect to that same value.
+- `PROWLARR_PORT`, `RADARR_PORT` and `SONARR_PORT` only change the port on the server. Between containers these apps always use 9696, 7878 and 8989.
 
 ## 3. qBittorrent
 
@@ -92,7 +99,7 @@ Always start the stack by hand this way, with the mount check in front. All four
 2. **Settings > Media Management > Root Folders > Add Root Folder**: `/data/Media/Films`.
 3. **Settings > Download Clients > + > qBittorrent**:
    - Host: `qbittorrent`
-   - Port: `18080`
+   - Port: the value of `QBT_WEBUI_PORT` in `.env` (`18080` by default)
    - Username and password: the qBittorrent login
    - Category: `movies`
    - Test, then Save.
@@ -113,7 +120,7 @@ Always start the stack by hand this way, with the mount check in front. All four
 Same as Radarr, with these differences:
 
 1. Root folder: `/data/Media/TV Shows/Shows`.
-2. Download client category: `tv`.
+2. Download client: the same host and port as in Radarr (`qbittorrent`, and the value of `QBT_WEBUI_PORT`), with category `tv`.
 3. The same two profiles, `Couchcall-1080p` and `Couchcall-2160p`.
 4. Size limits apply per episode.
 5. **Settings > Media Management**: set the season folder format to match the existing library (`Season {season}` gives "Season 1", `Season {season:00}` gives "Season 01").
@@ -127,6 +134,7 @@ Same as Radarr, with these differences:
    - Prowlarr Server: `http://prowlarr:9696`
    - Radarr Server: `http://radarr:7878`
    - API Key: Radarr's key
+   - These two addresses are between containers, so the ports stay 9696 and 7878 whatever `.env` says.
    - Test, then Save.
 4. **Settings > Apps > + > Sonarr**: the same with `http://sonarr:8989` and Sonarr's key.
 5. In Radarr and Sonarr, **Settings > Indexers** should now list the indexers from Prowlarr.
