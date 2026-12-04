@@ -1,6 +1,6 @@
-# Couchcall: the media stack.
+# Couchcall: the Telegram relay, n8n, and the media stack.
 # Plex is not here on purpose: it should already run natively on the server.
-# Setup steps for each web UI are in docs/setup.md.
+# Setup steps are in docs/setup.md.
 
 name: couchcall
 
@@ -10,6 +10,53 @@ x-common-env: &common-env
   TZ: ${TZ:?set TZ in .env}
 
 services:
+  # Long-polls Telegram and forwards each message to n8n. It only makes
+  # outbound connections, so it publishes no ports.
+  relay:
+    build: ./relay
+    environment:
+      TELEGRAM_TOKEN: ${TELEGRAM_TOKEN:?set TELEGRAM_TOKEN in .env}
+      # May be empty at first: the relay then ignores every message and logs
+      # the chat ID it came from, which is how you find your own.
+      ALLOWED_CHAT_IDS: ${ALLOWED_CHAT_IDS:-}
+      N8N_WEBHOOK_URL: http://n8n:5678/webhook/couchcall
+      N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:?set N8N_WEBHOOK_SECRET in .env}
+    depends_on:
+      - n8n
+    restart: unless-stopped
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:3.4.3
+    environment:
+      TZ: ${TZ}
+      GENERIC_TIMEZONE: ${TZ}
+      # Encrypts the credentials saved in n8n. Keep it: with a different key
+      # the saved credentials can no longer be read.
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?set N8N_ENCRYPTION_KEY in .env}
+      # The UI is opened over plain HTTP on the local network. n8n refuses to
+      # log in over HTTP from another device unless this is off.
+      N8N_SECURE_COOKIE: "false"
+      # Makes the webhook addresses shown in the n8n UI match the address the
+      # relay uses inside Docker. Nothing is exposed to the internet.
+      WEBHOOK_URL: http://n8n:5678/
+      # Lets workflows read settings from environment variables ($env).
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+    volumes:
+      - n8n-data:/home/node/.n8n
+    ports:
+      - ${N8N_PORT:-5678}:5678
+    depends_on:
+      - valkey
+    restart: unless-stopped
+
+  # Redis-compatible key store. n8n uses it to drop repeated messages and to
+  # lock requests that are already in progress. Reachable only inside Docker.
+  valkey:
+    image: valkey/valkey:8-alpine
+    volumes:
+      - valkey-data:/data
+    restart: unless-stopped
+
   qbittorrent:
     image: lscr.io/linuxserver/qbittorrent:latest
     environment:
@@ -86,6 +133,8 @@ services:
 
 # App settings and databases. Named volumes live in Docker's own storage on the SSD.
 volumes:
+  n8n-data:
+  valkey-data:
   qbittorrent-config:
   prowlarr-config:
   radarr-config:
