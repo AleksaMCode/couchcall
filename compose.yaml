@@ -20,8 +20,11 @@ services:
       TORRENTING_PORT: ${QBT_TORRENT_PORT:?set QBT_TORRENT_PORT in .env}
     volumes:
       - qbittorrent-config:/config
-      # create_host_path is off so this container refuses to start when the
-      # media drive is not mounted, instead of downloading onto the SSD.
+      # create_host_path is off so Docker never creates this folder itself and
+      # the container fails if it is missing. This does NOT prove the folder
+      # is on the media drive: Docker cannot check which filesystem holds it.
+      # That guarantee comes from making docker.service depend on the mount
+      # (required step in docs/setup.md).
       - type: bind
         source: ${DATA_ROOT:?set DATA_ROOT in .env}/torrents
         target: /data/torrents

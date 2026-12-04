@@ -6,13 +6,40 @@ Replace `<server>` with the server's address on your network. Menu names can dif
 
 ## 1. Prepare the drive
 
-The media drive is mounted at `/media/rpi5` and already has the `Media` folder. Create the download folders next to it:
+The media drive is mounted at `/media/rpi5` and already has the `Media` folder. The download folders go next to it, on the same drive, so Radarr and Sonarr can hardlink finished files into the library instead of copying them.
+
+`/media/rpi5` is an ordinary empty folder on the SSD whenever the drive is not mounted. Anything created there at that moment lands on the SSD, and Docker cannot tell the difference. So the drive is checked before the folders are created and before Docker is allowed to start.
+
+**Confirm the drive is mounted.** This must print one line naming the drive (for example `/dev/sda1`). If it prints nothing, mount the drive before going on.
 
 ```bash
-mkdir -p /media/rpi5/torrents/movies /media/rpi5/torrents/tv
+findmnt /media/rpi5
 ```
 
-Downloads must be on the same drive as `Media`. Radarr and Sonarr then hardlink finished files into the library instead of copying them.
+**Create the download folders.** The command does nothing if the drive is not mounted.
+
+```bash
+mountpoint -q /media/rpi5 && mkdir -p /media/rpi5/torrents/movies /media/rpi5/torrents/tv || echo "Drive not mounted: nothing created"
+```
+
+**Make Docker depend on the drive (required).** With this, Docker does not start at boot unless the drive is mounted, so the containers can never come up on the empty folder.
+
+```bash
+sudo systemctl edit docker.service
+```
+
+Add these two lines and save:
+
+```
+[Unit]
+RequiresMountsFor=/media/rpi5
+```
+
+Check that it is in place; the output must show `/media/rpi5`:
+
+```bash
+systemctl show docker.service -p RequiresMountsFor
+```
 
 ## 2. Start the stack
 
@@ -25,11 +52,11 @@ cp .env.example .env
 Check the values in `.env` (the defaults match this server), then:
 
 ```bash
-docker compose up -d
+mountpoint -q /media/rpi5 && docker compose up -d || echo "Drive not mounted: stack not started"
 docker compose ps
 ```
 
-All four services should show as running. If qBittorrent fails with "bind source path does not exist", the drive is not mounted or step 1 was skipped.
+Always start the stack by hand this way, with the mount check in front. All four services should show as running. If qBittorrent fails with "bind source path does not exist", the `torrents` folder from step 1 is missing.
 
 | App | Address |
 | --- | --- |
@@ -128,9 +155,9 @@ ls -i "/media/rpi5/torrents/movies/<download folder>/<file>" "/media/rpi5/Media/
 
 If Plex does not pick up new files by itself, add **Settings > Connect > Plex Media Server** in Radarr and Sonarr, with a path mapping from `/data/Media` to `/media/rpi5/Media`.
 
-## 9. Harden the drive mount (recommended)
+## 9. Do not block boot when the drive is missing (recommended)
 
-**Do not block boot when the drive is missing.** Stop Plex and the stack, then edit `/etc/fstab` and replace the line for the drive with:
+Without `nofail`, a boot with the drive unplugged can stop in emergency mode, which on a headless server means no SSH. Stop Plex and the stack, then edit `/etc/fstab` and replace the line for the drive with:
 
 ```
 UUID=CEB24836B24824F5 /media/rpi5 ntfs-3g uid=1000,gid=1000,umask=022,nofail,x-systemd.device-timeout=15s 0 0
@@ -139,21 +166,10 @@ UUID=CEB24836B24824F5 /media/rpi5 ntfs-3g uid=1000,gid=1000,umask=022,nofail,x-s
 Apply and check before rebooting:
 
 ```bash
-sudo umount /media/rpi5 && sudo mount -a && ls /media/rpi5
+sudo umount /media/rpi5 && sudo mount -a && findmnt /media/rpi5
 ```
 
-**Make Docker wait for the drive.**
-
-```bash
-sudo systemctl edit docker.service
-```
-
-Add these two lines, save, and reboot once to confirm everything comes back up:
-
-```
-[Unit]
-RequiresMountsFor=/media/rpi5
-```
+Reboot once to confirm the drive, Docker and the stack all come back up.
 
 ## Everyday commands
 
