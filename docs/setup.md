@@ -322,7 +322,7 @@ If something goes wrong:
 
 ## 12. Report downloads in the chat
 
-Radarr and Sonarr can call an address when something happens. Pointing them at the events workflow makes the bot write when a download starts, when the film or episode is ready on Plex, and when a download needs your help.
+Radarr and Sonarr can call an address when something happens. Pointing them at the events workflow makes the bot write when a download starts, when Radarr or Sonarr has imported the file into the library, and when a download needs your help.
 
 Do this once in Radarr and once in Sonarr:
 
@@ -347,8 +347,10 @@ After that, a request is followed by these messages:
 | When | Message |
 | --- | --- |
 | A release was found and the download starts | "Downloading <title> (<year>): <release name> (<size>)" |
-| The file is in the library | "Ready on Plex: <title> (<year>)", or "Ready on Plex in better quality: …" when it replaces a file |
+| Radarr or Sonarr imported the file into the library folder | "Imported into the library: <title> (<year>)", or "Imported into the library in better quality: …" when it replaces a file |
 | The download finished but could not be imported, or needs a decision | "Download failed: <title> (<year>). <reason> Look at Activity > Queue in Radarr." |
+
+"Imported" means the file is in the library folder. It can be played once Plex has scanned that folder, which it normally does by itself shortly after; if it does not, see the end of step 9.
 
 The messages go to the chat that asked for the film or show. For a show, that is the chat that asked last; the bot remembers it for 30 days. Anything else Radarr or Sonarr download, such as something added in their own web UI, is reported to the first chat in `ALLOWED_CHAT_IDS`.
 

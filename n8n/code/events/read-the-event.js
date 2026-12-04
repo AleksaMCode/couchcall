@@ -70,7 +70,7 @@ if (event.eventType === 'Download') {
   return message(
     'import',
     who_key,
-    event.isUpgrade ? `Ready on Plex in better quality: ${name}` : `Ready on Plex: ${name}`,
+    event.isUpgrade ? `Imported into the library in better quality: ${name}` : `Imported into the library: ${name}`,
   );
 }
 

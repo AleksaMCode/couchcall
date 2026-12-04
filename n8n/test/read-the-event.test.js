@@ -75,11 +75,14 @@ test('a grabbed season pack names the episodes as a range, under the key of the 
 
 test('episodes are named by how many there are and whether they are in a row', async () => {
   const name = async (list) => (await read({ eventType: 'Download', series: SEVERANCE, episodes: list })).text;
-  assert.equal(await name(episodes(2, 3)), 'Ready on Plex: Severance (2022) S02E03');
-  assert.equal(await name(episodes(2, 1, 2, 3, 4)), 'Ready on Plex: Severance (2022) S02E01-E04');
-  assert.equal(await name(episodes(2, 1, 3, 7)), 'Ready on Plex: Severance (2022) season 2 (3 episodes)');
-  assert.equal(await name([...episodes(1, 9), ...episodes(2, 1)]), 'Ready on Plex: Severance (2022) 2 episodes');
-  assert.equal(await name([]), 'Ready on Plex: Severance (2022)');
+  assert.equal(await name(episodes(2, 3)), 'Imported into the library: Severance (2022) S02E03');
+  assert.equal(await name(episodes(2, 1, 2, 3, 4)), 'Imported into the library: Severance (2022) S02E01-E04');
+  assert.equal(await name(episodes(2, 1, 3, 7)), 'Imported into the library: Severance (2022) season 2 (3 episodes)');
+  assert.equal(
+    await name([...episodes(1, 9), ...episodes(2, 1)]),
+    'Imported into the library: Severance (2022) 2 episodes',
+  );
+  assert.equal(await name([]), 'Imported into the library: Severance (2022)');
 });
 
 test('a year that is already in the title is not added again', async () => {
@@ -88,7 +91,7 @@ test('a year that is already in the title is not added again', async () => {
     series: { title: 'Doctor Who (2005)', year: 2005, tvdbId: 78804 },
     episodes: episodes(1, 1),
   });
-  assert.equal(out.text, 'Ready on Plex: Doctor Who (2005) S01E01');
+  assert.equal(out.text, 'Imported into the library: Doctor Who (2005) S01E01');
 });
 
 test('an import says when it replaces a copy of lower quality', async () => {
@@ -97,10 +100,10 @@ test('an import says when it replaces a copy of lower quality', async () => {
     kind: 'import',
     app: 'Radarr',
     who_key: 'couchcall:who:movie:603',
-    text: 'Ready on Plex: The Matrix (1999)',
+    text: 'Imported into the library: The Matrix (1999)',
   });
   const upgrade = await read({ eventType: 'Download', movie: MATRIX, isUpgrade: true });
-  assert.equal(upgrade.text, 'Ready on Plex in better quality: The Matrix (1999)');
+  assert.equal(upgrade.text, 'Imported into the library in better quality: The Matrix (1999)');
 });
 
 test('a download that needs help is reported with the reasons, each once', async () => {
