@@ -1,7 +1,5 @@
 # <img src="./resources/icon.svg" alt="couchcall logo" width="150" align="right"> couchcall
 
-****
-
 **Couchcall** is a self-hosted Telegram bot that turns a message like "get me Dune Part Two" into a film or TV episode in your [Plex](https://watch.plex.tv/) library. It runs on a home server with nothing exposed to the internet.
 
 > [!NOTE]
