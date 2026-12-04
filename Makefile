@@ -3,7 +3,16 @@
 RELAY_DIR := relay
 RELAY_BIN := bin/relay
 
-.PHONY: build run test fmt lint audit up down destroy
+.PHONY: build run test test-relay test-workflow coverage coverage-relay coverage-workflow
+.PHONY: fmt lint audit workflow up down destroy
+
+# --- Everything -------------------------------------------------------------
+
+# Run all tests: the relay's and the workflow's.
+test: test-relay test-workflow
+
+# Run all tests and report how much of the code they cover.
+coverage: coverage-relay coverage-workflow
 
 # --- Relay (Go) -------------------------------------------------------------
 
@@ -22,8 +31,15 @@ run:
 		cd $(RELAY_DIR) && go run .
 
 # Run the relay's tests.
-test:
+test-relay:
 	cd $(RELAY_DIR) && go test ./...
+
+# Run the relay's tests and report how much of its code they cover: one line
+# per package, then the total. The details are written to relay/coverage.txt;
+# `go tool cover -html=coverage.txt` in relay/ shows them line by line.
+coverage-relay:
+	cd $(RELAY_DIR) && go test -covermode=atomic -coverprofile=coverage.txt ./...
+	cd $(RELAY_DIR) && go tool cover -func=coverage.txt | tail -n 1
 
 # Format the relay's code (gofumpt, goimports, golines).
 fmt:
@@ -36,6 +52,24 @@ lint:
 # Check the relay for known vulnerabilities (govulncheck).
 audit:
 	cd $(RELAY_DIR) && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+# --- Workflow (n8n) ---------------------------------------------------------
+
+# Copy the code files in n8n/code/ into the workflow files in n8n/workflows/.
+# Run this after editing a code file. Needs Node.js; see n8n/README.md.
+workflow:
+	node n8n/sync.js
+
+# Check that the workflow files match the code files, then run the tests of
+# the workflow's code.
+test-workflow:
+	node n8n/sync.js --check
+	cd n8n && node --test "test/*.test.js"
+
+# Run the tests of the workflow's code and report how much of each code file
+# they cover, with the lines that no test reaches.
+coverage-workflow:
+	cd n8n && node --test --experimental-test-coverage --test-coverage-include="code/**" "test/*.test.js"
 
 # --- Stack (Docker Compose) -------------------------------------------------
 
