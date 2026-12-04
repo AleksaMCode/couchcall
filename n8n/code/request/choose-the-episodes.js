@@ -11,7 +11,7 @@
 // episodes again" therefore repeats the choice of episodes and of the search
 // from a fresh list; this step's result decides whether the request is made
 // at all, and what it is called.
-// Output: { state: 'wait' }, { state: 'fail', reply }, { state: 'undo', reply }, or
+// Output: { state: 'wait' }, { state: 'fail', reply }, or
 // { state: 'ok', app, name, lock_key, series_id, season, whole_season, episode_ids,
 //   season_pass, command }.
 
@@ -44,12 +44,14 @@ const episodes = $input
 
 // Sonarr only lists a show's seasons and episodes in full once the show is
 // added, so a new show is added before they can be checked. When the season or
-// the episode then turns out not to exist, a show that this request added is
-// taken out again; one that was there before is left alone. "Find the show"
-// runs only when this request's own add was refused, so then the show belongs
-// to another request.
+// the episode then turns out not to exist, the show stays in Sonarr, with
+// nothing monitored, and the reply says so. It is not removed: another request
+// may have started to use it in the meantime, and removing it would discard
+// what that request set up. "Find the show" runs only when this request's own
+// add was refused, so then the show was added by another request.
 const addedHere = $('Add the show').isExecuted && !$('Find the show').isExecuted;
-const missing = (reply) => [{ json: { state: addedHere ? 'undo' : 'fail', reply } }];
+const kept = addedHere ? ' The show was added to Sonarr with nothing monitored.' : '';
+const missing = (reply) => fail(`${reply}${kept}`);
 
 const current = $('Get the show').last().json;
 const settingUp = Boolean(current.addOptions);

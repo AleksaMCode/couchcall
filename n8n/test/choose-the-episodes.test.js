@@ -21,6 +21,8 @@ const season = ({ files = [], monitored = [], count = 5 } = {}) =>
     monitored: monitored.includes(index + 1),
   }));
 
+const KEPT = ' The show was added to Sonarr with nothing monitored.';
+
 // How the request reached this node:
 //   'existing' the lookup found the show in Sonarr
 //   'added'    this request added the show
@@ -79,7 +81,7 @@ test('a season the set-up show does not have is refused instead of waited for', 
   const show = { seasons: [{ seasonNumber: 0 }, { seasonNumber: 1 }] };
   const reply = 'Severance (2022) has no season 2.';
   assert.deepEqual(await choose({ episodes: [{}], show }), { state: 'fail', reply });
-  assert.deepEqual(await choose({ episodes: [{}], show, route: 'added' }), { state: 'undo', reply });
+  assert.deepEqual(await choose({ episodes: [{}], show, route: 'added' }), { state: 'fail', reply: `${reply}${KEPT}` });
   assert.deepEqual(await choose({ episodes: [{}], show, route: 'reused' }), { state: 'fail', reply });
 });
 
@@ -100,13 +102,13 @@ test('an episode that does not exist: a show that was already there is left alon
   assert.deepEqual(out, { state: 'fail', reply: 'Severance (2022) season 2 has no episode 9.' });
 });
 
-test('an episode that does not exist: a show this request added is removed again', async () => {
+test('an episode that does not exist: a show this request added is kept, and the reply says so', async () => {
   const out = await choose({ episode: 9, route: 'added' });
-  assert.deepEqual(out, { state: 'undo', reply: 'Severance (2022) season 2 has no episode 9.' });
+  assert.deepEqual(out, { state: 'fail', reply: `Severance (2022) season 2 has no episode 9.${KEPT}` });
 });
 
 test('an episode that does not exist: a show another request added is left alone', async () => {
-  assert.equal((await choose({ episode: 9, route: 'reused' })).state, 'fail');
+  assert.deepEqual(await choose({ episode: 9, route: 'reused' }), { state: 'fail', reply: 'Severance (2022) season 2 has no episode 9.' });
 });
 
 test('a season with nothing downloaded: season search, season monitored', async () => {
@@ -156,4 +158,16 @@ test('a reused show with the same profile keeps the reply as it was', async () =
     show: { qualityProfileId: 5 },
   });
   assert.equal(out.name, 'Severance (2022) season 2, up to 4K');
+});
+
+test('no step of the workflow removes a show from Sonarr', () => {
+  // A show added for a request that is then refused may already be in use by
+  // another request, so it is never removed automatically.
+  const workflow = require('../workflows/request.json');
+  const deletes = workflow.nodes.filter((node) => node.parameters.method === 'DELETE').map((node) => node.name);
+  assert.deepEqual(deletes, []);
+  assert.deepEqual(
+    workflow.connections['Episodes ready?'].main.map((output) => output.map((to) => to.node)),
+    [['Lock the request'], ['Wait a moment'], ['Send reply']],
+  );
 });
