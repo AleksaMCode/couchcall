@@ -3,7 +3,7 @@
 Follow these steps once on the server, in order. At the end:
 
 - a film and a season added by hand in Radarr and Sonarr download and appear in Plex;
-- a message sent to your Telegram bot reaches n8n and gets a "Got it" reply.
+- a message such as "get me Dune Part Two" sent to your Telegram bot adds the film to Radarr, which downloads it.
 
 Replace `<server>` with the server's address on your network. Menu names can differ slightly between app versions.
 
@@ -194,17 +194,7 @@ If Plex does not pick up new files by itself, add **Settings > Connect > Plex Me
 
 ## 10. n8n
 
-The relay posts every accepted Telegram message to `http://n8n:5678/webhook/couchcall`, with the shared secret in a header named `X-Couchcall-Secret`. This step creates a minimal workflow that receives those messages, to prove the path works.
-
-1. Open n8n and create the owner account. It exists only on this server.
-2. Create a new workflow and add a **Webhook** node:
-   - HTTP Method: `POST`
-   - Path: `couchcall`
-   - Authentication: **Header Auth**. Create a new credential with Name `X-Couchcall-Secret` and Value set to `N8N_WEBHOOK_SECRET` from `.env`.
-   - Respond: **Immediately**
-3. Save the workflow and **activate** it. Only an active workflow listens on the `/webhook/` address; the "test URL" shown in the node is a different address that the relay does not use.
-
-The message arrives in the node's output under `body`:
+n8n runs the workflow that handles each message. The relay posts every accepted Telegram message to `http://n8n:5678/webhook/couchcall`, with the shared secret in a header named `X-Couchcall-Secret`:
 
 ```json
 {
@@ -214,6 +204,49 @@ The message arrives in the node's output under `body`:
   "from": "AM"
 }
 ```
+
+The workflow asks a model, through [OpenRouter](https://openrouter.ai/), which film the message means. It then looks the film up in Radarr, adds it, and replies in the chat. It is kept in this repository as `n8n/workflows/request.json`.
+
+1. Open n8n and create the owner account. It exists only on this server.
+2. Create an API key at [openrouter.ai](https://openrouter.ai/) and add a little credit. Each request costs a fraction of a cent with the default model.
+3. In n8n, create these five credentials. **The names must match exactly**: the workflow finds its credentials by name when it is imported.
+
+   | Credential name | Credential type | Values |
+   | --- | --- | --- |
+   | `Couchcall webhook secret` | Header Auth | Name: `X-Couchcall-Secret`. Value: `N8N_WEBHOOK_SECRET` from `.env` |
+   | `OpenRouter` | OpenRouter | API Key: the key from OpenRouter |
+   | `Radarr API key` | Header Auth | Name: `X-Api-Key`. Value: Radarr's API key (Radarr > Settings > General) |
+   | `Valkey` | Redis | Host: `valkey`. Port: `6379`. Leave user and password empty |
+   | `Couchcall bot` | Telegram API | Access Token: the bot token from BotFather. Leave Base URL as it is |
+
+   These secrets are stored encrypted inside n8n and are not part of the workflow file.
+4. Import the workflow:
+
+   ```bash
+   docker compose exec n8n n8n import:workflow --input=/workflows/request.json
+   ```
+
+5. Publish it. Only a published workflow listens on the `/webhook/` address.
+
+   ```bash
+   docker compose exec n8n n8n publish:workflow --id=couchcallRequest
+   ```
+
+   If this reports that a credential does not exist, a name from the table is misspelled. Correct it, then run the import and this command again.
+6. Open **Couchcall: request** in n8n to see the workflow. Each step is a node, and **Executions** shows every message that was handled and where a failed one stopped.
+
+The workflow reads these settings from `.env`. The defaults fit the setup in this guide.
+
+| Setting | Meaning |
+| --- | --- |
+| `OPENROUTER_MODEL` | The model that reads each request. It must support structured outputs |
+| `MOVIES_ROOT` | Radarr's root folder for films |
+| `PROFILE_DEFAULT`, `PROFILE_4K` | Names of the two quality profiles from step 5 |
+| `LOCK_TTL_SECONDS` | How long a second request for the same film is refused |
+
+After changing one, apply it with `docker compose up -d n8n`.
+
+After an update of this repository, import the workflow again and publish it again. The import replaces the workflow in n8n, including any change made to it there.
 
 ## 11. Allow your chat and test the bot
 
@@ -232,18 +265,27 @@ The relay ignores every chat that is not listed in `ALLOWED_CHAT_IDS`, without r
    docker compose up -d relay
    ```
 
-4. Send the bot a message again, for example "get me Dune Part Two". Check each of these:
+4. Send the bot these messages. Every accepted message is first answered with "Got it, looking…"; the table shows the reply that follows.
 
-   | Check | Expected |
+   | Message | Expected reply |
    | --- | --- |
-   | Reply in Telegram | "Got it, looking…" |
-   | n8n > Executions | one new execution containing your message |
-   | A message from another Telegram account | no reply, and its chat ID in the relay log |
-   | With the n8n workflow deactivated | "Couchcall is unavailable right now. Try again later." |
+   | "get me" and a film you do not have | "Added <title> (<year>). Searching for a release." The film appears in Radarr and starts downloading |
+   | The same film again | "<title> (<year>) was already requested a short while ago." |
+   | A film in Serbian, for example "skini mi Kuma" | "Added The Godfather (1972). Searching for a release." |
+   | A film already in the library | "<title> (<year>) is already in the library." |
+   | A title shared by several films, for example "get me Dune" | "Several films match…", asking for the year |
+   | The same with the year and "in 4K" | "Added <title> (<year>), up to 4K. Searching for a release." |
+   | "thanks" | A short reason why this is not a request |
+   | A message from another Telegram account | No reply, and its chat ID in the relay log |
 
-Sending `/start` or `/help` returns a short usage hint and is not forwarded.
+Sending `/start` or `/help` returns a short usage hint and is not forwarded. TV shows are not handled yet: a TV request gets a reply saying so.
 
-If the reply is "unavailable" while the workflow is active, the relay log says why. A status of 403 means the secret in the n8n credential does not match `.env`; 404 means the workflow is not active or the path is not `couchcall`.
+If something goes wrong:
+
+- **"Couchcall is unavailable right now."** The relay could not deliver the message to n8n, and its log says why. A status of 403 means the secret in the `Couchcall webhook secret` credential does not match `.env`; 404 means the workflow is not published.
+- **"Got it, looking…" and nothing after it.** The workflow failed part-way. Open **Executions** in n8n: the failed run shows the node that stopped and its error.
+- **"I couldn't reach the model…"** Check the OpenRouter key, its credit, and the model name in `OPENROUTER_MODEL`.
+- **"I couldn't reach Radarr."** Check the `Radarr API key` credential and that Radarr is running.
 
 ## 12. Do not block boot when the drive is missing (recommended)
 
