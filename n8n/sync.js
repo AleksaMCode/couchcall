@@ -53,13 +53,19 @@ for (const workflowFile of fs.readdirSync(WORKFLOWS).filter((name) => name.endsW
   const codeNodes = workflow.nodes.filter((node) => node.type === CODE_NODE);
 
   const expected = new Map();
+  let collision = false;
   for (const node of codeNodes) {
     const name = fileName(node.name);
     if (expected.has(name)) {
       problems.push(`${shown(workflowPath)}: nodes "${expected.get(name).name}" and "${node.name}" would share ${name}`);
+      collision = true;
+      continue;
     }
     expected.set(name, node);
   }
+  // Two nodes with one file: there is no telling whose code the file holds, so
+  // nothing of this workflow is written in either direction.
+  if (collision) continue;
 
   if (mode === '--extract') {
     fs.mkdirSync(codeDir, { recursive: true });
