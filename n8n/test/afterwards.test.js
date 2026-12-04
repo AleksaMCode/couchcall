@@ -163,3 +163,20 @@ test('the queue is read before the film or the season, so an import between the 
     assert.equal(workflow.nodes.find((node) => node.name === name).executeOnce, true);
   }
 });
+
+test('a read that fails in the later look is tried again, and then reported as not checked', () => {
+  const reads = ["Get the film's queue", 'Get the film', "Get the show's queue", 'Get the season'];
+  for (const name of reads) {
+    const node = workflow.nodes.find((candidate) => candidate.name === name);
+    assert.equal(node.retryOnFail, true, name);
+    assert.equal(node.maxTries, 3, name);
+    assert.equal(node.onError, 'continueErrorOutput', name);
+    // The error output must not end in silence, and not in "Nothing found yet".
+    assert.deepEqual(next(name, 1), ['Reply: could not check'], name);
+  }
+  assert.deepEqual(next('Reply: could not check'), ['Send reply']);
+  const reply = workflow.nodes.find((node) => node.name === 'Reply: could not check');
+  const text = reply.parameters.assignments.assignments[0].value;
+  assert.match(text, /^=I could not check whether anything was found for /);
+  assert.doesNotMatch(text, /Nothing found/);
+});

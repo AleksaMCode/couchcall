@@ -2080,7 +2080,10 @@
         }
       },
       "onError": "continueErrorOutput",
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -2116,7 +2119,10 @@
       },
       "onError": "continueErrorOutput",
       "alwaysOutputData": true,
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -2156,7 +2162,10 @@
       },
       "onError": "continueErrorOutput",
       "alwaysOutputData": true,
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -2192,7 +2201,10 @@
       },
       "onError": "continueErrorOutput",
       "alwaysOutputData": true,
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -2303,6 +2315,29 @@
         }
       },
       "webhookId": "0f4f7248-965b-4469-9b98-6cf9beeea6ad"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "89242a4c-e1dc-479a-8e09-0897654f726f",
+              "name": "reply",
+              "value": "=I could not check whether anything was found for {{ $('Note the request').first().json.name }}: {{ $('Note the request').first().json.app }} did not answer. I'll still tell you when a download starts.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        8920,
+        480
+      ],
+      "id": "1d73f178-dbe6-4081-a8a3-e664a6bfd5b6",
+      "name": "Reply: could not check"
     }
   ],
   "connections": {
@@ -3315,7 +3350,13 @@
             "index": 0
           }
         ],
-        []
+        [
+          {
+            "node": "Reply: could not check",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Get the film's queue": {
@@ -3327,7 +3368,13 @@
             "index": 0
           }
         ],
-        []
+        [
+          {
+            "node": "Reply: could not check",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Get the season": {
@@ -3339,7 +3386,13 @@
             "index": 0
           }
         ],
-        []
+        [
+          {
+            "node": "Reply: could not check",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Get the show's queue": {
@@ -3351,7 +3404,13 @@
             "index": 0
           }
         ],
-        []
+        [
+          {
+            "node": "Reply: could not check",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Check for a release": {
@@ -3404,6 +3463,17 @@
         [
           {
             "node": "Note the request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: could not check": {
+      "main": [
+        [
+          {
+            "node": "Send reply",
             "type": "main",
             "index": 0
           }
