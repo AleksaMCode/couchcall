@@ -32,23 +32,5 @@
 ## How it works
 
 - **relay** (`relay/`): a small Go service that receives your Telegram messages by long polling and forwards them to n8n on the local network. It only makes outbound connections, so no port has to be opened to the internet. It ignores every chat that is not on its allowlist.
-- **n8n**: runs the workflow that handles each message.
+- **n8n**: runs the workflow that handles each message (`n8n/workflows/`). A model, reached through [OpenRouter](https://openrouter.ai/), works out which film the message means, in English or Serbian. The workflow then looks the film up in Radarr, adds it, and replies in the chat.
 - **Radarr, Sonarr, Prowlarr, qBittorrent**: find, download and file the film or episode in the library folder your media server watches.
-
-## Development
-
-The `Makefile` wraps the common tasks.
-
-| Command | What it does |
-| --- | --- |
-| `make build` | Build the relay binary into `relay/bin/` |
-| `make run` | Run the relay locally with the settings from `.env` |
-| `make test` | Run the relay's tests |
-| `make fmt` | Format the relay's code |
-| `make lint` | Lint the relay's code and report unformatted files |
-| `make audit` | Check the relay for known vulnerabilities |
-| `make up` | Build and start every service (refuses if the media drive is not mounted) |
-| `make down` | Stop and remove the containers; settings and data are kept |
-| `make destroy` | Stop everything and delete all volumes, after asking for confirmation |
-
-The relay needs Go. Formatting and linting use [golangci-lint](https://golangci-lint.run/) v2, configured in `relay/.golangci.yml`.
