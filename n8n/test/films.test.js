@@ -57,6 +57,21 @@ test('a film whose own title ends with a year in brackets is matched as written'
   assert.equal((await pick('Carnival (1999)', null, films)).movie.tmdbId, 1);
 });
 
+test('a year given separately is checked before a film with the literal title blocks the fallback', async () => {
+  const films = [
+    { title: 'Carnival (1999)', year: 2005, tmdbId: 1 },
+    { title: 'Carnival', year: 2021, tmdbId: 2 },
+    { title: 'Carnival', year: 1999, tmdbId: 3 },
+  ];
+  // No film is called "Carnival (1999)" in 2021, so the title without its year is tried.
+  assert.equal((await pick('Carnival (1999)', 2021, films)).movie.tmdbId, 2);
+  // The literal title with its own year still comes first.
+  assert.equal((await pick('Carnival (1999)', 2005, films)).movie.tmdbId, 1);
+  // Without a separate year the literal title is preferred, as before.
+  assert.equal((await pick('Carnival (1999)', null, films)).movie.tmdbId, 1);
+  assert.match((await pick('Carnival (1999)', 1980, films)).reply, /^No exact match/);
+});
+
 test('the example in the reply does not repeat a year from the title', async () => {
   const films = [
     { title: 'Heat', year: 1995, tmdbId: 949 },
