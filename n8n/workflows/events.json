@@ -1,0 +1,301 @@
+{
+  "id": "couchcallEvents",
+  "name": "Couchcall: events",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Events\nRadarr and Sonarr call this workflow when they grab a release, import a file, or need help with a download (Settings > Connect > Webhook). The chat that asked is told.",
+        "height": 400,
+        "width": 1820,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -180
+      ],
+      "id": "8cc57ca0-866b-4d68-8e55-1492de2939ce",
+      "name": "Note: events"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "couchcall-events",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "9c7a4dcf-4480-48f8-8d3c-bf75f5390f1a",
+      "name": "Event from Radarr or Sonarr",
+      "webhookId": "f3b8f03d-c85c-4aaa-842e-432b46620b3d",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallWebhook",
+          "name": "Couchcall webhook secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ab22277a-cfc6-44af-ac37-1b163c4355ce",
+              "name": "allowed_chat_ids",
+              "value": "={{ $env.ALLOWED_CHAT_IDS }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        220,
+        0
+      ],
+      "id": "a9d27a16-0613-422c-a3e5-1df73b51252b",
+      "name": "Settings"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns an event from Radarr or Sonarr into the message for the chat.\n//\n// Both applications call this workflow when they grab a release, import a\n// file, or cannot go on with a download by themselves. The two send nearly\n// the same data; a film arrives as \"movie\", a show as \"series\" with the\n// episodes concerned. Every other kind of event is ignored.\n// Output: { kind: 'ignore' }, or { kind: 'test' | 'grab' | 'import' | 'failed',\n// app, who_key, text }. who_key is where the request workflow noted the chat\n// that asked for this film or show; for a test there is none.\n\nconst event = $('Event from Radarr or Sonarr').first().json.body ?? {};\n\nconst ignore = [{ json: { kind: 'ignore' } }];\nconst isShow = Boolean(event.series);\nconst isFilm = Boolean(event.movie);\nif (!isShow && !isFilm) return ignore;\n\nconst app = isShow ? 'Sonarr' : 'Radarr';\nconst message = (kind, who_key, text) => [{ json: { kind, app, who_key, text } }];\n\n// The connection test of Settings > Connect. Answering it in the chat shows\n// that events arrive and that the bot can write there.\nif (event.eventType === 'Test') {\n  return message('test', null, `${app} can reach Couchcall. Its downloads will be reported here.`);\n}\n\nconst withYear = (title, year) =>\n  year && !new RegExp(`\\\\(${year}\\\\)\\\\s*$`).test(title) ? `${title} (${year})` : title;\n\n// \"S02E03\", \"S02E01-E10\" for episodes in a row, or \"season 2 (3 episodes)\".\nconst pad = (number) => String(number).padStart(2, '0');\nconst episodesLabel = (episodes) => {\n  const list = [...episodes].sort((a, b) => a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber);\n  if (list.length === 0) return '';\n  const seasons = [...new Set(list.map((episode) => episode.seasonNumber))];\n  if (seasons.length > 1) return `${list.length} episodes`;\n  const season = `S${pad(seasons[0])}`;\n  const numbers = list.map((episode) => episode.episodeNumber);\n  if (numbers.length === 1) return `${season}E${pad(numbers[0])}`;\n  const inARow = numbers.every((number, index) => index === 0 || number === numbers[index - 1] + 1);\n  if (inARow) return `${season}E${pad(numbers[0])}-E${pad(numbers[numbers.length - 1])}`;\n  return `season ${seasons[0]} (${numbers.length} episodes)`;\n};\n\nlet name;\nlet who_key;\nif (isShow) {\n  const part = episodesLabel(event.episodes ?? []);\n  name = [withYear(event.series.title, event.series.year), part].filter(Boolean).join(' ');\n  who_key = `couchcall:who:tv:${event.series.tvdbId}`;\n} else {\n  const tmdbId = event.movie.tmdbId || event.remoteMovie?.tmdbId;\n  name = withYear(event.movie.title, event.movie.year);\n  who_key = `couchcall:who:movie:${tmdbId}`;\n}\n\nconst size = (bytes) => {\n  if (!bytes) return '';\n  const gb = bytes / 1024 ** 3;\n  return gb >= 1 ? ` (${gb.toFixed(1)} GB)` : ` (${Math.max(1, Math.round(bytes / 1024 ** 2))} MB)`;\n};\n\nif (event.eventType === 'Grab') {\n  const release = event.release ?? {};\n  const title = release.releaseTitle ? `: ${release.releaseTitle}` : '';\n  return message('grab', who_key, `Downloading ${name}${title}${size(release.size)}`);\n}\n\nif (event.eventType === 'Download') {\n  return message(\n    'import',\n    who_key,\n    event.isUpgrade ? `Ready on Plex in better quality: ${name}` : `Ready on Plex: ${name}`,\n  );\n}\n\nif (event.eventType === 'ManualInteractionRequired') {\n  // The reasons Radarr or Sonarr give, without repeating one that several\n  // files share.\n  const reasons = [\n    ...new Set((event.downloadStatusMessages ?? []).flatMap((status) => status.messages ?? []).filter(Boolean)),\n  ];\n  const why = reasons.length > 0 ? ` ${reasons.slice(0, 3).join(' ')}` : '';\n  return message('failed', who_key, `Download failed: ${name}.${why} Look at Activity > Queue in ${app}.`);\n}\n\nreturn ignore;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "4429c6c5-48fd-4664-9a9f-df0b5f273571",
+      "name": "Read the event"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6374030f-823a-4893-b6a2-41fa88960a6c",
+              "leftValue": "={{ $json.kind !== 'ignore' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        660,
+        0
+      ],
+      "id": "79042ee2-2e54-463b-ba9a-9613788ba688",
+      "name": "Worth a message?"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "propertyName": "who",
+        "key": "={{ $json.who_key || 'couchcall:who:none' }}",
+        "keyType": "string",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        880,
+        0
+      ],
+      "id": "6899c264-e4ef-49ab-932d-1416a8a8a732",
+      "name": "Who asked?",
+      "credentials": {
+        "redis": {
+          "id": "couchcallValkey",
+          "name": "Valkey"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Decides which chat gets the message about an event.\n//\n// The request workflow notes, for each film or show, the chat that asked for\n// it. That chat is told. Radarr and Sonarr also download things nobody asked\n// the bot for, such as a new episode of a monitored season after the note has\n// expired, and the connection test belongs to no request either. Those go to\n// the first chat on the allowlist. With no chat at all, nothing is sent.\n// Output: { send: true, chat_id, text } or { send: false }.\n\nconst settings = $('Settings').first().json;\nconst event = $('Read the event').first().json;\n\n// What \"Who asked?\" read from Valkey: the note as text, or nothing.\nconst stored = $input.first().json.who;\nlet who = null;\nif (typeof stored === 'string' && stored !== '') {\n  try {\n    who = JSON.parse(stored);\n  } catch {\n    who = null;\n  }\n}\n\nconst number = (value) => (Number.isSafeInteger(Number(value)) && Number(value) !== 0 ? Number(value) : null);\nconst first = String(settings.allowed_chat_ids ?? '')\n  .split(',')\n  .map((id) => id.trim())\n  .find((id) => id !== '');\n\nconst chat_id = number(who?.chat_id) ?? number(first);\nif (chat_id === null) return [{ json: { send: false } }];\n\nreturn [{ json: { send: true, chat_id, text: event.text } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "id": "b516e2b0-0c45-4b06-8a65-eb48ab394087",
+      "name": "Address the message"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f5abbdcf-de88-485f-a3b4-366571962389",
+              "leftValue": "={{ $json.send === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1320,
+        0
+      ],
+      "id": "d1a6a2a6-7691-47bc-85b7-a6c89fa98a99",
+      "name": "Someone to tell?"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1540,
+        0
+      ],
+      "id": "7bfce46d-b074-4b2e-9e5e-9f0cb7abe946",
+      "name": "Send message",
+      "credentials": {
+        "telegramApi": {
+          "id": "couchcallTelegram",
+          "name": "Couchcall bot"
+        }
+      },
+      "webhookId": "432343c5-d215-4f35-abee-084baf97c3d7"
+    }
+  ],
+  "connections": {
+    "Event from Radarr or Sonarr": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Read the event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the event": {
+      "main": [
+        [
+          {
+            "node": "Worth a message?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Worth a message?": {
+      "main": [
+        [
+          {
+            "node": "Who asked?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Who asked?": {
+      "main": [
+        [
+          {
+            "node": "Address the message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Address the message": {
+      "main": [
+        [
+          {
+            "node": "Someone to tell?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Someone to tell?": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}

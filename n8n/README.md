@@ -1,22 +1,24 @@
 # n8n workflow
 
-`workflows/request.json` is the workflow that n8n runs. It is imported as it is; the [setup guide](../docs/setup.md#10-n8n) has the commands.
+`workflows/request.json` and `workflows/events.json` are the workflows that n8n runs. The first handles a message from the chat; the second receives events from Radarr and Sonarr and reports them in the chat. They are imported as they are; the [setup guide](../docs/setup.md#10-n8n) has the commands.
 
 ## Where the code is
 
-n8n stores the JavaScript of a Code node as one long string inside the workflow file, which is hard to read, review and test. So that code is kept in files of its own, and a script copies it into the workflow file.
+n8n stores the JavaScript of a Code node as one long string inside the workflow file, which is hard to read, review and test. So that code is kept in files of its own, and a script copies it into the workflow files.
 
 ```
 n8n/
-  workflows/request.json     the workflow n8n imports
-  code/request/*.js          the code of its Code nodes, one file per node
+  workflows/request.json     the workflows n8n imports
+  workflows/events.json
+  code/request/*.js          the code of their Code nodes, one file per node,
+  code/events/*.js           one folder per workflow
   test/*.test.js             tests for that code
-  sync.js                    copies the code files into the workflow file
+  sync.js                    copies the code files into the workflow files
 ```
 
 A node named "Check request" in `workflows/request.json` belongs to `code/request/check-request.js`: the node's name in lower case, with hyphens.
 
-The workflow file always contains the code as well, so n8n needs nothing but that one file. Everything else in it (the other nodes, connections, positions, notes) is edited in n8n and exported, as usual.
+A workflow file always contains the code as well, so n8n needs nothing but that one file. Everything else in it (the other nodes, connections, positions, notes) is edited in n8n and exported, as usual.
 
 ## Changing the code
 
@@ -35,7 +37,7 @@ You need [Node.js](https://nodejs.org/) 22.5 or newer. Nothing has to be install
    make test-workflow
    ```
 
-4. Commit the code file and `workflows/request.json` together, then import and publish the workflow on the server again.
+4. Commit the code file and its workflow file together, then import and publish that workflow on the server again.
 
 The tests check that the workflow file and the code files match, so a change to one without the other fails in CI.
 
@@ -60,7 +62,7 @@ Prettier is a formatter, not a linter: it settles how the code is laid out and d
 
 ## Changing the workflow in n8n
 
-After changing nodes or connections in the n8n editor, export the workflow and replace `workflows/request.json` with it. If you also edited the code of a Code node there, write it back to the code files:
+After changing nodes or connections in the n8n editor, export the workflow and replace its file in `workflows/` with it. If you also edited the code of a Code node there, write it back to the code files:
 
 ```bash
 node n8n/sync.js --extract

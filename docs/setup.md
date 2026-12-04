@@ -194,7 +194,7 @@ If Plex does not pick up new files by itself, add **Settings > Connect > Plex Me
 
 ## 10. n8n
 
-n8n runs the workflow that handles each message. The relay posts every accepted Telegram message to `http://n8n:5678/webhook/couchcall`, with the shared secret in a header named `X-Couchcall-Secret`:
+n8n runs two workflows. The first handles each message. The relay posts every accepted Telegram message to `http://n8n:5678/webhook/couchcall`, with the shared secret in a header named `X-Couchcall-Secret`:
 
 ```json
 {
@@ -206,6 +206,8 @@ n8n runs the workflow that handles each message. The relay posts every accepted 
 ```
 
 The workflow asks a model, through [OpenRouter](https://openrouter.ai/), which film, season or episode the message means. It then looks it up in Radarr or Sonarr, adds it, starts the search, and replies in the chat. It is kept in this repository as `n8n/workflows/request.json`.
+
+The second, `n8n/workflows/events.json`, is called by Radarr and Sonarr when a download starts, finishes or fails, and tells the chat that asked. Step 12 connects the two applications to it.
 
 1. Open n8n and create the owner account. It exists only on this server.
 2. Create an API key at [openrouter.ai](https://openrouter.ai/) and add a little credit. Each request costs a fraction of a cent with the default model.
@@ -221,22 +223,24 @@ The workflow asks a model, through [OpenRouter](https://openrouter.ai/), which f
    | `Couchcall bot` | Telegram API | Access Token: the bot token from BotFather. Leave Base URL as it is |
 
    These secrets are stored encrypted inside n8n and are not part of the workflow file.
-4. Import the workflow:
+4. Import the workflows:
 
    ```bash
    docker compose exec n8n n8n import:workflow --input=/workflows/request.json
+   docker compose exec n8n n8n import:workflow --input=/workflows/events.json
    ```
 
-5. Publish it. Only a published workflow listens on the `/webhook/` address.
+5. Publish them. Only a published workflow listens on its `/webhook/` address.
 
    ```bash
    docker compose exec n8n n8n publish:workflow --id=couchcallRequest
+   docker compose exec n8n n8n publish:workflow --id=couchcallEvents
    ```
 
-   If this reports that a credential does not exist, a name from the table is misspelled. Correct it, then run the import and this command again.
-6. Open **Couchcall: request** in n8n to see the workflow. Each step is a node, and **Executions** shows every message that was handled and where a failed one stopped.
+   If this reports that a credential does not exist, a name from the table is misspelled. Correct it, then run the imports and these commands again.
+6. Open **Couchcall: request** or **Couchcall: events** in n8n to see a workflow. Each step is a node, and **Executions** shows every message that was handled and where a failed one stopped.
 
-The workflow reads these settings from `.env`. The defaults fit the setup in this guide.
+The workflows read these settings from `.env`. The defaults fit the setup in this guide.
 
 | Setting | Meaning |
 | --- | --- |
@@ -245,19 +249,21 @@ The workflow reads these settings from `.env`. The defaults fit the setup in thi
 | `TV_ROOT` | Sonarr's root folder for shows |
 | `PROFILE_DEFAULT`, `PROFILE_4K` | Names of the two quality profiles from steps 5 and 6. Radarr and Sonarr must both have them |
 | `LOCK_TTL_SECONDS` | How long a second request for the same film, season or episode is refused |
+| `NOTHING_FOUND_MINUTES` | How long after a request the bot looks whether a release was found, and says so if none was. `0` turns this off |
+| `ALLOWED_CHAT_IDS` | The same list the relay uses. The first chat on it is told about downloads that no request can be found for |
 
-After changing one, apply it with `docker compose up -d n8n`.
+After changing one, apply it with `docker compose up -d n8n` (and `relay`, for `ALLOWED_CHAT_IDS`).
 
 After an update of this repository:
 
-1. Recreate the containers, so n8n gets the settings the current workflow reads (for example `SONARR_URL`):
+1. Recreate the containers, so n8n gets the settings the current workflows read (for example `SONARR_URL`):
 
    ```bash
    mountpoint -q /media/rpi5 && docker compose up -d --build || echo "Drive not mounted: stack not started"
    ```
 
 2. Compare the credentials in n8n with the table in step 3 above and create any that is missing, for example `Sonarr API key`.
-3. Import the workflow again and publish it again, with the two commands above. The import replaces the workflow in n8n, including any change made to it there.
+3. Import the workflows again and publish them again, with the commands above. An import replaces the workflow in n8n, including any change made to it there. A workflow that is new in the update, such as `events.json`, also needs its step in this guide (step 12).
 
 ## 11. Allow your chat and test the bot
 
@@ -296,6 +302,8 @@ The relay ignores every chat that is not listed in `ALLOWED_CHAT_IDS`, without r
 
 Sending `/start` or `/help` returns a short usage hint and is not forwarded.
 
+"Searching for a release" does not mean that one exists: Radarr and Sonarr accept a request either way. So the bot looks again after `NOTHING_FOUND_MINUTES` (10 by default). If nothing is downloading by then, it writes "Nothing found yet for <title>. Radarr keeps looking, and I'll tell you when a download starts." If a release was found, it says nothing at that point; step 12 sets up the messages about the download itself.
+
 A show that is new to Sonarr is added with nothing monitored except what was asked for. A season request also covers episodes of that season that have not aired yet: Sonarr fetches each one when it is released. A season that comes out later is not fetched until it is asked for. A show that is already in Sonarr keeps its quality profile, and the reply says so when the message asked for a different one.
 
 If something goes wrong:
@@ -312,7 +320,48 @@ If something goes wrong:
 - **"…I also couldn't reach Valkey to clear the request…"** Radarr or Sonarr refused the request, and Valkey failed right after. The request stays marked as made, so asking again is refused until `LOCK_TTL_SECONDS` has passed. To retry sooner, remove the marks once Valkey is running: `docker compose exec valkey valkey-cli --scan --pattern 'couchcall:req:*'` lists them, and `docker compose exec valkey valkey-cli del <key>` removes one.
 - **"I couldn't reach Valkey…"** Check the `Valkey` credential and that the `valkey` service is running. While Valkey cannot be reached at all, n8n keeps retrying for about 15 minutes before this reply is sent; a request made in that time continues by itself once Valkey is back.
 
-## 12. Do not block boot when the drive is missing (recommended)
+## 12. Report downloads in the chat
+
+Radarr and Sonarr can call an address when something happens. Pointing them at the events workflow makes the bot write when a download starts, when the film or episode is ready on Plex, and when a download needs your help.
+
+Do this once in Radarr and once in Sonarr:
+
+1. Open **Settings > Connect**, click **+**, and choose **Webhook**.
+2. Turn on **Show Advanced** at the top of the dialog, then fill it in:
+
+   | Field | Value |
+   | --- | --- |
+   | Name | `Couchcall` |
+   | Notification triggers in Radarr | **On Grab**, **On File Import**, **On File Upgrade**, **On Manual Interaction Required** |
+   | Notification triggers in Sonarr | **On Grab**, **On Import Complete**, **On Manual Interaction Required** |
+   | Webhook URL | `http://n8n:5678/webhook/couchcall-events` |
+   | Method | `POST` |
+   | Username, Password | leave empty |
+   | Headers | Key: `X-Couchcall-Secret`. Value: `N8N_WEBHOOK_SECRET` from `.env` |
+
+   Leave every other trigger off. In Sonarr, **On Import Complete** gives one message for a whole season pack. **On File Import** would give one for each episode in it; choose it instead only if you want that, and do not turn on both.
+3. Click **Test**. The bot writes "Radarr can reach Couchcall. Its downloads will be reported here." (or the same for Sonarr) to the first chat in `ALLOWED_CHAT_IDS`. Then click **Save**.
+
+After that, a request is followed by these messages:
+
+| When | Message |
+| --- | --- |
+| A release was found and the download starts | "Downloading <title> (<year>): <release name> (<size>)" |
+| The file is in the library | "Ready on Plex: <title> (<year>)", or "Ready on Plex in better quality: …" when it replaces a file |
+| The download finished but could not be imported, or needs a decision | "Download failed: <title> (<year>). <reason> Look at Activity > Queue in Radarr." |
+
+The messages go to the chat that asked for the film or show. For a show, that is the chat that asked last; the bot remembers it for 30 days. Anything else Radarr or Sonarr download, such as something added in their own web UI, is reported to the first chat in `ALLOWED_CHAT_IDS`.
+
+Radarr and Sonarr have no event for a search that finds nothing, or for a download that stalls. The first case is covered by the "Nothing found yet" message from step 11; a stalled download shows only in **Activity > Queue**.
+
+If something goes wrong:
+
+- **Test fails with a 403.** The value of the `X-Couchcall-Secret` header does not match `N8N_WEBHOOK_SECRET` in `.env`.
+- **Test fails with a 404.** The events workflow is not published. Run the publish command for `couchcallEvents` from step 10.
+- **Test succeeds, but no message arrives.** `ALLOWED_CHAT_IDS` is empty, or n8n was not recreated after it was set: run `docker compose up -d n8n`. Otherwise open **Executions** of **Couchcall: events** in n8n.
+- **Messages go to the wrong chat.** They go to the first chat in `ALLOWED_CHAT_IDS` whenever Valkey holds no note for that film or show, for example when it was requested before this step was set up.
+
+## 13. Do not block boot when the drive is missing (recommended)
 
 Without `nofail`, a boot with the drive unplugged can stop in emergency mode, which on a headless server means no SSH. Stop Plex and the stack so nothing is using the drive:
 
