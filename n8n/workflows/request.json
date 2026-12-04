@@ -823,6 +823,63 @@
     },
     {
       "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "22abeb3f-51e0-52ab-8952-ed05b2d829e8",
+              "leftValue": "={{ $('Start the search').isExecuted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        6720,
+        820
+      ],
+      "id": "d9aa180a-04d0-5d13-a254-90796cfe37ba",
+      "name": "Search failed?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7e5a39fd-de36-5121-9510-ae1b3df81851",
+              "name": "reply",
+              "value": "=Sonarr is now monitoring {{ $('Lock the request').first().json.name }}, but it could not start the search. Ask again to retry, or start the search in Sonarr.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        6940,
+        660
+      ],
+      "id": "389b77bd-823f-527a-b490-88d09b753d21",
+      "name": "Reply: search failed"
+    },
+    {
+      "parameters": {
         "assignments": {
           "assignments": [
             {
@@ -838,7 +895,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        6720,
+        6940,
         820
       ],
       "id": "07817d93-6009-59ea-b500-d2aa794e8a0b",
@@ -1780,7 +1837,25 @@
       "main": [
         [
           {
-            "node": "Reply: add failed",
+            "node": "Search failed?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search failed?": {
+      "main": [
+        [
+          {
+            "node": "Reply: search failed",
             "type": "main",
             "index": 0
           }
@@ -2150,6 +2225,17 @@
       ]
     },
     "Reply: add failed": {
+      "main": [
+        [
+          {
+            "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: search failed": {
       "main": [
         [
           {
