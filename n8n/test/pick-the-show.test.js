@@ -108,3 +108,75 @@ test('the example for several matches keeps the season or episode that was asked
   const season = await ask({ title: 'The Office', year: null, season: 12, episode: null });
   assert.match(season, /Add the year, for example "The Office \d{4} season 12"\.$/);
 });
+
+const several = async (request, shows) => {
+  const [out] = await runNode(FILE, {
+    input: shows.map((show, index) => ({ tvdbId: index + 1, seasons: [], ...show })),
+    nodes: { 'Check request': [{ request: { year: null, season: 1, episode: null, ...request } }] },
+  });
+  return out.reply;
+};
+
+test('several shows: the suggested year is one that belongs to a single show', async () => {
+  const shows = [
+    { title: 'Carnival', year: 1995 },
+    { title: 'Carnival', year: 1995 },
+    { title: 'Carnival', year: 1986 },
+  ];
+  assert.equal(
+    await several({ title: 'Carnival' }, shows),
+    'Several shows match "Carnival" (1995, 1995, 1986). Add the year, for example "Carnival 1986 season 1".',
+  );
+});
+
+test('several shows that share the year: the country is suggested instead', async () => {
+  const shows = [
+    { title: 'Carnival (US)', year: 1995 },
+    { title: 'Carnival (CA)', year: 1995 },
+  ];
+  assert.equal(
+    await several({ title: 'Carnival', episode: 4 }, shows),
+    'Several shows match "Carnival" (1995, 1995). Say which one, for example "Carnival (US) S01E04".',
+  );
+  // The year is already part of the request, so only the country can be added.
+  assert.equal(
+    await several({ title: 'Carnival', year: 1995 }, shows),
+    'Several shows match "Carnival (1995)" (1995, 1995). Say which one, for example "Carnival (US) season 1".',
+  );
+});
+
+test('several shows: country and year together when neither is enough alone', async () => {
+  const shows = [
+    { title: 'Carnival (US)', year: 1995 },
+    { title: 'Carnival (US)', year: 2001 },
+    { title: 'Carnival', year: 1995 },
+    { title: 'Carnival', year: 2001 },
+  ];
+  assert.equal(
+    await several({ title: 'Carnival' }, shows),
+    'Several shows match "Carnival" (1995, 2001, 1995, 2001). Say which one, for example "Carnival (US) 1995 season 1".',
+  );
+});
+
+test('several shows that nothing tells apart: no retry is suggested', async () => {
+  const shows = [
+    { title: 'Carnival', year: 1995 },
+    { title: 'Carnival', year: 1995 },
+  ];
+  const expected = (asked) =>
+    `Several shows match "${asked}" (1995, 1995), and neither the year nor the country tells them apart. Add the one you want in Sonarr.`;
+  assert.equal(await several({ title: 'Carnival' }, shows), expected('Carnival'));
+  assert.equal(await several({ title: 'Carnival', year: 1995 }, shows), expected('Carnival (1995)'));
+});
+
+test('several shows in a real lookup: every suggested example selects one show', async () => {
+  for (const [title, lookup] of [['The Office', 'the-office'], ['The Office (CA)', 'the-office'], ['Shameless', 'shameless'], ['Doctor Who', 'doctor-who'], ['This Is Us', 'this-is-us']]) {
+    const reply = (await pick(title, null, lookup)).reply;
+    const example = /for example "(.*) season 1"\.$/.exec(reply);
+    assert.ok(example, reply);
+    // The example is the title as asked, then a country in brackets or a year.
+    const year = /^(.*) (\d{4})$/.exec(example[1]);
+    const again = await pick(year ? year[1] : example[1], year ? Number(year[2]) : null, lookup);
+    assert.equal(again.ok, true, `${reply} -> ${again.reply}`);
+  }
+});

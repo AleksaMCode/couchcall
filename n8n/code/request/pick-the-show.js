@@ -76,9 +76,38 @@ if (matches.length > 1) {
   const pad = (number) => String(number).padStart(2, '0');
   const part =
     request.episode != null ? `S${pad(request.season)}E${pad(request.episode)}` : `season ${request.season}`;
-  return fail(
-    `Several shows match "${asked}" (${years}). Add the year, for example "${request.title} ${matches[0].year} ${part}".`,
-  );
+  // Only an addition that leaves exactly one of these shows is suggested: a
+  // year, or else a country, or else both. What the request already says
+  // cannot be changed by adding to it.
+  const narrowed = (edition, byYear) =>
+    matches.filter(
+      (show) =>
+        (!edition || split(show.title).edition === edition) &&
+        (!byYear || show.year === byYear || split(show.title).year === byYear),
+    );
+  const options = [];
+  for (const show of matches) {
+    const edition = wanted.edition ? null : split(show.title).edition;
+    const own = year ? [] : [show.year, split(show.title).year].filter(Boolean);
+    for (const byYear of own) options.push({ rank: 0, edition: null, byYear });
+    if (edition) options.push({ rank: 1, edition, byYear: null });
+    if (edition) for (const byYear of own) options.push({ rank: 2, edition, byYear });
+  }
+  const option = options
+    .sort((first, second) => first.rank - second.rank)
+    .find((candidate) => narrowed(candidate.edition, candidate.byYear).length === 1);
+  if (!option) {
+    return fail(
+      `Several shows match "${asked}" (${years}), and neither the year nor the country tells them apart. Add the one you want in Sonarr.`,
+    );
+  }
+  const example = [
+    option.edition ? `${request.title} (${option.edition})` : request.title,
+    ...(option.byYear ? [option.byYear] : []),
+    part,
+  ].join(' ');
+  const advice = option.edition ? 'Say which one' : 'Add the year';
+  return fail(`Several shows match "${asked}" (${years}). ${advice}, for example "${example}".`);
 }
 
 const show = matches[0];
