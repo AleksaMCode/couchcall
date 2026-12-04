@@ -32,5 +32,5 @@
 ## How it works
 
 - **relay** (`relay/`): a small Go service that receives your Telegram messages by long polling and forwards them to n8n on the local network. It only makes outbound connections, so no port has to be opened to the internet. It ignores every chat that is not on its allowlist.
-- **n8n**: runs the workflow that handles each message (`n8n/workflows/`). A model, reached through [OpenRouter](https://openrouter.ai/), works out which film the message means, in English or Serbian. The workflow then looks the film up in Radarr, adds it, and replies in the chat.
+- **n8n**: runs the workflow that handles each message (`n8n/workflows/`). A model, reached through [OpenRouter](https://openrouter.ai/), works out which film, season or episode the message means, in English or Serbian. The workflow then looks it up in Radarr or Sonarr, adds it, starts the search, and replies in the chat.
 - **Radarr, Sonarr, Prowlarr, qBittorrent**: find, download and file the film or episode in the library folder your media server watches.
