@@ -248,7 +248,16 @@ The workflow reads these settings from `.env`. The defaults fit the setup in thi
 
 After changing one, apply it with `docker compose up -d n8n`.
 
-After an update of this repository, import the workflow again and publish it again. The import replaces the workflow in n8n, including any change made to it there.
+After an update of this repository:
+
+1. Recreate the containers, so n8n gets the settings the current workflow reads (for example `SONARR_URL`):
+
+   ```bash
+   mountpoint -q /media/rpi5 && docker compose up -d --build || echo "Drive not mounted: stack not started"
+   ```
+
+2. Compare the credentials in n8n with the table in step 3 above and create any that is missing, for example `Sonarr API key`.
+3. Import the workflow again and publish it again, with the two commands above. The import replaces the workflow in n8n, including any change made to it there.
 
 ## 11. Allow your chat and test the bot
 
