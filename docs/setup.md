@@ -286,6 +286,7 @@ If something goes wrong:
 - **"Got it, looking…" and nothing after it.** The workflow failed part-way. Open **Executions** in n8n: the failed run shows the node that stopped and its error.
 - **"I couldn't reach the model…"** Check the OpenRouter key, its credit, and the model name in `OPENROUTER_MODEL`.
 - **"I couldn't reach Radarr."** Check the `Radarr API key` credential and that Radarr is running.
+- **"I couldn't reach Valkey…"** Check the `Valkey` credential and that the `valkey` service is running. While Valkey cannot be reached at all, n8n keeps retrying for about 15 minutes before this reply is sent; a request made in that time continues by itself once Valkey is back.
 
 ## 12. Do not block boot when the drive is missing (recommended)
 

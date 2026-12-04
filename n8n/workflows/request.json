@@ -181,7 +181,8 @@
           "id": "couchcallValkey",
           "name": "Valkey"
         }
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -410,7 +411,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Chooses the film from Radarr's lookup results. The lookup decides whether\n// a request is clear: exactly one film with the requested title (and year,\n// when one was given) is used. Anything else ends with a reason.\n// Output: { ok: true, movie, name } or { ok: false, reply }.\n\nconst request = $('Check request').first().json.request;\nconst fail = (reply) => [{ json: { ok: false, reply } }];\n\n// Lower case, no accents, no punctuation: \"Dune: Part Two\" equals \"dune part two\".\nconst normalise = (value) =>\n  String(value ?? '')\n    .normalize('NFKD')\n    .replace(/[̀-ͯ]/g, '')\n    .toLowerCase()\n    .replace(/&/g, ' and ')\n    .replace(/[^\\p{L}\\p{N}]+/gu, ' ')\n    .trim();\nconst label = (film) => (film.year ? `${film.title} (${film.year})` : film.title);\n\nconst seen = new Set();\nconst candidates = $input\n  .all()\n  .map((item) => item.json)\n  .filter((film) => film && film.tmdbId && !seen.has(film.tmdbId) && seen.add(film.tmdbId));\n\nconst asked = request.year ? `${request.title} (${request.year})` : request.title;\nif (candidates.length === 0) return fail(`Nothing found for \"${asked}\".`);\n\nconst wanted = normalise(request.title);\nlet matches = candidates.filter(\n  (film) => normalise(film.title) === wanted || normalise(film.originalTitle) === wanted,\n);\nif (request.year) matches = matches.filter((film) => film.year === request.year);\n\nif (matches.length === 0) {\n  const closest = candidates.slice(0, 3).map(label).join(', ');\n  return fail(`No exact match for \"${asked}\". Closest: ${closest}.`);\n}\nif (matches.length > 1) {\n  const years = matches.map((film) => film.year).join(', ');\n  return fail(`Several films match \"${asked}\" (${years}). Add the year, for example \"${request.title} ${matches[0].year}\".`);\n}\n\nconst movie = matches[0];\nconst name = label(movie);\n\n// A lookup result that Radarr already has carries its own id.\nif (movie.id) {\n  if (movie.hasFile) return fail(`${name} is already in the library.`);\n  if (movie.monitored) return fail(`${name} was already requested. Radarr is still looking for it.`);\n  return fail(`${name} is in Radarr but not monitored, so nothing is searching for it. Turn monitoring on for it in Radarr.`);\n}\n\nreturn [{ json: { ok: true, movie, name } }];\n"
+        "jsCode": "// Chooses the film from Radarr's lookup results. The lookup decides whether\n// a request is clear: exactly one film with the requested title (and year,\n// when one was given) is used. Anything else ends with a reason.\n// Output: { ok: true, movie, name } or { ok: false, reply }.\n\nconst request = $('Check request').first().json.request;\nconst fail = (reply) => [{ json: { ok: false, reply } }];\n\n// Lower case, no accents, no punctuation: \"Dune: Part Two\" equals \"dune part two\".\nconst normalise = (value) =>\n  String(value ?? '')\n    .normalize('NFKD')\n    .replace(/[\\u0300-\\u036f]/g, '')\n    .toLowerCase()\n    .replace(/&/g, ' and ')\n    .replace(/[^\\p{L}\\p{N}]+/gu, ' ')\n    .trim();\nconst label = (film) => (film.year ? `${film.title} (${film.year})` : film.title);\n\nconst seen = new Set();\nconst candidates = $input\n  .all()\n  .map((item) => item.json)\n  .filter((film) => film && film.tmdbId && !seen.has(film.tmdbId) && seen.add(film.tmdbId));\n\nconst asked = request.year ? `${request.title} (${request.year})` : request.title;\nif (candidates.length === 0) return fail(`Nothing found for \"${asked}\".`);\n\nconst wanted = normalise(request.title);\nlet matches = candidates.filter(\n  (film) => normalise(film.title) === wanted || normalise(film.originalTitle) === wanted,\n);\nif (request.year) matches = matches.filter((film) => film.year === request.year);\n\nif (matches.length === 0) {\n  const closest = candidates.slice(0, 3).map(label).join(', ');\n  return fail(`No exact match for \"${asked}\". Closest: ${closest}.`);\n}\nif (matches.length > 1) {\n  const years = matches.map((film) => film.year).join(', ');\n  return fail(`Several films match \"${asked}\" (${years}). Add the year, for example \"${request.title} ${matches[0].year}\".`);\n}\n\nconst movie = matches[0];\nconst name = label(movie);\n\n// A lookup result that Radarr already has carries its own id.\nif (movie.id) {\n  if (movie.hasFile) return fail(`${name} is already in the library.`);\n  if (movie.monitored) return fail(`${name} was already requested. Radarr is still looking for it.`);\n  return fail(`${name} is in Radarr but not monitored, so nothing is searching for it. Turn monitoring on for it in Radarr.`);\n}\n\nreturn [{ json: { ok: true, movie, name } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -548,7 +549,8 @@
           "id": "couchcallValkey",
           "name": "Valkey"
         }
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -630,7 +632,8 @@
           "id": "couchcallValkey",
           "name": "Valkey"
         }
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -654,6 +657,29 @@
       ],
       "id": "819aa0d4-81ce-5a15-8428-f7bdde4c556f",
       "name": "Reply: model failed"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1cd547d7-f95b-590f-9c7f-a91852ca4a8d",
+              "name": "reply",
+              "value": "I couldn't reach Valkey, which keeps track of requests. Check that it is running, then try again.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1100,
+        1020
+      ],
+      "id": "a555839e-8d81-553a-8e64-f3a610dd1ce9",
+      "name": "Reply: Valkey failed"
     },
     {
       "parameters": {
@@ -826,6 +852,13 @@
         [
           {
             "node": "First delivery?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: Valkey failed",
             "type": "main",
             "index": 0
           }
@@ -1021,6 +1054,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Reply: Valkey failed",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -1068,10 +1108,28 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Reply: add failed",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
     "Reply: model failed": {
+      "main": [
+        [
+          {
+            "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: Valkey failed": {
       "main": [
         [
           {
