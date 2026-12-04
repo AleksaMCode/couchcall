@@ -70,10 +70,14 @@ test('a TV request is noted with the episodes that were asked for', async () => 
   assert.deepEqual(out, SHOW);
 });
 
+// The film or the season is what the check receives; the queue was read by the
+// step before it.
 const film = (film, queue = [{}]) =>
-  runNode(CHECK, { input: queue, nodes: { 'Note the request': [FILM], 'Get the film': [film] } }).then(([out]) => out);
+  runNode(CHECK, { input: [film], nodes: { 'Note the request': [FILM], "Get the film's queue": queue } }).then(
+    ([out]) => out,
+  );
 const show = (season, queue = [{}]) =>
-  runNode(CHECK, { input: queue, nodes: { 'Note the request': [SHOW], 'Get the season': season } }).then(
+  runNode(CHECK, { input: season, nodes: { 'Note the request': [SHOW], "Get the show's queue": queue } }).then(
     ([out]) => out,
   );
 const SEASON = [201, 202, 203].map((id) => ({ id, hasFile: false }));
@@ -143,4 +147,19 @@ test('the "Added" reply is sent before the wait, on the only path that leads to 
     workflow.connections[name].main.flat().some((target) => target.node === 'Wait for a release'),
   );
   assert.deepEqual(into, ['Look again later?']);
+});
+
+test('the queue is read before the film or the season, so an import between the two reads is seen', () => {
+  // A download that is imported leaves the queue and shows as a file. Reading
+  // the file state first and the queue second could miss it in both.
+  assert.deepEqual(next('Film or show?', 0), ["Get the film's queue"]);
+  assert.deepEqual(next("Get the film's queue"), ['Get the film']);
+  assert.deepEqual(next('Get the film'), ['Check for a release']);
+  assert.deepEqual(next('Film or show?', 1), ["Get the show's queue"]);
+  assert.deepEqual(next("Get the show's queue"), ['Get the season']);
+  assert.deepEqual(next('Get the season'), ['Check for a release']);
+  // A queue with several entries must not make the second read run several times.
+  for (const name of ['Get the film', 'Get the season']) {
+    assert.equal(workflow.nodes.find((node) => node.name === name).executeOnce, true);
+  }
 });

@@ -2068,7 +2068,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        8260,
+        8480,
         180
       ],
       "id": "c0982ba1-9d11-45de-92ee-0f3cb494b190",
@@ -2079,7 +2079,8 @@
           "name": "Radarr API key"
         }
       },
-      "onError": "continueErrorOutput"
+      "onError": "continueErrorOutput",
+      "executeOnce": true
     },
     {
       "parameters": {
@@ -2102,7 +2103,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        8480,
+        8260,
         180
       ],
       "id": "c5e345de-0e5d-419b-9183-ccba3c0d4394",
@@ -2142,7 +2143,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        8260,
+        8480,
         380
       ],
       "id": "15cf2dc4-a31c-40c2-a1ec-c9aedef12874",
@@ -2154,7 +2155,8 @@
         }
       },
       "onError": "continueErrorOutput",
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "executeOnce": true
     },
     {
       "parameters": {
@@ -2177,7 +2179,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        8480,
+        8260,
         380
       ],
       "id": "5e96688c-f719-47b1-8f0d-ed3f4b8597cc",
@@ -2194,7 +2196,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Looks, some minutes after a request, whether anything was found for it.\n//\n// Radarr and Sonarr accept a request even when no release exists, so \"Added…\n// Searching for a release.\" cannot say whether a download will follow. By now\n// a found release is either in the download queue or already imported. If it\n// is neither, the chat is told that nothing was found yet. Otherwise nothing\n// is said here: the events workflow reports downloads.\n// Output: { found: true } or { found: false, reply }.\n\nconst noted = $('Note the request').first().json;\n\n// The queue as \"Get the film's queue\" or \"Get the show's queue\" returned it.\n// An empty queue arrives as one item without an id.\nconst queue = $input\n  .all()\n  .map((item) => item.json)\n  .filter((entry) => entry && entry.id);\n\nlet found;\nif (noted.app === 'Radarr') {\n  const film = $('Get the film').first().json;\n  found = Boolean(film.hasFile) || queue.some((entry) => entry.movieId === noted.movie_id);\n} else {\n  const wanted = new Set(noted.episode_ids);\n  const imported = $('Get the season')\n    .all()\n    .map((item) => item.json)\n    .some((episode) => episode && wanted.has(episode.id) && episode.hasFile);\n  found = imported || queue.some((entry) => wanted.has(entry.episodeId));\n}\n\nif (found) return [{ json: { found: true } }];\nreturn [\n  {\n    json: {\n      found: false,\n      reply: `Nothing found yet for ${noted.name}. ${noted.app} keeps looking, and I'll tell you when a download starts.`,\n    },\n  },\n];\n"
+        "jsCode": "// Looks, some minutes after a request, whether anything was found for it.\n//\n// Radarr and Sonarr accept a request even when no release exists, so \"Added…\n// Searching for a release.\" cannot say whether a download will follow. By now\n// a found release is either in the download queue or already imported. If it\n// is neither, the chat is told that nothing was found yet. Otherwise nothing\n// is said here: the events workflow reports downloads.\n//\n// The queue is read first and the film or the season after it. A download\n// leaves the queue when it is imported, so one that is imported between the\n// two reads is still seen: it shows as a file in the second read. The other\n// order would miss it in both.\n// Output: { found: true } or { found: false, reply }.\n\nconst noted = $('Note the request').first().json;\nconst isFilm = noted.app === 'Radarr';\n\n// An empty queue arrives as one item without an id.\nconst queue = $(isFilm ? \"Get the film's queue\" : \"Get the show's queue\")\n  .all()\n  .map((item) => item.json)\n  .filter((entry) => entry && entry.id);\n\n// What \"Get the film\" or \"Get the season\" returned, read after the queue.\nconst media = $input.all().map((item) => item.json);\n\nlet found;\nif (isFilm) {\n  found = queue.some((entry) => entry.movieId === noted.movie_id) || Boolean(media[0]?.hasFile);\n} else {\n  const wanted = new Set(noted.episode_ids);\n  found =\n    queue.some((entry) => wanted.has(entry.episodeId)) ||\n    media.some((episode) => episode && wanted.has(episode.id) && episode.hasFile);\n}\n\nif (found) return [{ json: { found: true } }];\nreturn [\n  {\n    json: {\n      found: false,\n      reply: `Nothing found yet for ${noted.name}. ${noted.app} keeps looking, and I'll tell you when a download starts.`,\n    },\n  },\n];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -3290,14 +3292,14 @@
       "main": [
         [
           {
-            "node": "Get the film",
+            "node": "Get the film's queue",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Get the season",
+            "node": "Get the show's queue",
             "type": "main",
             "index": 0
           }
@@ -3308,7 +3310,7 @@
       "main": [
         [
           {
-            "node": "Get the film's queue",
+            "node": "Check for a release",
             "type": "main",
             "index": 0
           }
@@ -3320,7 +3322,7 @@
       "main": [
         [
           {
-            "node": "Check for a release",
+            "node": "Get the film",
             "type": "main",
             "index": 0
           }
@@ -3332,7 +3334,7 @@
       "main": [
         [
           {
-            "node": "Get the show's queue",
+            "node": "Check for a release",
             "type": "main",
             "index": 0
           }
@@ -3344,7 +3346,7 @@
       "main": [
         [
           {
-            "node": "Check for a release",
+            "node": "Get the season",
             "type": "main",
             "index": 0
           }
