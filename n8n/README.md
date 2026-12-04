@@ -20,7 +20,7 @@ The workflow file always contains the code as well, so n8n needs nothing but tha
 
 ## Changing the code
 
-You need [Node.js](https://nodejs.org/) 22 or newer. Nothing has to be installed with npm.
+You need [Node.js](https://nodejs.org/) 22.5 or newer. Nothing has to be installed with npm.
 
 1. Edit the file in `code/request/`.
 2. Copy it into the workflow file:
