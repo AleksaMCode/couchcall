@@ -6,7 +6,7 @@
 // season and another for one of its episodes. Radarr and Sonarr also download
 // things nobody asked the bot for, such as something added in their own web
 // UI, and the connection test belongs to no request either. Those go to the
-// first chat on the allowlist. With no chat at all, nothing is sent.
+// first usable chat on the allowlist. With no chat at all, nothing is sent.
 //
 // This step runs only after "Who asked?" has read Valkey. A failed read stops
 // the workflow there, so a message for one chat never goes to another just
@@ -30,12 +30,14 @@ const asked = [
   ),
 ];
 
+// The first entry of the allowlist that is a chat id. An entry that is not
+// one is passed over, so a mistake in the list does not silence the rest.
 const first = String(settings.allowed_chat_ids ?? '')
   .split(',')
-  .map((id) => id.trim())
-  .find((id) => id !== '');
+  .map((id) => number(id.trim()))
+  .find((chat) => chat !== null);
 
-const chats = asked.length > 0 ? asked : [number(first)].filter((chat) => chat !== null);
+const chats = asked.length > 0 ? asked : first === undefined ? [] : [first];
 if (chats.length === 0) return [{ json: { send: false } }];
 
 return chats.map((chat_id) => ({ json: { send: true, chat_id, text: event.text } }));

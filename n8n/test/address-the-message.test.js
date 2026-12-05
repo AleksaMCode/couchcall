@@ -38,6 +38,9 @@ test('with no note of who asked, the first allowed chat is told', async () => {
     assert.deepEqual(await address({ who }), [{ send: true, chat_id: 100, text: TEXT }]);
   }
   assert.equal((await address({ allowed: ' , -1001234567890 ,7' }))[0].chat_id, -1001234567890);
+  // An entry that is not a chat id is passed over, not taken as the first.
+  assert.equal((await address({ allowed: 'bad,200' }))[0].chat_id, 200);
+  assert.equal((await address({ allowed: '0, 1.5 ,abc, 300 ,400' }))[0].chat_id, 300);
 });
 
 test('a note that cannot be read as a chat counts as no note', async () => {
