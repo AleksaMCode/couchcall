@@ -203,6 +203,12 @@
               "name": "lock_ttl",
               "value": "={{ Number($env.LOCK_TTL_SECONDS) }}",
               "type": "number"
+            },
+            {
+              "id": "25ad58c6-dfc9-4eff-bf46-4b0787a807dd",
+              "name": "nothing_found_minutes",
+              "value": "={{ Number($env.NOTHING_FOUND_MINUTES) }}",
+              "type": "number"
             }
           ]
         },
@@ -924,7 +930,7 @@
           "conditions": [
             {
               "id": "81c89e93-9e55-430a-bd92-9e1b871bbfb3",
-              "leftValue": "={{ $('Unlock the show').isExecuted && $('Unlock the show').first().json.stopped === true }}",
+              "leftValue": "={{ $('Unlock the show').isExecuted && $('Unlock the show').first(0).json.stopped === true }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -987,7 +993,7 @@
             {
               "id": "5e1342f4-8a7c-4517-b450-ebd641d71500",
               "name": "reply",
-              "value": "={{ $('Check the episodes again').first().json.reply }}",
+              "value": "={{ $('Check the episodes again').first(0).json.reply }}",
               "type": "string"
             }
           ]
@@ -1033,7 +1039,7 @@
             {
               "id": "1533c228-86c5-5333-a320-d7ed7eb91469",
               "name": "reply",
-              "value": "={{ $('Unlock the show').isExecuted && $('Unlock the show').first().json.stopped === true ? $('Check the episodes again').first().json.reply + ' I' : $('Lock the request').first().json.app + ' could not ' + ($('Start the search').isExecuted ? 'start the search for' : $('Monitor the episodes').isExecuted ? 'mark the episodes as monitored for' : $('Get the episodes again').isExecuted && !$('Check the episodes again').isExecuted ? 'list the episodes of' : $('Lock the request').first().json.app === 'Radarr' ? 'add' : 'finish the request for') + ' ' + $('Lock the request').first().json.name + '. I also' }} couldn't reach Valkey to clear the request, so asking again may be refused for up to {{ Math.ceil($('Settings').first().json.lock_ttl / 60) }} minutes.",
+              "value": "={{ $('Unlock the show').isExecuted && $('Unlock the show').first(0).json.stopped === true ? $('Check the episodes again').first(0).json.reply + ' I' : $('Lock the request').first().json.app + ' could not ' + ($('Start the search').isExecuted ? 'start the search for' : $('Monitor the episodes').isExecuted ? 'mark the episodes as monitored for' : $('Get the episodes again').isExecuted && !$('Check the episodes again').isExecuted ? 'list the episodes of' : $('Lock the request').first().json.app === 'Radarr' ? 'add' : 'finish the request for') + ' ' + $('Lock the request').first().json.name + '. I also' }} couldn't reach Valkey to clear the request, so asking again may be refused for up to {{ Math.ceil($('Settings').first().json.lock_ttl / 60) }} minutes.",
               "type": "string"
             }
           ]
@@ -1599,7 +1605,7 @@
                 "conditions": [
                   {
                     "id": "93a8d5bf-3314-52fe-9bf8-e664530be732",
-                    "leftValue": "={{ $json.app }}",
+                    "leftValue": "={{ $('Lock the request').first().json.app }}",
                     "rightValue": "Radarr",
                     "operator": {
                       "type": "string",
@@ -1623,7 +1629,7 @@
                 "conditions": [
                   {
                     "id": "93a8d5bf-3314-52fe-9bf8-e664530be732",
-                    "leftValue": "={{ $json.app }}",
+                    "leftValue": "={{ $('Lock the request').first().json.app }}",
                     "rightValue": "Sonarr",
                     "operator": {
                       "type": "string",
@@ -1790,7 +1796,7 @@
         "method": "PUT",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ episodeIds: $('Check the episodes again').first().json.episode_ids, monitored: true }) }}"
+        "jsonBody": "={{ JSON.stringify({ episodeIds: $('Check the episodes again').first(0).json.episode_ids, monitored: true }) }}"
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
@@ -1868,7 +1874,7 @@
         "method": "POST",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($('Check the episodes again').first().json.command) }}"
+        "jsonBody": "={{ JSON.stringify($('Check the episodes again').first(0).json.command) }}"
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
@@ -1912,6 +1918,426 @@
         }
       },
       "webhookId": "62b7dafc-571b-5b25-abc9-f5fc6ab9c16b"
+    },
+    {
+      "parameters": {
+        "content": "## Afterwards\nSend the reply, then wait and look whether anything was found.",
+        "height": 440,
+        "width": 2260,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        7100,
+        120
+      ],
+      "id": "08d8b4d3-0558-4826-b310-81b761870360",
+      "name": "Note: later"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Notes what was just requested, for the look that follows after a wait.\n//\n// This workflow then checks whether anything was found for the request. For\n// that it needs the ids Radarr or Sonarr gave the film or the episodes.\n// Output: { app, name, movie_id } for a film, or\n// { app, name, series_id, season, episode_ids } for TV.\n\nconst { app, name } = $('Lock the request').first().json;\n\nif (app === 'Radarr') {\n  return [{ json: { app, name, movie_id: $('Add the film').first().json.id } }];\n}\n\nconst chosen = $('Choose the episodes').last().json;\nreturn [\n  {\n    json: {\n      app,\n      name,\n      series_id: chosen.series_id,\n      season: chosen.season,\n      // Output 0 is named: both outputs of that step lead here, and n8n would\n      // otherwise read the error output, which is empty.\n      episode_ids: $('Check the episodes again').first(0).json.episode_ids,\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7380,
+        280
+      ],
+      "id": "656bfc73-9ceb-4bf4-92ac-cb892fa0ac6b",
+      "name": "Note the request"
+    },
+    {
+      "parameters": {
+        "operation": "set",
+        "key": "={{ $json.who_key }}",
+        "value": "={{ $json.who_value }}",
+        "keyType": "sets",
+        "expire": true,
+        "ttl": 2592000
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        5840,
+        -120
+      ],
+      "id": "9798ec12-e592-44d0-a19f-7144dd2d161d",
+      "name": "Remember who asked",
+      "credentials": {
+        "redis": {
+          "id": "couchcallValkey",
+          "name": "Valkey"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "781e0dab-fa05-4af7-85ec-1adba0053acf",
+              "leftValue": "={{ $('Settings').first().json.nothing_found_minutes > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        7600,
+        280
+      ],
+      "id": "7d6f1028-52c2-4618-a4b0-88ed0fdaec19",
+      "name": "Look again later?"
+    },
+    {
+      "parameters": {
+        "amount": "={{ $('Settings').first().json.nothing_found_minutes * 60 }}",
+        "unit": "seconds"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        7820,
+        280
+      ],
+      "id": "dab37939-a380-422d-b70e-1e3abe746e17",
+      "name": "Wait for a release",
+      "webhookId": "e362ab51-2387-4b55-b402-e7e6cad9609f"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f1c2a2fd-d1ed-468e-8893-df80d146d45e",
+              "leftValue": "={{ $('Note the request').first().json.app === 'Radarr' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        8040,
+        280
+      ],
+      "id": "89c980fb-3829-4a8d-8d66-87580cbb14d3",
+      "name": "Film or show?"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.radarr_url }}/api/v3/movie/{{ $('Note the request').first().json.movie_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        8480,
+        180
+      ],
+      "id": "c0982ba1-9d11-45de-92ee-0f3cb494b190",
+      "name": "Get the film",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallRadarr",
+          "name": "Radarr API key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.radarr_url }}/api/v3/queue/details",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "movieId",
+              "value": "={{ $('Note the request').first().json.movie_id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        8260,
+        180
+      ],
+      "id": "c5e345de-0e5d-419b-9183-ccba3c0d4394",
+      "name": "Get the film's queue",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallRadarr",
+          "name": "Radarr API key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/episode",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "seriesId",
+              "value": "={{ $('Note the request').first().json.series_id }}"
+            },
+            {
+              "name": "seasonNumber",
+              "value": "={{ $('Note the request').first().json.season }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        8480,
+        380
+      ],
+      "id": "15cf2dc4-a31c-40c2-a1ec-c9aedef12874",
+      "name": "Get the season",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallSonarr",
+          "name": "Sonarr API key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/queue/details",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "seriesId",
+              "value": "={{ $('Note the request').first().json.series_id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        8260,
+        380
+      ],
+      "id": "5e96688c-f719-47b1-8f0d-ed3f4b8597cc",
+      "name": "Get the show's queue",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallSonarr",
+          "name": "Sonarr API key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Looks, some minutes after a request, whether anything was found for it.\n//\n// Radarr and Sonarr accept a request even when no release exists, so \"Added…\n// Searching for a release.\" cannot say whether a download will follow. By now\n// a found release is either in the download queue or already imported. If it\n// is neither, the chat is told that nothing was found yet. Otherwise nothing\n// is said here: the events workflow reports downloads.\n//\n// The queue is read first and the film or the season after it. A download\n// leaves the queue when it is imported, so one that is imported between the\n// two reads is still seen: it shows as a file in the second read. The other\n// order would miss it in both.\n// Output: { found: true } or { found: false, reply }.\n\nconst noted = $('Note the request').first().json;\nconst isFilm = noted.app === 'Radarr';\n\n// An empty queue arrives as one item without an id.\nconst queue = $(isFilm ? \"Get the film's queue\" : \"Get the show's queue\")\n  .all()\n  .map((item) => item.json)\n  .filter((entry) => entry && entry.id);\n\n// What \"Get the film\" or \"Get the season\" returned, read after the queue.\nconst media = $input.all().map((item) => item.json);\n\nlet found;\nif (isFilm) {\n  found = queue.some((entry) => entry.movieId === noted.movie_id) || Boolean(media[0]?.hasFile);\n} else {\n  const wanted = new Set(noted.episode_ids);\n  found =\n    queue.some((entry) => wanted.has(entry.episodeId)) ||\n    media.some((episode) => episode && wanted.has(episode.id) && episode.hasFile);\n}\n\nif (found) return [{ json: { found: true } }];\nreturn [\n  {\n    json: {\n      found: false,\n      reply: `Nothing found yet for ${noted.name}. ${noted.app} keeps looking, and I'll tell you when a download starts.`,\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8700,
+        280
+      ],
+      "id": "4e8707a7-3238-4464-b4a4-9f717a031ddf",
+      "name": "Check for a release"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1436519a-d578-454d-bb15-1cb8b02b129e",
+              "leftValue": "={{ $json.found === false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        8920,
+        280
+      ],
+      "id": "b26931e1-1a69-45b9-ad36-5458c990ea16",
+      "name": "Nothing found?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "98c1de75-ffd3-4de0-91b4-148bfec7049f",
+              "name": "reply",
+              "value": "={{ $json.reply }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        9140,
+        280
+      ],
+      "id": "45ba0c05-86c3-4026-91b4-5a81fe07408d",
+      "name": "Reply: nothing found yet"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Notes which chat asked, before Radarr or Sonarr are told to fetch anything.\n//\n// The events workflow tells the chat when Radarr or Sonarr downloads\n// something. It finds the chat under who_key, which is built from the same\n// catalogue id that Radarr and Sonarr send with their events. The note is\n// written before the film is added or the search is started, so no download\n// can be reported before the note exists.\n//\n// A TV note is kept for what was asked for, not for the whole show: one key\n// for a season, one for a single episode. Two chats that ask for different\n// seasons of a show are then each told about their own. The key holds a set\n// of chats, so a second chat that asks for the same thing is added to it.\n// Output: { who_key, who_value }. who_value is the chat to add to the set.\n\nconst settings = $('Settings').first().json;\nconst { app } = $('Lock the request').first().json;\n\nlet who_key;\nif (app === 'Radarr') {\n  who_key = `couchcall:who:movie:${$('Pick the match').first().json.movie.tmdbId}`;\n} else {\n  const request = $('Check request').first().json.request;\n  const show = `couchcall:who:tv:${$('Pick the show').first().json.show.tvdbId}`;\n  who_key = request.episode ? `${show}:s${request.season}:e${request.episode}` : `${show}:s${request.season}`;\n}\n\nreturn [{ json: { who_key, who_value: String(settings.chat_id) } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5620,
+        -120
+      ],
+      "id": "634e2934-c570-4984-aedd-42709f9b5e7c",
+      "name": "Note who asked"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Settings').first().json.chat_id }}",
+        "text": "={{ $json.reply.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        7160,
+        280
+      ],
+      "id": "4fd7e89d-8628-4f40-84b0-84782f9e3575",
+      "name": "Send reply: added",
+      "credentials": {
+        "telegramApi": {
+          "id": "couchcallTelegram",
+          "name": "Couchcall bot"
+        }
+      },
+      "webhookId": "0f4f7248-965b-4469-9b98-6cf9beeea6ad"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "89242a4c-e1dc-479a-8e09-0897654f726f",
+              "name": "reply",
+              "value": "=I could not check whether anything was found for {{ $('Note the request').first().json.name }}: {{ $('Note the request').first().json.app }} did not answer. I'll still tell you when a download starts.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        8920,
+        480
+      ],
+      "id": "1d73f178-dbe6-4081-a8a3-e664a6bfd5b6",
+      "name": "Reply: could not check"
     }
   ],
   "connections": {
@@ -2158,7 +2584,7 @@
       "main": [
         [
           {
-            "node": "Radarr or Sonarr?",
+            "node": "Note who asked",
             "type": "main",
             "index": 0
           }
@@ -2697,7 +3123,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
+            "node": "Send reply: added",
             "type": "main",
             "index": 0
           }
@@ -2846,6 +3272,208 @@
         [
           {
             "node": "Reply: add failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Note the request": {
+      "main": [
+        [
+          {
+            "node": "Look again later?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remember who asked": {
+      "main": [
+        [
+          {
+            "node": "Radarr or Sonarr?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Look again later?": {
+      "main": [
+        [
+          {
+            "node": "Wait for a release",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Wait for a release": {
+      "main": [
+        [
+          {
+            "node": "Film or show?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Film or show?": {
+      "main": [
+        [
+          {
+            "node": "Get the film's queue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get the show's queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the film": {
+      "main": [
+        [
+          {
+            "node": "Check for a release",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: could not check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the film's queue": {
+      "main": [
+        [
+          {
+            "node": "Get the film",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: could not check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the season": {
+      "main": [
+        [
+          {
+            "node": "Check for a release",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: could not check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the show's queue": {
+      "main": [
+        [
+          {
+            "node": "Get the season",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: could not check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check for a release": {
+      "main": [
+        [
+          {
+            "node": "Nothing found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nothing found?": {
+      "main": [
+        [
+          {
+            "node": "Reply: nothing found yet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Reply: nothing found yet": {
+      "main": [
+        [
+          {
+            "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Note who asked": {
+      "main": [
+        [
+          {
+            "node": "Remember who asked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send reply: added": {
+      "main": [
+        [
+          {
+            "node": "Note the request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: could not check": {
+      "main": [
+        [
+          {
+            "node": "Send reply",
             "type": "main",
             "index": 0
           }

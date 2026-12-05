@@ -10,7 +10,7 @@ PRETTIER := npx --yes prettier@3.10.2
 
 .PHONY: build run test test-relay test-workflow coverage coverage-relay coverage-workflow
 .PHONY: fmt fmt-relay fmt-workflow fmt-check-workflow lint lint-relay
-.PHONY: audit workflow up down destroy
+.PHONY: audit workflow up down destroy destroy-all
 
 # --- Everything -------------------------------------------------------------
 
@@ -119,3 +119,10 @@ destroy:
 	@printf "This deletes all app settings, n8n workflows and credentials. Type 'yes' to continue: " && \
 		read answer && [ "$$answer" = "yes" ] || { echo "Cancelled."; exit 1; }
 	docker compose down --volumes --remove-orphans --rmi local
+
+# The same as destroy, and also DELETE every image the stack uses, including
+# the pulled ones (n8n, Radarr, Sonarr and so on). The next start downloads
+# them again.
+destroy-all:
+	@printf "This deletes all app settings, n8n workflows and credentials, and every image of the stack. Type 'yes' to continue: " && 		read answer && [ "$$answer" = "yes" ] || { echo "Cancelled."; exit 1; }
+	docker compose down --volumes --remove-orphans --rmi all

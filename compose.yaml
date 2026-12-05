@@ -51,6 +51,12 @@ services:
       PROFILE_DEFAULT: ${PROFILE_DEFAULT:-Couchcall-1080p}
       PROFILE_4K: ${PROFILE_4K:-Couchcall-2160p}
       LOCK_TTL_SECONDS: ${LOCK_TTL_SECONDS:-3600}
+      # Minutes after a request before the chat is told that nothing was found
+      # yet. 0 turns that message off.
+      NOTHING_FOUND_MINUTES: ${NOTHING_FOUND_MINUTES:-10}
+      # The events workflow tells the first of these chats about downloads that
+      # no request can be found for.
+      ALLOWED_CHAT_IDS: ${ALLOWED_CHAT_IDS:-}
       # Where the workflow's lock step reaches Valkey. That step runs as code
       # and opens the connection itself, which n8n only allows when the
       # `net` module is permitted.
