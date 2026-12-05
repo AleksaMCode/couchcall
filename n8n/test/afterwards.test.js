@@ -23,30 +23,40 @@ const SHOW = {
   episode_ids: [202, 203],
 };
 
-test('who asked is noted under the TMDB id of the film or the TVDB id of the show', async () => {
-  // Only steps that ran before anything is added or searched for are read.
-  const [film] = await runNode(WHO, {
-    nodes: {
-      Settings: SETTINGS,
-      'Lock the request': [{ app: 'Radarr', name: 'The Matrix (1999)' }],
-      'Pick the match': [{ movie: { tmdbId: 603 } }],
-    },
+// Only steps that ran before anything is added or searched for are read.
+const who = async (app, request, nodes) => {
+  const [out] = await runNode(WHO, {
+    nodes: { Settings: SETTINGS, 'Lock the request': [{ app }], 'Check request': [{ request }], ...nodes },
   });
-  assert.deepEqual(film, {
-    who_key: 'couchcall:who:movie:603',
-    who_value: '{"chat_id":100,"name":"The Matrix (1999)"}',
-  });
-  const [show] = await runNode(WHO, {
-    nodes: {
-      Settings: SETTINGS,
-      'Lock the request': [{ app: 'Sonarr', name: 'Severance (2022) season 2' }],
-      'Pick the show': [{ show: { tvdbId: 371980 } }],
-    },
-  });
-  assert.deepEqual(show, {
-    who_key: 'couchcall:who:tv:371980',
-    who_value: '{"chat_id":100,"name":"Severance (2022) season 2"}',
-  });
+  return out;
+};
+
+test('who asked for a film is noted under its TMDB id', async () => {
+  const out = await who('Radarr', { media_type: 'movie' }, { 'Pick the match': [{ movie: { tmdbId: 603 } }] });
+  assert.deepEqual(out, { who_key: 'couchcall:who:movie:603', who_value: '100' });
+});
+
+test('who asked for TV is noted under the season or the episode, not under the whole show', async () => {
+  const show = { 'Pick the show': [{ show: { tvdbId: 371980 } }] };
+  const one = await who('Sonarr', { season: 1 }, show);
+  const two = await who('Sonarr', { season: 2 }, show);
+  // Two chats that ask for different seasons do not replace each other.
+  assert.deepEqual(one, { who_key: 'couchcall:who:tv:371980:s1', who_value: '100' });
+  assert.equal(two.who_key, 'couchcall:who:tv:371980:s2');
+  const episode = await who('Sonarr', { season: 2, episode: 3 }, show);
+  assert.equal(episode.who_key, 'couchcall:who:tv:371980:s2:e3');
+});
+
+test('the note is a set of chats, so a second chat is added and does not replace the first', () => {
+  const read = (file, name) =>
+    JSON.parse(
+      require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'workflows', file), 'utf8'),
+    ).nodes.find((node) => node.name === name).parameters;
+  const write = read('request.json', 'Remember who asked');
+  assert.equal(write.keyType, 'sets');
+  assert.equal(write.value, '={{ $json.who_value }}');
+  assert.equal(write.expire, true);
+  assert.equal(read('events.json', 'Who asked?').keyType, 'sets');
 });
 
 test('a film request is noted with the id Radarr gave it', async () => {

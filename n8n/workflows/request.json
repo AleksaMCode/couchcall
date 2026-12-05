@@ -1953,7 +1953,7 @@
         "operation": "set",
         "key": "={{ $json.who_key }}",
         "value": "={{ $json.who_value }}",
-        "keyType": "string",
+        "keyType": "sets",
         "expire": true,
         "ttl": 2592000
       },
@@ -2278,7 +2278,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Notes which chat asked, before Radarr or Sonarr are told to fetch anything.\n//\n// The events workflow tells the chat when Radarr or Sonarr downloads\n// something. It finds the chat under who_key, which is built from the same\n// catalogue id that Radarr and Sonarr send with their events. The note is\n// written before the film is added or the search is started, so no download\n// can be reported before the note exists.\n// Output: { who_key, who_value }.\n\nconst settings = $('Settings').first().json;\nconst { app, name } = $('Lock the request').first().json;\n\nconst who_key =\n  app === 'Radarr'\n    ? `couchcall:who:movie:${$('Pick the match').first().json.movie.tmdbId}`\n    : `couchcall:who:tv:${$('Pick the show').first().json.show.tvdbId}`;\n\nreturn [{ json: { who_key, who_value: JSON.stringify({ chat_id: settings.chat_id, name }) } }];\n"
+        "jsCode": "// Notes which chat asked, before Radarr or Sonarr are told to fetch anything.\n//\n// The events workflow tells the chat when Radarr or Sonarr downloads\n// something. It finds the chat under who_key, which is built from the same\n// catalogue id that Radarr and Sonarr send with their events. The note is\n// written before the film is added or the search is started, so no download\n// can be reported before the note exists.\n//\n// A TV note is kept for what was asked for, not for the whole show: one key\n// for a season, one for a single episode. Two chats that ask for different\n// seasons of a show are then each told about their own. The key holds a set\n// of chats, so a second chat that asks for the same thing is added to it.\n// Output: { who_key, who_value }. who_value is the chat to add to the set.\n\nconst settings = $('Settings').first().json;\nconst { app } = $('Lock the request').first().json;\n\nlet who_key;\nif (app === 'Radarr') {\n  who_key = `couchcall:who:movie:${$('Pick the match').first().json.movie.tmdbId}`;\n} else {\n  const request = $('Check request').first().json.request;\n  const show = `couchcall:who:tv:${$('Pick the show').first().json.show.tvdbId}`;\n  who_key = request.episode ? `${show}:s${request.season}:e${request.episode}` : `${show}:s${request.season}`;\n}\n\nreturn [{ json: { who_key, who_value: String(settings.chat_id) } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,

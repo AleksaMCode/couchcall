@@ -353,7 +353,7 @@ After that, a request is followed by these messages:
 
 "Imported" means the file is in the library folder. It can be played once Plex has scanned that folder, which it normally does by itself shortly after; if it does not, see the end of step 9.
 
-The messages go to the chat that asked for the film or show. For a show, that is the chat that asked last; the bot remembers it for 30 days. Anything else Radarr or Sonarr download, such as something added in their own web UI, is reported to the first chat in `ALLOWED_CHAT_IDS`.
+The messages go to the chat that asked. The bot remembers this for each film, each season and each single episode that was requested, for 30 days. So a chat that asked for season 1 of a show is not told about season 2, which another chat asked for. If several chats asked for the same thing, or one asked for a season and another for an episode of it, each of them is told. Anything else Radarr or Sonarr download, such as something added in their own web UI, is reported to the first chat in `ALLOWED_CHAT_IDS`.
 
 Radarr and Sonarr have no event for a search that finds nothing, or for a download that stalls. The first case is covered by the "Nothing found yet" message from step 11; a stalled download shows only in **Activity > Queue**.
 

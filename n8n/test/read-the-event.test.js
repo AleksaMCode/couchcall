@@ -58,7 +58,7 @@ test('sizes below one gigabyte are given in megabytes', async () => {
   assert.match(out.text, /\(700 MB\)$/);
 });
 
-test('a grabbed season pack names the episodes as a range, under the key of the show', async () => {
+test('a grabbed season pack names the episodes as a range, under the key of the season first', async () => {
   const out = await read({
     eventType: 'Grab',
     series: SEVERANCE,
@@ -68,9 +68,34 @@ test('a grabbed season pack names the episodes as a range, under the key of the 
   assert.deepEqual(out, {
     kind: 'grab',
     app: 'Sonarr',
-    who_key: 'couchcall:who:tv:371980',
+    who_key: 'couchcall:who:tv:371980:s2',
     text: 'Downloading Severance (2022) S02E01-E03: Severance.S02.1080p.WEB.h264-GRP (20.0 GB)',
   });
+});
+
+test('a show event is looked up under each season and each episode it is about', async () => {
+  const keys = async (list) =>
+    (
+      await runNode(FILE, {
+        nodes: { 'Event from Radarr or Sonarr': [{ body: { eventType: 'Grab', series: SEVERANCE, episodes: list } }] },
+      })
+    ).map((item) => item.who_key);
+  // A chat that asked for the season and one that asked for an episode of it
+  // are both found.
+  assert.deepEqual(await keys(episodes(2, 3, 4)), [
+    'couchcall:who:tv:371980:s2',
+    'couchcall:who:tv:371980:s2:e3',
+    'couchcall:who:tv:371980:s2:e4',
+  ]);
+  // Season 1 is not looked up for an event about season 2, and the other way round.
+  assert.deepEqual(await keys([...episodes(1, 9), ...episodes(2, 1)]), [
+    'couchcall:who:tv:371980:s1',
+    'couchcall:who:tv:371980:s2',
+    'couchcall:who:tv:371980:s1:e9',
+    'couchcall:who:tv:371980:s2:e1',
+  ]);
+  // Without episodes there is nothing to look up, and still one item to send.
+  assert.deepEqual(await keys([]), [null]);
 });
 
 test('episodes are named by how many there are and whether they are in a row', async () => {

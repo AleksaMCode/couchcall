@@ -4,9 +4,11 @@
 // file, or cannot go on with a download by themselves. The two send nearly
 // the same data; a film arrives as "movie", a show as "series" with the
 // episodes concerned. Every other kind of event is ignored.
-// Output: { kind: 'ignore' }, or { kind: 'test' | 'grab' | 'import' | 'failed',
-// app, who_key, text }. who_key is where the request workflow noted the chat
-// that asked for this film or show; for a test there is none.
+// Output: { kind: 'ignore' }, or one item { kind: 'test' | 'grab' | 'import' |
+// 'failed', app, who_key, text } for each place to look for who asked.
+// who_key is where the request workflow noted the chats that asked: one key
+// for a film, and for a show the key of each season and of each episode the
+// event is about. For a test there is none.
 
 const event = $('Event from Radarr or Sonarr').first().json.body ?? {};
 
@@ -16,12 +18,13 @@ const isFilm = Boolean(event.movie);
 if (!isShow && !isFilm) return ignore;
 
 const app = isShow ? 'Sonarr' : 'Radarr';
-const message = (kind, who_key, text) => [{ json: { kind, app, who_key, text } }];
+const message = (kind, keys, text) =>
+  (keys.length > 0 ? keys : [null]).map((who_key) => ({ json: { kind, app, who_key, text } }));
 
 // The connection test of Settings > Connect. Answering it in the chat shows
 // that events arrive and that the bot can write there.
 if (event.eventType === 'Test') {
-  return message('test', null, `${app} can reach Couchcall. Its downloads will be reported here.`);
+  return message('test', [], `${app} can reach Couchcall. Its downloads will be reported here.`);
 }
 
 const withYear = (title, year) =>
@@ -42,16 +45,31 @@ const episodesLabel = (episodes) => {
   return `season ${seasons[0]} (${numbers.length} episodes)`;
 };
 
+// More keys than this are not looked up; a show's whole run in one event is
+// far below it.
+const MAX_KEYS = 200;
+
 let name;
-let who_key;
+let keys;
 if (isShow) {
   const part = episodesLabel(event.episodes ?? []);
   name = [withYear(event.series.title, event.series.year), part].filter(Boolean).join(' ');
-  who_key = `couchcall:who:tv:${event.series.tvdbId}`;
+  // A request for a season is noted under the season, one for an episode
+  // under the episode. Each episode of the event can belong to either.
+  const show = `couchcall:who:tv:${event.series.tvdbId}`;
+  const list = (event.episodes ?? []).filter((episode) => Number.isInteger(episode.seasonNumber));
+  keys = [
+    ...new Set([
+      ...list.map((episode) => `${show}:s${episode.seasonNumber}`),
+      ...list
+        .filter((episode) => Number.isInteger(episode.episodeNumber))
+        .map((episode) => `${show}:s${episode.seasonNumber}:e${episode.episodeNumber}`),
+    ]),
+  ].slice(0, MAX_KEYS);
 } else {
   const tmdbId = event.movie.tmdbId || event.remoteMovie?.tmdbId;
   name = withYear(event.movie.title, event.movie.year);
-  who_key = `couchcall:who:movie:${tmdbId}`;
+  keys = [`couchcall:who:movie:${tmdbId}`];
 }
 
 const size = (bytes) => {
@@ -63,13 +81,13 @@ const size = (bytes) => {
 if (event.eventType === 'Grab') {
   const release = event.release ?? {};
   const title = release.releaseTitle ? `: ${release.releaseTitle}` : '';
-  return message('grab', who_key, `Downloading ${name}${title}${size(release.size)}`);
+  return message('grab', keys, `Downloading ${name}${title}${size(release.size)}`);
 }
 
 if (event.eventType === 'Download') {
   return message(
     'import',
-    who_key,
+    keys,
     event.isUpgrade ? `Imported into the library in better quality: ${name}` : `Imported into the library: ${name}`,
   );
 }
@@ -81,7 +99,7 @@ if (event.eventType === 'ManualInteractionRequired') {
     ...new Set((event.downloadStatusMessages ?? []).flatMap((status) => status.messages ?? []).filter(Boolean)),
   ];
   const why = reasons.length > 0 ? ` ${reasons.slice(0, 3).join(' ')}` : '';
-  return message('failed', who_key, `Download failed: ${name}.${why} Look at Activity > Queue in ${app}.`);
+  return message('failed', keys, `Download failed: ${name}.${why} Look at Activity > Queue in ${app}.`);
 }
 
 return ignore;
