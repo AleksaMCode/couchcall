@@ -82,7 +82,7 @@ mountpoint -q /media/rpi5 && docker compose up -d --build || echo "Drive not mou
 docker compose ps
 ```
 
-Always start the stack by hand this way, with the mount check in front. All seven services should show as running. If Compose stops with "set ... in .env", that setting is still empty. If qBittorrent fails with "bind source path does not exist", the `torrents` folder from step 1 is missing.
+Always start the stack by hand this way, with the mount check in front. All eight services should show as running. If Compose stops with "set ... in .env", that setting is still empty. If qBittorrent fails with "bind source path does not exist", the `torrents` folder from step 1 is missing.
 
 Each web UI's port comes from `.env`. The table shows the defaults; if you changed a value, use yours.
 
@@ -93,13 +93,14 @@ Each web UI's port comes from `.env`. The table shows the defaults; if you chang
 | Radarr | `http://<server>:7878` | `RADARR_PORT` |
 | Sonarr | `http://<server>:8989` | `SONARR_PORT` |
 | n8n | `http://<server>:5678` | `N8N_PORT` |
+| Bazarr | `http://<server>:6767` | `BAZARR_PORT` |
 
 The relay and Valkey have no web UI and publish no ports.
 
 These settings behave differently when the apps talk to each other inside Docker:
 
 - `QBT_WEBUI_PORT` also changes the port qBittorrent listens on inside its container. Radarr and Sonarr must connect to that same value.
-- `PROWLARR_PORT`, `RADARR_PORT`, `SONARR_PORT` and `N8N_PORT` only change the port on the server. Between containers these apps always use 9696, 7878, 8989 and 5678.
+- `PROWLARR_PORT`, `RADARR_PORT`, `SONARR_PORT`, `N8N_PORT` and `BAZARR_PORT` only change the port on the server. Between containers these apps always use 9696, 7878, 8989, 5678 and 6767.
 
 ## 4. qBittorrent
 
@@ -365,7 +366,59 @@ If something goes wrong:
 - **A message about a download arrives late, or not at all.** Before sending, the workflow reads from Valkey which chat asked. While Valkey cannot be reached, the message waits and is sent once Valkey is back. If Valkey stays away for about 15 minutes, the run fails and shows under **Executions** of **Couchcall: events**; the message is then lost rather than sent to another chat. The download itself is not affected. Check that the `valkey` service is running.
 - **Messages go to the wrong chat.** They go to the first chat in `ALLOWED_CHAT_IDS` whenever Valkey holds no note for that film or show, for example when it was requested before this step was set up.
 
-## 13. Do not block boot when the drive is missing (recommended)
+## 13. Subtitles
+
+Bazarr downloads subtitles for the films and episodes that Radarr and Sonarr hold. It saves each one next to its video file, named after it with the language code added, for example `Dune (2021).hr.srt`. Plex picks such a file up by itself.
+
+It needs the finished file, so it starts when Radarr or Sonarr has imported a download. If no subtitle exists yet, it looks again later. The bot is not involved and says nothing about subtitles.
+
+The setup below gets English for everything, and one of Croatian, Serbian or Bosnian when one exists. The file endings are `.en.srt`, `.hr.srt`, `.sr.srt` and `.bs.srt`.
+
+1. Create a free account at [opensubtitles.com](https://www.opensubtitles.com/). A free account may download only a limited number of subtitles per day; the site shows the current number under your profile.
+2. Open Bazarr at `http://<server>:6767`.
+3. **Settings > Sonarr**: turn on **Enabled**, then fill in:
+
+   | Field | Value |
+   | --- | --- |
+   | Address | `sonarr` |
+   | Port | `8989` |
+   | API Key | Sonarr's API key (Sonarr > Settings > General) |
+
+   Click **Test**, then **Save**. Add no path mapping: Bazarr sees the drive under the same paths as Sonarr.
+4. **Settings > Radarr**: the same, with address `radarr`, port `7878` and Radarr's API key.
+5. **Settings > Languages**:
+   - Under **Languages Filter**, choose English, Croatian, Serbian and Bosnian.
+   - Create a profile with **New** and name it `Couchcall`. Give it two requirements:
+
+     | Requirement | Languages | Mode |
+     | --- | --- | --- |
+     | 1 | English | a single language |
+     | 2 | Croatian, Serbian, Bosnian, added in this order | a group set to **Any language** |
+
+     Set the **Stopping Rule** to **Keep searching for all unmet requirements**. English is then always wanted, and the group counts as done as soon as one of its three languages is there.
+   - Under the default settings, turn on the default for **Series** and for **Movies** and choose `Couchcall` for both. This applies to everything added from now on.
+   - **Save**.
+6. **Settings > Providers**: add **OpenSubtitles.com** and enter the username and password of your account. **Save**.
+7. **Settings > Subtitles**: check that the subtitle folder is **AlongSide Media File** and that **Encode Subtitles To UTF-8** is on, so that č, ć, š, ž and đ show correctly. Leave **Single Language** off (under Settings > Languages): it removes the language code from the file name.
+8. Wait until Bazarr has read the libraries: **Series** and **Movies** in the left menu fill up. The films and shows that were there before step 5 have no profile yet. To give them one, open **Movies**, click **Mass Edit**, select what you want, choose `Couchcall` and **Save**; the same under **Series**.
+
+   With a free account, do not select the whole library at once: Bazarr then asks for more subtitles than the daily limit allows, and continues on the following days.
+9. Test it: open a film in Bazarr that has the profile and click the search icon. A subtitle is listed under the film within a minute, and the file appears next to the video.
+
+Two things Bazarr does not promise:
+
+- **Which of the three languages it takes** when several exist. The group asks for any of them. Check on the first few films whether Croatian is preferred; if it matters and is not, make Croatian a requirement of its own.
+- **That a subtitle fits.** It picks the one made for the same release when there is one. Otherwise the timing can be off; **Settings > Subtitles** has an automatic synchronization that corrects this against the audio, at the cost of some minutes of processor time per file.
+
+If something goes wrong:
+
+- **Test fails in step 3 or 4.** The address must be `sonarr` or `radarr`, not `localhost` and not the server's address, and the ports are 8989 and 7878 whatever `.env` says.
+- **"Movies" or "Series" stays empty.** Bazarr has not synced yet; **System > Tasks** shows the sync and lets you run it now.
+- **A film shows no file, or "path not found".** Bazarr cannot see the file under the path Radarr reports. Check that a path mapping was not added by mistake.
+- **Nothing is downloaded.** **System > Logs** says why. "Download limit exceeded" means the daily limit of the OpenSubtitles.com account was reached; Bazarr continues when it resets.
+- **A subtitle is there, but Plex does not show it.** Refresh the film's metadata in Plex once. Plex reads subtitle files during a library scan.
+
+## 14. Do not block boot when the drive is missing (recommended)
 
 Without `nofail`, a boot with the drive unplugged can stop in emergency mode, which on a headless server means no SSH. Stop Plex and the stack so nothing is using the drive:
 
@@ -394,7 +447,7 @@ mountpoint -q /media/rpi5 && docker compose up -d || echo "Drive not mounted: st
 docker compose ps
 ```
 
-Then reboot once and confirm that the drive is mounted and all seven services are running again:
+Then reboot once and confirm that the drive is mounted and all eight services are running again:
 
 ```bash
 findmnt /media/rpi5

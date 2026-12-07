@@ -155,6 +155,28 @@ services:
       - prowlarr
     restart: unless-stopped
 
+  # Downloads subtitles for the films and episodes that Radarr and Sonarr
+  # hold, and saves each next to its video file.
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:latest
+    environment:
+      <<: *common-env
+    volumes:
+      - bazarr-config:/config
+      # The same mount as Radarr and Sonarr, so a path they report is the
+      # path Bazarr finds the file at.
+      - type: bind
+        source: ${DATA_ROOT}
+        target: /data
+        bind:
+          create_host_path: false
+    ports:
+      - ${BAZARR_PORT:-6767}:6767
+    depends_on:
+      - radarr
+      - sonarr
+    restart: unless-stopped
+
 # App settings and databases. Named volumes live in Docker's own storage on the SSD.
 volumes:
   n8n-data:
@@ -163,3 +185,4 @@ volumes:
   prowlarr-config:
   radarr-config:
   sonarr-config:
+  bazarr-config:
