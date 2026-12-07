@@ -76,13 +76,13 @@ services:
   # Redis-compatible key store. n8n uses it to drop repeated messages and to
   # lock requests that are already in progress. Reachable only inside Docker.
   valkey:
-    image: valkey/valkey:8-alpine
+    image: valkey/valkey:8.1.12-alpine
     volumes:
       - valkey-data:/data
     restart: unless-stopped
 
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:latest
+    image: lscr.io/linuxserver/qbittorrent:5.3.1
     environment:
       <<: *common-env
       # The Web UI port must be the same number inside and outside the
@@ -108,7 +108,7 @@ services:
     restart: unless-stopped
 
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:latest
+    image: lscr.io/linuxserver/prowlarr:3.1.0
     environment:
       <<: *common-env
     volumes:
@@ -118,7 +118,7 @@ services:
     restart: unless-stopped
 
   radarr:
-    image: lscr.io/linuxserver/radarr:latest
+    image: lscr.io/linuxserver/radarr:7.0.3
     environment:
       <<: *common-env
     volumes:
@@ -138,7 +138,7 @@ services:
     restart: unless-stopped
 
   sonarr:
-    image: lscr.io/linuxserver/sonarr:latest
+    image: lscr.io/linuxserver/sonarr:4.0.20
     environment:
       <<: *common-env
     volumes:
@@ -155,6 +155,28 @@ services:
       - prowlarr
     restart: unless-stopped
 
+  # Downloads subtitles for the films and episodes that Radarr and Sonarr
+  # hold, and saves each next to its video file.
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:1.6.2
+    environment:
+      <<: *common-env
+    volumes:
+      - bazarr-config:/config
+      # The same mount as Radarr and Sonarr, so a path they report is the
+      # path Bazarr finds the file at.
+      - type: bind
+        source: ${DATA_ROOT}
+        target: /data
+        bind:
+          create_host_path: false
+    ports:
+      - ${BAZARR_PORT:-6767}:6767
+    depends_on:
+      - radarr
+      - sonarr
+    restart: unless-stopped
+
 # App settings and databases. Named volumes live in Docker's own storage on the SSD.
 volumes:
   n8n-data:
@@ -163,3 +185,4 @@ volumes:
   prowlarr-config:
   radarr-config:
   sonarr-config:
+  bazarr-config:
