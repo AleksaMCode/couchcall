@@ -368,11 +368,13 @@ If something goes wrong:
 
 ## 13. Subtitles
 
-Bazarr downloads subtitles for the films and episodes that Radarr and Sonarr hold. It saves each one next to its video file, named after it with the language code added, for example `Dune (2021).hr.srt`. Plex picks such a file up by itself.
+Bazarr downloads subtitles for the films and episodes that Radarr and Sonarr hold. It saves each one next to its video file, named after it with the language code added, for example `Dune (2021).fr.srt`. Plex picks such a file up by itself.
 
 It needs the finished file, so it starts when Radarr or Sonarr has imported a download. If no subtitle exists yet, it looks again later. The bot is not involved and says nothing about subtitles.
 
-The setup below gets English for everything, and one of Croatian, Serbian or Bosnian when one exists. The file endings are `.en.srt`, `.hr.srt`, `.sr.srt` and `.bs.srt`.
+The setup below gets two subtitles for everything: English, and one other language of your choice. Choose any language Bazarr offers; the example uses French. The language code in the file name is the two-letter code of the language, here `.en.srt` and `.fr.srt`.
+
+The steps describe Bazarr 1.6.2, the version this stack runs.
 
 1. Create a free account at [opensubtitles.com](https://www.opensubtitles.com/). A free account may download only a limited number of subtitles per day; the site shows the current number under your profile.
 2. Open Bazarr at `http://<server>:6767`.
@@ -387,19 +389,21 @@ The setup below gets English for everything, and one of Croatian, Serbian or Bos
    Click **Test**, then **Save**. Add no path mapping: Bazarr sees the drive under the same paths as Sonarr.
 4. **Settings > Radarr**: the same, with address `radarr`, port `7878` and Radarr's API key.
 5. **Settings > Languages**:
-   - Under **Languages Filter**, choose English, Croatian, Serbian and Bosnian.
-   - Create a profile with **New** and name it `Couchcall`. Give it two requirements:
+   - Under **Languages Filter**, choose English and your other language.
+   - Click **Add New Profile** and set **Name** to `Couchcall`.
+   - Click **Add Language** twice and choose English in one row and your other language in the other, for example French. Leave **Subtitles Type** and **Search only when...** as they are.
+   - Leave **Cutoff** empty, then click **Confirm**. Without a cutoff, Bazarr wants every language of the profile: English and your other language, each as a file of its own.
 
-     | Requirement | Languages | Mode |
-     | --- | --- | --- |
-     | 1 | English | a single language |
-     | 2 | Croatian, Serbian, Bosnian, added in this order | a group set to **Any language** |
+     Adapt this to what you watch with:
+     - **English only**: add only English.
+     - **More languages**: add a row for each. Every one of them is then downloaded when it exists.
+     - **The first that is found is enough**: add the languages and set **Cutoff** to **Any**. Bazarr then stops at the first subtitle it finds in any of them, which can be English alone.
 
-     Set the **Stopping Rule** to **Keep searching for all unmet requirements**. English is then always wanted, and the group counts as done as soon as one of its three languages is there.
+     This version has no way to ask for "English, and any one of these other languages". A newer Bazarr, still in pre-release, adds language groups for that.
    - Under the default settings, turn on the default for **Series** and for **Movies** and choose `Couchcall` for both. This applies to everything added from now on.
    - **Save**.
 6. **Settings > Providers**: add **OpenSubtitles.com** and enter the username and password of your account. **Save**.
-7. **Settings > Subtitles**: check that the subtitle folder is **AlongSide Media File** and that **Encode Subtitles To UTF-8** is on, so that č, ć, š, ž and đ show correctly. Leave **Single Language** off (under Settings > Languages): it removes the language code from the file name.
+7. **Settings > Subtitles**: check that the subtitle folder is **AlongSide Media File** and that **Encode Subtitles To UTF-8** is on, so that letters outside the English alphabet, such as é, ç or ü, show correctly. Leave **Single Language** off (under Settings > Languages): it removes the language code from the file name.
 8. Wait until Bazarr has read the libraries: **Series** and **Movies** in the left menu fill up. The films and shows that were there before step 5 have no profile yet. To give them one, open **Movies**, click **Mass Edit**, select what you want, choose `Couchcall` and **Save**; the same under **Series**.
 
    With a free account, do not select the whole library at once: Bazarr then asks for more subtitles than the daily limit allows, and continues on the following days.
@@ -407,7 +411,7 @@ The setup below gets English for everything, and one of Croatian, Serbian or Bos
 
 Two things Bazarr does not promise:
 
-- **Which of the three languages it takes** when several exist. The group asks for any of them. Check on the first few films whether Croatian is preferred; if it matters and is not, make Croatian a requirement of its own.
+- **That your other language exists.** For a new or less known film there may be no subtitle in it yet. Bazarr keeps looking for some weeks, and English is there in the meantime.
 - **That a subtitle fits.** It picks the one made for the same release when there is one. Otherwise the timing can be off; **Settings > Subtitles** has an automatic synchronization that corrects this against the audio, at the cost of some minutes of processor time per file.
 
 If something goes wrong:
@@ -459,8 +463,10 @@ docker compose ps
 ```bash
 docker compose ps                 # what is running
 docker compose logs -f relay      # follow one service's log
-docker compose pull && docker compose up -d --build   # update the images and rebuild the relay
+docker compose up -d --build      # apply a change of compose.yaml or .env, and rebuild the relay
 docker compose down               # stop everything (settings are kept)
 ```
+
+Every app runs a fixed version, named in `compose.yaml`. To update one, raise its version there and run `docker compose up -d`. Update one app at a time, and read its release notes first when the first number of the version changes.
 
 App settings, n8n workflows and credentials are stored in Docker named volumes (`couchcall_radarr-config`, `couchcall_n8n-data` and so on). `docker compose down -v` deletes them; do not use `-v` unless you want to start from scratch.
