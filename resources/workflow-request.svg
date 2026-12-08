@@ -1,0 +1,644 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-140 -640 9580 1960" role="img" aria-labelledby="title desc" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="title">Couchcall: request: the n8n workflow</title>
+  <desc id="desc">What happens to one Telegram message, node by node, as laid out on the n8n canvas. Every node of the workflow is drawn where it sits on the n8n canvas, with its connections.</desc>
+  <defs>
+    <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#B9B3D9"/></marker>
+    <marker id="me" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#FF8A6E"/></marker>
+    <style>
+      .note { fill: #24204A; fill-opacity: 0.55; stroke: #5A54A0; stroke-width: 2.5; stroke-dasharray: 12 9; }
+      .nh { fill: #FFF4E0; font-size: 34px; font-weight: 700; paint-order: stroke; stroke: #211E43; stroke-width: 8px; stroke-linejoin: round; }
+      .nb { fill: #B9B3D9; font-size: 21px; paint-order: stroke; stroke: #211E43; stroke-width: 8px; stroke-linejoin: round; }
+      .node { fill: #2A2650; stroke: #5A54A0; stroke-width: 2.5; }
+      .start { fill: #332D62; stroke: #FF6B4A; stroke-width: 3; }
+      .end { fill: #332D62; stroke: #4FB6F0; stroke-width: 3; }
+      .name { fill: #FFF4E0; font-size: 19px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: #211E43; stroke-width: 6px; stroke-linejoin: round; }
+      .port { fill: #B9B3D9; font-size: 14px; paint-order: stroke; stroke: #211E43; stroke-width: 5px; stroke-linejoin: round; }
+      .perr { fill: #FF8A6E; }
+      .e { fill: none; stroke: #B9B3D9; stroke-width: 3; }
+      .ee { fill: none; stroke: #FF8A6E; stroke-width: 3; }
+      .lg { fill: #D9D4F2; font-size: 24px; }
+    </style>
+  </defs>
+  <rect x="-140" y="-640" width="9580" height="1960" rx="60" fill="#1E1B3A"/>
+  <text x="-60" y="-510" fill="#FFF4E0" font-size="76" font-weight="700">Couchcall: request</text>
+  <text x="-60" y="-450" fill="#B9B3D9" font-size="34">What happens to one Telegram message, node by node, as laid out on the n8n canvas.</text>
+  <path d="M-60 -370h130" class="e" marker-end="url(#m)"/><text x="90" y="-362" class="lg">the node's output goes on to the next node</text>
+  <path d="M-60 -320h130" class="ee" marker-end="url(#me)"/><text x="90" y="-312" class="lg">error output: the call failed, or Valkey could not be reached</text>
+  <rect x="940" y="-392" width="44" height="44" rx="9" class="start"/><text x="1002" y="-362" class="lg">where the workflow starts</text>
+  <rect x="940" y="-342" width="44" height="44" rx="9" class="end"/><text x="1002" y="-312" class="lg">sends a message to the chat</text>
+
+  <!-- sticky notes -->
+  <rect x="-60" y="180" width="1060" height="420" rx="22" class="note"/>
+  <rect x="1040" y="180" width="1280" height="420" rx="22" class="note"/>
+  <rect x="2360" y="180" width="1380" height="420" rx="22" class="note"/>
+  <rect x="2360" y="-560" width="2920" height="700" rx="22" class="note"/>
+  <rect x="5320" y="-560" width="1980" height="1160" rx="22" class="note"/>
+  <rect x="1040" y="640" width="6260" height="600" rx="22" class="note"/>
+  <rect x="7100" y="120" width="2260" height="440" rx="22" class="note"/>
+
+  <!-- connections -->
+  <path d="M100 450L220 450" class="e" marker-end="url(#m)"/>
+  <path d="M320 450L440 450" class="e" marker-end="url(#m)"/>
+  <path d="M1200 450L1320 450" class="e" marker-end="url(#m)"/>
+  <path d="M1640 450L1760 450" class="e" marker-end="url(#m)"/>
+  <path d="M2740 450L2860 450" class="e" marker-end="url(#m)"/>
+  <path d="M3400 450L3520 450" class="e" marker-end="url(#m)"/>
+  <path d="M2740 -150L2860 -150" class="e" marker-end="url(#m)"/>
+  <path d="M3400 -150L3520 -150" class="e" marker-end="url(#m)"/>
+  <path d="M4280 -150L4400 -150" class="e" marker-end="url(#m)"/>
+  <path d="M4940 -150L5060 -150" class="e" marker-end="url(#m)"/>
+  <path d="M7480 330L7600 330" class="e" marker-end="url(#m)"/>
+  <path d="M7920 330L8040 330" class="e" marker-end="url(#m)"/>
+  <path d="M8800 330L8920 330" class="e" marker-end="url(#m)"/>
+  <path d="M5720 -70L5840 -70" class="e" marker-end="url(#m)"/>
+  <path d="M7260 330L7380 330" class="e" marker-end="url(#m)"/>
+  <path d="M540 432L581 432Q590 432 590 441L590 441Q590 450 599 450L660 450" class="e" marker-end="url(#m)"/>
+  <path d="M1420 432L1461 432Q1470 432 1470 441L1470 441Q1470 450 1479 450L1540 450" class="e" marker-end="url(#m)"/>
+  <path d="M1860 432L1901 432Q1910 432 1910 441L1910 441Q1910 450 1919 450L1980 450" class="e" marker-end="url(#m)"/>
+  <path d="M2520 432L2561 432Q2570 432 2570 441L2570 441Q2570 450 2579 450L2640 450" class="e" marker-end="url(#m)"/>
+  <path d="M2960 432L3001 432Q3010 432 3010 441L3010 441Q3010 450 3019 450L3080 450" class="e" marker-end="url(#m)"/>
+  <path d="M3180 432L3221 432Q3230 432 3230 441L3230 441Q3230 450 3239 450L3300 450" class="e" marker-end="url(#m)"/>
+  <path d="M5500 132L5541 132Q5550 132 5550 141L5550 141Q5550 150 5559 150L5620 150" class="e" marker-end="url(#m)"/>
+  <path d="M6600 852L6641 852Q6650 852 6650 861L6650 861Q6650 870 6659 870L6720 870" class="e" marker-end="url(#m)"/>
+  <path d="M6820 888L6861 888Q6870 888 6870 879L6870 879Q6870 870 6879 870L6940 870" class="e" marker-end="url(#m)"/>
+  <path d="M2520 -168L2561 -168Q2570 -168 2570 -159L2570 -159Q2570 -150 2579 -150L2640 -150" class="e" marker-end="url(#m)"/>
+  <path d="M2960 -168L3001 -168Q3010 -168 3010 -159L3010 -159Q3010 -150 3019 -150L3080 -150" class="e" marker-end="url(#m)"/>
+  <path d="M3180 -168L3221 -168Q3230 -168 3230 -159L3230 -159Q3230 -150 3239 -150L3300 -150" class="e" marker-end="url(#m)"/>
+  <path d="M3620 -168L3661 -168Q3670 -168 3670 -159L3670 -159Q3670 -150 3679 -150L3740 -150" class="e" marker-end="url(#m)"/>
+  <path d="M4060 48L4101 48Q4110 48 4110 39L4110 39Q4110 30 4119 30L4180 30" class="ee" marker-end="url(#me)"/>
+  <path d="M4280 12L4321 12Q4330 12 4330 21L4330 21Q4330 30 4339 30L4400 30" class="e" marker-end="url(#m)"/>
+  <path d="M4500 -168L4541 -168Q4550 -168 4550 -159L4550 -159Q4550 -150 4559 -150L4620 -150" class="e" marker-end="url(#m)"/>
+  <path d="M4720 -168L4761 -168Q4770 -168 4770 -159L4770 -159Q4770 -150 4779 -150L4840 -150" class="e" marker-end="url(#m)"/>
+  <path d="M7040 -168L7081 -168Q7090 -168 7090 -159L7090 -159Q7090 -150 7099 -150L7160 -150" class="e" marker-end="url(#m)"/>
+  <path d="M6160 -168L6201 -168Q6210 -168 6210 -159L6210 -159Q6210 -150 6219 -150L6280 -150" class="e" marker-end="url(#m)"/>
+  <path d="M7260 -168L7301 -168Q7310 -168 7310 -159L7310 -159Q7310 -150 7319 -150L7380 -150" class="e" marker-end="url(#m)"/>
+  <path d="M7260 -132L7301 -132Q7310 -132 7310 -141L7310 -141Q7310 -150 7319 -150L7380 -150" class="ee" marker-end="url(#me)"/>
+  <path d="M7480 -168L7521 -168Q7530 -168 7530 -159L7530 -159Q7530 -150 7539 -150L7600 -150" class="e" marker-end="url(#m)"/>
+  <path d="M7480 -132L7521 -132Q7530 -132 7530 -141L7530 -141Q7530 -150 7539 -150L7600 -150" class="ee" marker-end="url(#me)"/>
+  <path d="M7700 -168L7741 -168Q7750 -168 7750 -159L7750 -159Q7750 -150 7759 -150L7820 -150" class="e" marker-end="url(#m)"/>
+  <path d="M7040 888L7081 888Q7090 888 7090 879L7090 879Q7090 870 7099 870L7160 870" class="e" marker-end="url(#m)"/>
+  <path d="M6380 -168L6421 -168Q6430 -168 6430 -159L6430 -159Q6430 -150 6439 -150L6500 -150" class="e" marker-end="url(#m)"/>
+  <path d="M6600 -168L6641 -168Q6650 -168 6650 -159L6650 -159Q6650 -150 6659 -150L6720 -150" class="e" marker-end="url(#m)"/>
+  <path d="M6820 -168L6861 -168Q6870 -168 6870 -159L6870 -159Q6870 -150 6879 -150L6940 -150" class="e" marker-end="url(#m)"/>
+  <path d="M7260 888L7301 888Q7310 888 7310 879L7310 879Q7310 870 7319 870L7380 870" class="e" marker-end="url(#m)"/>
+  <path d="M7480 888L7521 888Q7530 888 7530 879L7530 879Q7530 870 7539 870L7600 870" class="e" marker-end="url(#m)"/>
+  <path d="M7700 312L7741 312Q7750 312 7750 321L7750 321Q7750 330 7759 330L7820 330" class="e" marker-end="url(#m)"/>
+  <path d="M8360 212L8394 212Q8410 212 8410 228L8410 257.5Q8410 270 8422.5 270L8422.5 270Q8435 270 8435 257.5L8435 246Q8435 230 8451 230L8480 230" class="e" marker-end="url(#m)"/>
+  <path d="M8360 412L8401 412Q8410 412 8410 421L8410 421Q8410 430 8419 430L8480 430" class="e" marker-end="url(#m)"/>
+  <path d="M9020 312L9061 312Q9070 312 9070 321L9070 321Q9070 330 9079 330L9140 330" class="e" marker-end="url(#m)"/>
+  <path d="M8140 312L8174 312Q8190 312 8190 296L8190 282.5Q8190 270 8202.5 270L8202.5 270Q8215 270 8215 257.5L8215 246Q8215 230 8231 230L8260 230" class="e" marker-end="url(#m)"/>
+  <path d="M8140 348L8174 348Q8190 348 8190 364L8190 414Q8190 430 8206 430L8260 430" class="e" marker-end="url(#m)"/>
+  <path d="M8580 412L8614 412Q8630 412 8630 396L8630 346Q8630 330 8646 330L8700 330" class="e" marker-end="url(#m)"/>
+  <path d="M8580 212L8614 212Q8630 212 8630 228L8630 314Q8630 330 8646 330L8700 330" class="e" marker-end="url(#m)"/>
+  <path d="M6820 852L6854 852Q6870 852 6870 836L6870 726Q6870 710 6886 710L6940 710" class="e" marker-end="url(#m)"/>
+  <path d="M7040 852L7074 852Q7090 852 7090 836L7090 726Q7090 710 7106 710L7160 710" class="e" marker-end="url(#m)"/>
+  <path d="M7260 852L7294 852Q7310 852 7310 836L7310 726Q7310 710 7326 710L7380 710" class="e" marker-end="url(#m)"/>
+  <path d="M3840 -132L3874 -132Q3890 -132 3890 -116L3890 14Q3890 30 3906 30L3960 30" class="e" marker-end="url(#m)"/>
+  <path d="M4060 12L4094 12Q4110 12 4110 -4L4110 -134Q4110 -150 4126 -150L4180 -150" class="e" marker-end="url(#m)"/>
+  <path d="M7040 150L7074 150Q7090 150 7090 166L7090 314Q7090 330 7106 330L7160 330" class="e" marker-end="url(#m)"/>
+  <path d="M5720 132L5754 132Q5770 132 5770 116L5770 34Q5770 18 5754 18L5591 18Q5575 18 5575 2L5575 -54Q5575 -70 5591 -70L5620 -70" class="e" marker-end="url(#m)"/>
+  <path d="M7700 870L7734 870Q7750 870 7750 886L7750 1054Q7750 1070 7766 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M5940 -70L5974 -70Q5990 -70 5990 -54L5990 68Q5990 84 5974 84L5811 84Q5795 84 5795 100L5795 134Q5795 150 5811 150L5840 150" class="e" marker-end="url(#m)"/>
+  <path d="M760 432L801 432Q810 432 810 441L810 441Q810 450 819 450L1100 450" class="e" marker-end="url(#m)"/>
+  <path d="M2080 432L2121 432Q2130 432 2130 441L2130 441Q2130 450 2139 450L2420 450" class="e" marker-end="url(#m)"/>
+  <path d="M3840 -168L3881 -168Q3890 -168 3890 -159L3890 -159Q3890 -150 3899 -150L4180 -150" class="e" marker-end="url(#m)"/>
+  <path d="M7040 -132L7086 -132Q7102 -132 7102 -148L7102 -200Q7102 -216 7118 -216L7319 -216Q7335 -216 7335 -200L7335 -166Q7335 -150 7351 -150L7380 -150" class="ee" marker-end="url(#me)"/>
+  <path d="M8580 448L8614 448Q8630 448 8630 464L8630 514Q8630 530 8646 530L8920 530" class="ee" marker-end="url(#me)"/>
+  <path d="M5940 132L5974 132Q5990 132 5990 148L5990 434Q5990 450 6006 450L6060 450" class="e" marker-end="url(#m)"/>
+  <path d="M5940 168L5986 168Q6002 168 6002 152L6002 -134Q6002 -150 6018 -150L6060 -150" class="e" marker-end="url(#m)"/>
+  <path d="M6600 888L6634 888Q6650 888 6650 904L6650 1014Q6650 1030 6666 1030L6940 1030" class="ee" marker-end="url(#me)"/>
+  <path d="M4500 12L4534 12Q4550 12 4550 -4L4550 -44Q4550 -60 4534 -60L4151 -60Q4135 -60 4135 -76L4135 -134Q4135 -150 4151 -150L4180 -150" class="e" marker-end="url(#m)"/>
+  <path d="M1420 468L1454 468Q1470 468 1470 484L1470 854Q1470 870 1486 870L1540 870" class="ee" marker-end="url(#me)"/>
+  <path d="M5160 -150L5194 -150Q5210 -150 5210 -166L5210 -266Q5210 -282 5194 -282L4811 -282Q4795 -282 4795 -298L4795 -354Q4795 -370 4811 -370L4840 -370" class="e" marker-end="url(#m)"/>
+  <path d="M5160 -178L5206 -178Q5222 -178 5222 -162L5222 134Q5222 150 5238 150L5400 150" class="e" marker-end="url(#m)"/>
+  <path d="M6820 -132L6866 -132Q6882 -132 6882 -148L6882 -200Q6882 -216 6898 -216L7319 -216Q7335 -216 7335 -200L7335 -166Q7335 -150 7351 -150L7380 -150" class="e" marker-end="url(#m)"/>
+  <path d="M8580 248L8626 248Q8642 248 8642 264L8642 514Q8642 530 8658 530L8920 530" class="ee" marker-end="url(#me)"/>
+  <path d="M8360 448L8394 448Q8410 448 8410 464L8410 514Q8410 530 8426 530L8920 530" class="ee" marker-end="url(#me)"/>
+  <path d="M7480 710L7526 710Q7542 710 7542 726L7542 1054Q7542 1070 7558 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M3180 468L3214 468Q3230 468 3230 484L3230 1054Q3230 1070 3246 1070L3300 1070" class="ee" marker-end="url(#me)"/>
+  <path d="M6160 468L6194 468Q6210 468 6210 484L6210 854Q6210 870 6226 870L6500 870" class="ee" marker-end="url(#me)"/>
+  <path d="M4940 -370L4974 -370Q4990 -370 4990 -354L4990 -232Q4990 -216 4974 -216L4371 -216Q4355 -216 4355 -200L4355 -166Q4355 -150 4371 -150L4400 -150" class="e" marker-end="url(#m)"/>
+  <path d="M6600 -132L6646 -132Q6662 -132 6662 -148L6662 -200Q6662 -216 6678 -216L7319 -216Q7335 -216 7335 -200L7335 -166Q7335 -150 7351 -150L7380 -150" class="ee" marker-end="url(#me)"/>
+  <path d="M5720 168L5754 168Q5770 168 5770 184L5770 788Q5770 804 5754 804L5591 804Q5575 804 5575 820L5575 854Q5575 870 5591 870L5620 870" class="e" marker-end="url(#m)"/>
+  <path d="M7040 1030L7074 1030Q7090 1030 7090 1046L7090 1054Q7090 1070 7106 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M8360 248L8406 248Q8422 248 8422 264L8422 514Q8422 530 8438 530L8920 530" class="ee" marker-end="url(#me)"/>
+  <path d="M7260 710L7306 710Q7322 710 7322 726L7322 1054Q7322 1070 7338 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M4280 48L4314 48Q4330 48 4330 64L4330 788Q4330 804 4314 804L4151 804Q4135 804 4135 820L4135 854Q4135 870 4151 870L4180 870" class="ee" marker-end="url(#me)"/>
+  <path d="M2080 468L2126 468Q2142 468 2142 452L2142 -134Q2142 -150 2158 -150L2420 -150" class="e" marker-end="url(#m)"/>
+  <path d="M6380 -132L6426 -132Q6442 -132 6442 -148L6442 -200Q6442 -216 6458 -216L7319 -216Q7335 -216 7335 -200L7335 -166Q7335 -150 7351 -150L7380 -150" class="ee" marker-end="url(#me)"/>
+  <path d="M6160 432L6194 432Q6210 432 6210 416L6210 166Q6210 150 6226 150L6940 150" class="e" marker-end="url(#m)"/>
+  <path d="M7040 710L7086 710Q7102 710 7102 726L7102 1054Q7102 1070 7118 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M4500 48L4534 48Q4550 48 4550 64L4550 788Q4550 804 4534 804L4151 804Q4135 804 4135 820L4135 854Q4135 870 4151 870L4180 870" class="e" marker-end="url(#m)"/>
+  <path d="M540 468L574 468Q590 468 590 484L590 1054Q590 1070 606 1070L1100 1070" class="ee" marker-end="url(#me)"/>
+  <path d="M7920 -168L7954 -168Q7970 -168 7970 -152L7970 68Q7970 84 7954 84L6911 84Q6895 84 6895 100L6895 134Q6895 150 6911 150L6940 150" class="e" marker-end="url(#m)"/>
+  <path d="M6160 -132L6206 -132Q6222 -132 6222 -116L6222 854Q6222 870 6238 870L6500 870" class="ee" marker-end="url(#me)"/>
+  <path d="M2520 468L2554 468Q2570 468 2570 484L2570 1054Q2570 1070 2586 1070L3300 1070" class="ee" marker-end="url(#me)"/>
+  <path d="M9020 530L9054 530Q9070 530 9070 546L9070 986Q9070 1002 9054 1002L7791 1002Q7775 1002 7775 1018L7775 1054Q7775 1070 7791 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M4500 -132L4546 -132Q4562 -132 4562 -116L4562 986Q4562 1002 4546 1002L3931 1002Q3915 1002 3915 1018L3915 1054Q3915 1070 3931 1070L3960 1070" class="ee" marker-end="url(#me)"/>
+  <path d="M4720 -132L4754 -132Q4770 -132 4770 -116L4770 986Q4770 1002 4754 1002L3931 1002Q3915 1002 3915 1018L3915 1054Q3915 1070 3931 1070L3960 1070" class="ee" marker-end="url(#me)"/>
+  <path d="M3180 -132L3226 -132Q3242 -132 3242 -116L3242 986Q3242 1002 3258 1002L3899 1002Q3915 1002 3915 1018L3915 1054Q3915 1070 3931 1070L3960 1070" class="ee" marker-end="url(#me)"/>
+  <path d="M3620 432L3654 432Q3670 432 3670 416L3670 166Q3670 150 3686 150L5400 150" class="e" marker-end="url(#m)"/>
+  <path d="M9240 330L9274 330Q9290 330 9290 346L9290 986Q9290 1002 9274 1002L7791 1002Q7775 1002 7775 1018L7775 1054Q7775 1070 7791 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M7700 -132L7734 -132Q7750 -132 7750 -116L7750 56Q7750 72 7734 72L6471 72Q6455 72 6455 88L6455 854Q6455 870 6471 870L6500 870" class="e" marker-end="url(#m)"/>
+  <path d="M5720 870L5754 870Q5770 870 5770 886L5770 1124Q5770 1140 5786 1140L7759 1140Q7775 1140 7775 1124L7775 1086Q7775 1070 7791 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M7920 -132L7966 -132Q7982 -132 7982 -116L7982 626Q7982 642 7966 642L6471 642Q6455 642 6455 658L6455 854Q6455 870 6471 870L6500 870" class="ee" marker-end="url(#me)"/>
+  <path d="M2520 -132L2566 -132Q2582 -132 2582 -116L2582 986Q2582 1002 2598 1002L3899 1002Q3915 1002 3915 1018L3915 1054Q3915 1070 3931 1070L3960 1070" class="ee" marker-end="url(#me)"/>
+  <path d="M7480 852L7502 852Q7518 852 7518 868L7518 1166Q7518 1182 7502 1182L3931 1182Q3915 1182 3915 1166L3915 1086Q3915 1070 3931 1070L3960 1070" class="e" marker-end="url(#m)"/>
+  <path d="M4280 870L4314 870Q4330 870 4330 886L4330 1124Q4330 1140 4346 1140L7759 1140Q7775 1140 7775 1124L7775 1086Q7775 1070 7791 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M4060 1070L4094 1070Q4110 1070 4110 1086L4110 1124Q4110 1140 4126 1140L7759 1140Q7775 1140 7775 1124L7775 1086Q7775 1070 7791 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M5160 -122L5194 -122Q5210 -122 5210 -106L5210 614Q5210 630 5226 630L7759 630Q7775 630 7775 646L7775 1054Q7775 1070 7791 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M3400 1070L3434 1070Q3450 1070 3450 1086L3450 1178Q3450 1194 3466 1194L7759 1194Q7775 1194 7775 1178L7775 1086Q7775 1070 7791 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M3620 468L3654 468Q3670 468 3670 484L3670 614Q3670 630 3686 630L7759 630Q7775 630 7775 646L7775 1054Q7775 1070 7791 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M5500 168L5534 168Q5550 168 5550 184L5550 974Q5550 990 5534 990L1071 990Q1055 990 1055 1006L1055 1054Q1055 1070 1071 1070L1100 1070" class="ee" marker-end="url(#me)"/>
+  <path d="M3620 -132L3666 -132Q3682 -132 3682 -116L3682 614Q3682 630 3698 630L7759 630Q7775 630 7775 646L7775 1054Q7775 1070 7791 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M2960 468L2994 468Q3010 468 3010 484L3010 614Q3010 630 3026 630L7759 630Q7775 630 7775 646L7775 1054Q7775 1070 7791 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M2960 -132L3006 -132Q3022 -132 3022 -116L3022 614Q3022 630 3038 630L7759 630Q7775 630 7775 646L7775 1054Q7775 1070 7791 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M1640 870L1674 870Q1690 870 1690 886L1690 1178Q1690 1194 1706 1194L7759 1194Q7775 1194 7775 1178L7775 1086Q7775 1070 7791 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M1860 468L1894 468Q1910 468 1910 484L1910 614Q1910 630 1926 630L7759 630Q7775 630 7775 646L7775 1054Q7775 1070 7791 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <path d="M1200 1070L1234 1070Q1250 1070 1250 1086L1250 1178Q1250 1194 1266 1194L7759 1194Q7775 1194 7775 1178L7775 1086Q7775 1070 7791 1070L7820 1070" class="e" marker-end="url(#m)"/>
+  <text x="-32" y="232" class="nh">1. Receive</text>
+  <text x="-32" y="270" class="nb">The relay posts each Telegram message here. Settings holds every value the rest of the</text>
+  <text x="-32" y="298" class="nb">workflow uses; change them in .env, not here.</text>
+  <text x="-32" y="334" class="nb">The same message can arrive twice when the relay retries. It is counted in Valkey and only the</text>
+  <text x="-32" y="362" class="nb">first delivery continues.</text>
+  <text x="1068" y="232" class="nh">2. Understand</text>
+  <text x="1068" y="270" class="nb">The model turns the message into structured data. Prompt and answer format holds the instructions. Check request</text>
+  <text x="1068" y="298" class="nb">applies the rules; a request that fails one gets a reply with the reason.</text>
+  <text x="2388" y="232" class="nh">3. Film</text>
+  <text x="2388" y="270" class="nb">Radarr looks the title up. Exactly one match is used. A film already in the library is not added again.</text>
+  <text x="2388" y="-508" class="nh">4. TV</text>
+  <text x="2388" y="-470" class="nb">Sonarr looks the title up. A show it does not have yet is added without downloading anything. Then the requested season, or the one</text>
+  <text x="2388" y="-442" class="nb">episode, is chosen from the show's episode list; what is already in the library is left out.</text>
+  <text x="5348" y="-508" class="nh">5. Lock and fetch</text>
+  <text x="5348" y="-470" class="nb">The same request is refused for an hour, so asking twice does not start two downloads. Then Radarr adds the film, or Sonarr monitors the</text>
+  <text x="5348" y="-442" class="nb">episodes and searches for them. If that fails, the lock is released so the request can be repeated at once.</text>
+  <text x="1068" y="692" class="nh">Replies</text>
+  <text x="1068" y="730" class="nb">Every path that ends with a message for the chat arrives at Send reply.</text>
+  <text x="7128" y="172" class="nh">Afterwards</text>
+  <text x="7128" y="210" class="nb">Send the reply, then wait and look whether anything was found.</text>
+
+  <!-- nodes -->
+  <g transform="translate(0 400)">
+    <path d="M44 0H84a16 16 0 0 1 16 16V84a16 16 0 0 1 -16 16H44a44 44 0 0 1 -44 -44V44a44 44 0 0 1 44 -44z" class="start"/>
+    <g transform="translate(50 50)"><path d="M6 -26L-14 4H-1L-6 26L14 -4H1z" fill="#FF6B4A"/></g>
+    <text x="50" y="126" class="name">Message from</text>
+    <text x="50" y="149" class="name">relay</text>
+  </g>
+  <g transform="translate(220 400)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <text x="50" y="126" class="name">Settings</text>
+  </g>
+  <g transform="translate(440 400)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#FF6B6B"><path d="M0 -24L26 -13L0 -2L-26 -13z"/><path d="M-26 -3L0 8L26 -3V5L0 16L-26 5z"/><path d="M-26 11L0 22L26 11V19L0 30L-26 19z" transform="translate(0 -4)"/></g></g>
+    <text x="50" y="126" class="name">Count this</text>
+    <text x="50" y="149" class="name">message</text>
+  </g>
+  <g transform="translate(660 400)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">First delivery?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(1100 400)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><text y="12" text-anchor="middle" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="36" font-weight="700" fill="#FFB454">{ }</text></g>
+    <text x="50" y="126" class="name">Prompt and answer</text>
+    <text x="50" y="149" class="name">format</text>
+  </g>
+  <g transform="translate(1320 400)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Ask the model</text>
+  </g>
+  <g transform="translate(1540 400)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><text y="12" text-anchor="middle" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="36" font-weight="700" fill="#FFB454">{ }</text></g>
+    <text x="50" y="126" class="name">Check request</text>
+  </g>
+  <g transform="translate(1760 400)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">Request valid?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(1980 400)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H24M-8 0L6 -19H24M-8 0L6 19H24"/></g></g>
+    <text x="50" y="126" class="name">Film or TV?</text>
+    <text x="107" y="25" class="port">Film</text>
+    <text x="107" y="61" class="port">TV</text>
+  </g>
+  <g transform="translate(2420 400)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Look up the film</text>
+  </g>
+  <g transform="translate(2640 400)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><text y="12" text-anchor="middle" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="36" font-weight="700" fill="#FFB454">{ }</text></g>
+    <text x="50" y="126" class="name">Pick the match</text>
+  </g>
+  <g transform="translate(2860 400)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">Match found?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(3080 400)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Get quality</text>
+    <text x="50" y="149" class="name">profiles</text>
+  </g>
+  <g transform="translate(3300 400)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><text y="12" text-anchor="middle" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="36" font-weight="700" fill="#FFB454">{ }</text></g>
+    <text x="50" y="126" class="name">Build the add</text>
+    <text x="50" y="149" class="name">request</text>
+  </g>
+  <g transform="translate(3520 400)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">Profile found?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(5400 100)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><text y="12" text-anchor="middle" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="36" font-weight="700" fill="#FFB454">{ }</text></g>
+    <text x="50" y="126" class="name">Lock the request</text>
+  </g>
+  <g transform="translate(5620 100)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">Not requested</text>
+    <text x="50" y="149" class="name">recently?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(6060 400)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Add the film</text>
+  </g>
+  <g transform="translate(6500 820)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#FF6B6B"><path d="M0 -24L26 -13L0 -2L-26 -13z"/><path d="M-26 -3L0 8L26 -3V5L0 16L-26 5z"/><path d="M-26 11L0 22L26 11V19L0 30L-26 19z" transform="translate(0 -4)"/></g></g>
+    <text x="50" y="126" class="name">Release the lock</text>
+  </g>
+  <g transform="translate(1540 820)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <text x="50" y="126" class="name">Reply: model</text>
+    <text x="50" y="149" class="name">failed</text>
+  </g>
+  <g transform="translate(1100 1020)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <text x="50" y="126" class="name">Reply: Valkey</text>
+    <text x="50" y="149" class="name">failed</text>
+  </g>
+  <g transform="translate(3300 1020)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <text x="50" y="126" class="name">Reply: Radarr</text>
+    <text x="50" y="149" class="name">failed</text>
+  </g>
+  <g transform="translate(3960 1020)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <text x="50" y="126" class="name">Reply: Sonarr</text>
+    <text x="50" y="149" class="name">failed</text>
+  </g>
+  <g transform="translate(4180 820)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <text x="50" y="126" class="name">Reply: show not</text>
+    <text x="50" y="149" class="name">added</text>
+  </g>
+  <g transform="translate(5620 820)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <text x="50" y="126" class="name">Reply: already</text>
+    <text x="50" y="149" class="name">requested</text>
+  </g>
+  <g transform="translate(6720 820)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">Search failed?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(6940 820)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">Episode update</text>
+    <text x="50" y="149" class="name">failed?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(7160 660)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <text x="50" y="126" class="name">Reply: episodes</text>
+    <text x="50" y="149" class="name">not monitored</text>
+  </g>
+  <g transform="translate(7160 820)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">Stopped by the</text>
+    <text x="50" y="149" class="name">check?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(7380 820)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">Episode read</text>
+    <text x="50" y="149" class="name">failed?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(7380 660)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <text x="50" y="126" class="name">Reply: stopped by</text>
+    <text x="50" y="149" class="name">the check</text>
+  </g>
+  <g transform="translate(6940 660)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <text x="50" y="126" class="name">Reply: search</text>
+    <text x="50" y="149" class="name">failed</text>
+  </g>
+  <g transform="translate(6940 980)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <text x="50" y="126" class="name">Reply: lock not</text>
+    <text x="50" y="149" class="name">released</text>
+  </g>
+  <g transform="translate(7600 820)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <text x="50" y="126" class="name">Reply: add failed</text>
+  </g>
+  <g transform="translate(6940 100)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <text x="50" y="126" class="name">Reply: added</text>
+  </g>
+  <g transform="translate(2420 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Look up the show</text>
+  </g>
+  <g transform="translate(2640 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><text y="12" text-anchor="middle" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="36" font-weight="700" fill="#FFB454">{ }</text></g>
+    <text x="50" y="126" class="name">Pick the show</text>
+  </g>
+  <g transform="translate(2860 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">Show found?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(3080 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Get Sonarr's</text>
+    <text x="50" y="149" class="name">quality profiles</text>
+  </g>
+  <g transform="translate(3300 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><text y="12" text-anchor="middle" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="36" font-weight="700" fill="#FFB454">{ }</text></g>
+    <text x="50" y="126" class="name">Prepare the show</text>
+  </g>
+  <g transform="translate(3520 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">Show ready?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(3740 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">Already in</text>
+    <text x="50" y="149" class="name">Sonarr?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(3960 -20)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Add the show</text>
+  </g>
+  <g transform="translate(4180 -20)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Find the show</text>
+  </g>
+  <g transform="translate(4400 -20)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">Show there after</text>
+    <text x="50" y="149" class="name">all?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(4180 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <text x="50" y="126" class="name">Show id</text>
+  </g>
+  <g transform="translate(4400 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Get the show</text>
+  </g>
+  <g transform="translate(4620 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Get the episodes</text>
+  </g>
+  <g transform="translate(4840 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><text y="12" text-anchor="middle" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="36" font-weight="700" fill="#FFB454">{ }</text></g>
+    <text x="50" y="126" class="name">Choose the</text>
+    <text x="50" y="149" class="name">episodes</text>
+  </g>
+  <g transform="translate(5060 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H24M-8 0L6 -19H24M-8 0L6 19H24"/></g></g>
+    <text x="50" y="126" class="name">Episodes ready?</text>
+    <text x="107" y="15" class="port">Ready</text>
+    <text x="107" y="43" class="port">Not yet</text>
+    <text x="107" y="71" class="port">No</text>
+  </g>
+  <g transform="translate(4840 -420)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#FF8A6E" stroke-width="5" stroke-linecap="round"><circle r="23"/><path d="M0 -12V0L9 7"/></g></g>
+    <text x="50" y="126" class="name">Wait a moment</text>
+  </g>
+  <g transform="translate(5840 100)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H24M-8 0L6 -19H24M-8 0L6 19H24"/></g></g>
+    <text x="50" y="126" class="name">Radarr or Sonarr?</text>
+    <text x="107" y="25" class="port">Radarr</text>
+    <text x="107" y="61" class="port">Sonarr</text>
+  </g>
+  <g transform="translate(6060 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><text y="12" text-anchor="middle" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="36" font-weight="700" fill="#FFB454">{ }</text></g>
+    <text x="50" y="126" class="name">Lock the show</text>
+  </g>
+  <g transform="translate(6280 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Get the episodes</text>
+    <text x="50" y="149" class="name">again</text>
+  </g>
+  <g transform="translate(6500 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><text y="12" text-anchor="middle" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="36" font-weight="700" fill="#FFB454">{ }</text></g>
+    <text x="50" y="126" class="name">Check the</text>
+    <text x="50" y="149" class="name">episodes again</text>
+  </g>
+  <g transform="translate(6720 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">Anything left to</text>
+    <text x="50" y="149" class="name">fetch?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(6940 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Monitor the show</text>
+  </g>
+  <g transform="translate(7160 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Monitor the</text>
+    <text x="50" y="149" class="name">episodes</text>
+  </g>
+  <g transform="translate(7380 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><text y="12" text-anchor="middle" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="36" font-weight="700" fill="#FFB454">{ }</text></g>
+    <text x="50" y="126" class="name">Unlock the show</text>
+  </g>
+  <g transform="translate(7600 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">Monitoring</text>
+    <text x="50" y="149" class="name">worked?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(7820 -200)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Start the search</text>
+  </g>
+  <g transform="translate(7820 1020)">
+    <rect width="100" height="100" rx="16" class="end"/>
+    <g transform="translate(50 50)"><path d="M-26 -2L26 -22L16 24L0 10L-8 20L-9 6z" fill="#4FB6F0"/><path d="M-9 6L16 -12L0 10" fill="#1E1B3A" fill-opacity="0.45"/></g>
+    <text x="50" y="126" class="name">Send reply</text>
+  </g>
+  <g transform="translate(7380 280)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><text y="12" text-anchor="middle" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="36" font-weight="700" fill="#FFB454">{ }</text></g>
+    <text x="50" y="126" class="name">Note the request</text>
+  </g>
+  <g transform="translate(5840 -120)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#FF6B6B"><path d="M0 -24L26 -13L0 -2L-26 -13z"/><path d="M-26 -3L0 8L26 -3V5L0 16L-26 5z"/><path d="M-26 11L0 22L26 11V19L0 30L-26 19z" transform="translate(0 -4)"/></g></g>
+    <text x="50" y="126" class="name">Remember who</text>
+    <text x="50" y="149" class="name">asked</text>
+  </g>
+  <g transform="translate(7600 280)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">Look again later?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(7820 280)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#FF8A6E" stroke-width="5" stroke-linecap="round"><circle r="23"/><path d="M0 -12V0L9 7"/></g></g>
+    <text x="50" y="126" class="name">Wait for a</text>
+    <text x="50" y="149" class="name">release</text>
+  </g>
+  <g transform="translate(8040 280)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">Film or show?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(8480 180)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Get the film</text>
+  </g>
+  <g transform="translate(8260 180)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Get the film's</text>
+    <text x="50" y="149" class="name">queue</text>
+  </g>
+  <g transform="translate(8480 380)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Get the season</text>
+  </g>
+  <g transform="translate(8260 380)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="4"><circle r="24"/><ellipse rx="10" ry="24"/><path d="M-24 0H24M-20 -13H20M-20 13H20"/></g></g>
+    <text x="50" y="126" class="name">Get the show's</text>
+    <text x="50" y="149" class="name">queue</text>
+  </g>
+  <g transform="translate(8700 280)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><text y="12" text-anchor="middle" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="36" font-weight="700" fill="#FFB454">{ }</text></g>
+    <text x="50" y="126" class="name">Check for a</text>
+    <text x="50" y="149" class="name">release</text>
+  </g>
+  <g transform="translate(8920 280)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="none" stroke="#5FD1C0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
+    <text x="50" y="126" class="name">Nothing found?</text>
+    <text x="107" y="25" class="port">true</text>
+    <text x="107" y="61" class="port">false</text>
+  </g>
+  <g transform="translate(9140 280)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <text x="50" y="126" class="name">Reply: nothing</text>
+    <text x="50" y="149" class="name">found yet</text>
+  </g>
+  <g transform="translate(5620 -120)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><text y="12" text-anchor="middle" font-family="ui-monospace, Consolas, Menlo, monospace" font-size="36" font-weight="700" fill="#FFB454">{ }</text></g>
+    <text x="50" y="126" class="name">Note who asked</text>
+  </g>
+  <g transform="translate(7160 280)">
+    <rect width="100" height="100" rx="16" class="end"/>
+    <g transform="translate(50 50)"><path d="M-26 -2L26 -22L16 24L0 10L-8 20L-9 6z" fill="#4FB6F0"/><path d="M-9 6L16 -12L0 10" fill="#1E1B3A" fill-opacity="0.45"/></g>
+    <text x="50" y="126" class="name">Send reply: added</text>
+  </g>
+  <g transform="translate(8920 480)">
+    <rect width="100" height="100" rx="16" class="node"/>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <text x="50" y="126" class="name">Reply: could not</text>
+    <text x="50" y="149" class="name">check</text>
+  </g>
+</svg>
