@@ -94,6 +94,8 @@ test('Windows line ends, a byte order mark and missing numbers do not disturb re
 test('the languages that stop a translation are the target and those of the setting', async () => {
   assert.deepEqual((await read()).stop, ['sr', 'hr', 'bs']);
   assert.deepEqual((await read({}, { skip_if: ' HR , sr,, croatian, b$ ' })).stop, ['sr', 'hr']);
+  // A three-letter code matches nothing Bazarr lists, so it is not taken.
+  assert.deepEqual((await read({}, { skip_if: 'hrv,bs,fra' })).stop, ['sr', 'bs']);
   assert.deepEqual((await read({}, { skip_if: null })).stop, ['sr']);
 });
 
@@ -118,6 +120,8 @@ test('everything else is ignored', async () => {
   for (const translate_to of ['', null, undefined, '  '])
     assert.equal((await read({}, { translate_to })).kind, 'ignore');
   assert.equal((await read({}, { translate_to: 'serbian' })).kind, 'ignore');
+  assert.equal((await read({}, { translate_to: 'srp' })).kind, 'ignore');
+  assert.equal((await read({ language: 'eng' }, { translate_from: 'eng' })).kind, 'ignore');
   assert.equal((await read({}, { translate_to: 'en' })).kind, 'ignore');
   assert.equal((await read({}, { translate_from: 'e n' })).kind, 'ignore');
 });

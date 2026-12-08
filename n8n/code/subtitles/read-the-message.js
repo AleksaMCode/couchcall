@@ -16,7 +16,9 @@ const code = (value) =>
   String(value ?? '')
     .trim()
     .toLowerCase();
-const isCode = (value) => /^[a-z]{2,3}$/.test(value);
+// A language is named by the two-letter code Bazarr lists subtitles under and
+// takes an uploaded file in. A three-letter code would never match either.
+const isCode = (value) => /^[a-z]{2}$/.test(value);
 
 const to = code(settings.translate_to);
 if (to === '') return ignore('no language to translate to is set');
