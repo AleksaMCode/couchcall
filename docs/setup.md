@@ -2,7 +2,7 @@
 
 Follow these steps once on the server, in order. At the end:
 
-- a film and a season added by hand in Radarr and Sonarr download and appear in Plex;
+- a film and a season added by hand in Radarr and Sonarr download and appear in your media server;
 - a message such as "get me Dune Part Two" sent to your Telegram bot adds the film to Radarr, which downloads it.
 
 Replace `<server>` with the server's address on your network. Menu names can differ slightly between app versions.
@@ -182,8 +182,8 @@ With Monitor set to None, nothing is downloaded or upgraded for the existing lib
 
 1. **Radarr > Movies > Add New**: search for a film you do not have. Root folder `/data/Media/Films`, profile `Couchcall-1080p`, tick "Start search for missing movie". Add.
 2. **Radarr > Activity > Queue**: the download appears. It also shows in qBittorrent under the `movies` category.
-3. When it finishes, the film appears under `/media/rpi5/Media/Films/` and, shortly after, in Plex.
-4. **Sonarr > Series > Add New**: add a show with Monitor set to **None**. Open the show, then use the search icon next to one season. Confirm it downloads into `TV Shows/Shows/<Show>/` and appears in Plex.
+3. When it finishes, the film appears under `/media/rpi5/Media/Films/` and, shortly after, in your media server.
+4. **Sonarr > Series > Add New**: add a show with Monitor set to **None**. Open the show, then use the search icon next to one season. Confirm it downloads into `TV Shows/Shows/<Show>/` and appears in your media server.
 
 Check that hardlinks work: the two paths below should show the same inode number in the first column.
 
@@ -191,7 +191,7 @@ Check that hardlinks work: the two paths below should show the same inode number
 ls -i "/media/rpi5/torrents/movies/<download folder>/<file>" "/media/rpi5/Media/Films/<film folder>/<file>"
 ```
 
-If Plex does not pick up new files by itself, add **Settings > Connect > Plex Media Server** in Radarr and Sonarr, with a path mapping from `/data/Media` to `/media/rpi5/Media`.
+If your media server does not pick up new files by itself, add a connection to it under **Settings > Connect** in Radarr and Sonarr, with a path mapping from `/data/Media` to `/media/rpi5/Media`.
 
 ## 10. n8n
 
@@ -209,6 +209,8 @@ n8n runs two workflows. The first handles each message. The relay posts every ac
 The workflow asks a model, through [OpenRouter](https://openrouter.ai/), which film, season or episode the message means. It then looks it up in Radarr or Sonarr, adds it, starts the search, and replies in the chat. It is kept in this repository as `n8n/workflows/request.json`.
 
 The second, `n8n/workflows/events.json`, is called by Radarr and Sonarr when a download starts, finishes or fails, and tells the chat that asked. Step 12 connects the two applications to it.
+
+A third, `n8n/workflows/subtitles.json`, translates subtitles with a model. It is optional and is set up in step 14.
 
 1. Open n8n and create the owner account. It exists only on this server.
 2. Create an API key at [openrouter.ai](https://openrouter.ai/) and add a little credit. Each request costs a fraction of a cent with the default model.
@@ -352,7 +354,7 @@ After that, a request is followed by these messages:
 | Radarr or Sonarr imported the file into the library folder | "Imported into the library: <title> (<year>)", or "Imported into the library in better quality: …" when it replaces a file |
 | The download finished but could not be imported, or needs a decision | "Download failed: <title> (<year>). <reason> Look at Activity > Queue in Radarr." |
 
-"Imported" means the file is in the library folder. It can be played once Plex has scanned that folder, which it normally does by itself shortly after; if it does not, see the end of step 9.
+"Imported" means the file is in the library folder. It can be played once your media server has scanned that folder, which it normally does by itself shortly after; if it does not, see the end of step 9.
 
 The messages go to the chat that asked. The bot remembers this for each film, each season and each single episode that was requested, for 30 days. So a chat that asked for season 1 of a show is not told about season 2, which another chat asked for. If several chats asked for the same thing, or one asked for a season and another for an episode of it, each of them is told. Anything else Radarr or Sonarr download, such as something added in their own web UI, is reported to the first chat in `ALLOWED_CHAT_IDS`.
 
@@ -368,9 +370,9 @@ If something goes wrong:
 
 ## 13. Subtitles
 
-Bazarr downloads subtitles for the films and episodes that Radarr and Sonarr hold. It saves each one next to its video file, named after it with the language code added, for example `Dune (2021).fr.srt`. Plex picks such a file up by itself.
+Bazarr downloads subtitles for the films and episodes that Radarr and Sonarr hold. It saves each one next to its video file, named after it with the language code added, for example `Dune (2021).fr.srt`. Your media server picks such a file up by itself.
 
-It needs the finished file, so it starts when Radarr or Sonarr has imported a download. If no subtitle exists yet, it looks again later. The bot is not involved and says nothing about subtitles.
+It needs the finished file, so it starts when Radarr or Sonarr has imported a download. If no subtitle exists yet, it looks again later. The bot is not involved and says nothing about subtitles. Step 14 adds a translation by a model for when your language is missing, and that one is reported in the chat.
 
 The setup below gets two subtitles for everything: English, and one other language of your choice. Choose any language Bazarr offers; the example uses French. The language code in the file name is the two-letter code of the language, here `.en.srt` and `.fr.srt`.
 
@@ -420,14 +422,106 @@ If something goes wrong:
 - **"Movies" or "Series" stays empty.** Bazarr has not synced yet; **System > Tasks** shows the sync and lets you run it now.
 - **A film shows no file, or "path not found".** Bazarr cannot see the file under the path Radarr reports. Check that a path mapping was not added by mistake.
 - **Nothing is downloaded.** **System > Logs** says why. "Download limit exceeded" means the daily limit of the OpenSubtitles.com account was reached; Bazarr continues when it resets.
-- **A subtitle is there, but Plex does not show it.** Refresh the film's metadata in Plex once. Plex reads subtitle files during a library scan.
+- **A subtitle is there, but your media server does not show it.** Refresh the film's metadata there once. Media servers read subtitle files during a library scan.
 
-## 14. Do not block boot when the drive is missing (recommended)
+## 14. Translate subtitles with a model (optional)
 
-Without `nofail`, a boot with the drive unplugged can stop in emergency mode, which on a headless server means no SSH. Stop Plex and the stack so nothing is using the drive:
+For a new or less known film there is often an English subtitle and none in your language. A third workflow can then translate the English one with a model, through OpenRouter, and hand the result to Bazarr, which saves it next to the video like any other subtitle.
+
+It works like this:
+
+1. Bazarr saves a subtitle and tells n8n, sending the text of the file along.
+2. If the subtitle is in the language to translate from, the workflow waits some minutes, so Bazarr can finish looking for the other languages.
+3. It asks Bazarr what the film or episode has now. If a subtitle in a language you want is there, it stops. It also stops when nobody asked the bot for that film or episode.
+4. Otherwise it tells the chat, translates the text in a few calls to the model, and gives the file to Bazarr.
+
+Only the texts go to the model. The times of the subtitle are kept as they are, so the translation is in step with the video exactly as the original was.
+
+A translation costs money on each use: a film is about 1,000 to 2,000 subtitle entries, sent to the model and written back in the other language. The model's page on OpenRouter shows its price.
+
+1. The language profile from step 13 must hold the language to translate from and the languages you want, with **Cutoff** empty. Bazarr does the searching; this workflow only looks at what was found.
+2. Add the settings to `.env`. The example translates English into French, unless a French or Spanish subtitle was found:
+
+   ```bash
+   SUBTITLE_TRANSLATE_TO=fr
+   SUBTITLE_TRANSLATE_SKIP_IF=es
+   ```
+
+   | Setting | Meaning |
+   | --- | --- |
+   | `SUBTITLE_TRANSLATE_TO` | The language to translate into, as the two-letter code Bazarr shows for it. Empty turns the translation off |
+   | `SUBTITLE_TRANSLATE_FROM` | The language to translate from. `en` unless set |
+   | `SUBTITLE_TRANSLATE_SKIP_IF` | Other languages that make a translation unnecessary, comma-separated. A subtitle in the language to translate into always does |
+   | `SUBTITLE_TRANSLATE_ONLY_REQUESTED` | `true` unless set: translate only for what was requested through the bot. `false`: for every subtitle Bazarr saves |
+   | `SUBTITLE_TRANSLATE_NOTE` | An optional instruction for the model, for example `"Latin script"` or `"Brazilian Portuguese"` |
+   | `SUBTITLE_TRANSLATE_MODEL` | The model that translates. It must support structured outputs. Dialogue needs a stronger model than reading requests does |
+   | `SUBTITLE_TRANSLATE_WAIT_MINUTES` | How long the workflow waits before it decides. `5` unless set |
+   | `SUBTITLE_TRANSLATE_ENTRIES_PER_CALL` | The largest number of subtitle entries given to the model in one call. A longer file is spread evenly over several calls. `300` unless set |
+
+   Apply them:
+
+   ```bash
+   docker compose up -d n8n
+   ```
+
+3. In n8n, create one more credential, with exactly this name:
+
+   | Credential name | Credential type | Values |
+   | --- | --- | --- |
+   | `Bazarr API key` | Header Auth | Name: `X-API-KEY`. Value: Bazarr's API key (Bazarr > Settings > General > Security) |
+
+4. Import and publish the workflow:
+
+   ```bash
+   docker compose exec n8n n8n import:workflow --input=/workflows/subtitles.json
+   docker compose exec n8n n8n publish:workflow --id=couchcallSubtitles
+   ```
+
+5. In Bazarr, open **Settings > Subtitles**, turn on **Custom Post-Processing** and enter this command on one line, with `N8N_WEBHOOK_SECRET` from `.env` in place of `<secret>`:
+
+   ```
+   sh -c 'curl -fsS -m 60 -H "X-Couchcall-Secret: $0" --data-urlencode "language=$1" --data-urlencode "id=$2" --data-urlencode "srt@$3" --data-urlencode "series_id=$4" -o /dev/null http://n8n:5678/webhook/couchcall-subtitles' <secret> {{subtitles_language_code2}} {{episode_id}} {{subtitles}} {{series_id}}
+   ```
+
+   Leave the score thresholds next to it off: with one on, Bazarr runs the command only for subtitles below that score. **Save**.
+
+   Bazarr fills in each `{{...}}` only where it stands as a word of its own, which is why they are at the end and the command refers to them as `$1` to `$4`. Keep their order.
+6. If Bazarr itself sends notifications to the chat, turn on its option not to notify for manual actions (**Settings > Notifications**). Bazarr counts the translated file as uploaded by hand and would announce it a second time.
+7. Test it: ask the bot for a film that is not in the library yet and has no subtitle in your language. When the download is imported, Bazarr fetches the English subtitle. After the wait, the chat gets the first message below, and some minutes later the second. The file appears next to the video, for example `Dune (2021).fr.srt`.
+
+The chat that asked for the film or episode is told. With `SUBTITLE_TRANSLATE_ONLY_REQUESTED=false`, a translation for something nobody asked the bot for is reported to the first chat in `ALLOWED_CHAT_IDS`.
+
+| When | Message |
+| --- | --- |
+| The translation starts | Starting AI-powered translation of the subtitles for Dune (2021), from English to French. |
+| Bazarr has saved the file | AI-translated French subtitles added for Dune (2021). |
+| It could not be done | AI-powered translation failed for Dune (2021): could not reach the model. |
+| A subtitle in a wanted language arrived while the model was working | A subtitle for Dune (2021) was found in the meantime. The AI translation was not saved. |
+
+Nothing is said when no translation is needed.
+
+Things to know:
+
+- **Bazarr stops looking for the language it was given.** Once the translated file is there, that language counts as present. Bazarr still looks for the other languages of the profile, and a subtitle found later is saved beside the translated one.
+- **A subtitle inside the video file triggers nothing.** When the video already carries English, Bazarr downloads no English file, so there is nothing to translate from. To get a file anyway, turn off **Use Embedded Subtitles** under **Settings > Subtitles**; Bazarr then counts only the files next to the video.
+- **Only what was requested through the bot is translated.** The request leaves a note that is kept for 30 days: for a film, and for a season, which covers its episodes, or a single episode. A subtitle for anything else is ignored without a message: what was in the library before, what you added in Radarr or Sonarr by hand, and what Bazarr finds after those 30 days. Set `SUBTITLE_TRANSLATE_ONLY_REQUESTED=false` to translate for every subtitle Bazarr saves.
+- **A whole season means a message pair per episode.**
+
+If something goes wrong:
+
+- **Nothing happens after an English subtitle was downloaded.** Look at **Executions** of **Couchcall: subtitles** in n8n. With no execution there, Bazarr's command did not arrive: **System > Logs** in Bazarr has a line starting with "Post-processing result" that says why. A 403 means the secret in the command does not match `N8N_WEBHOOK_SECRET`.
+- **An execution exists and stops early.** The step **Read the message** says why under `why`: no language to translate to is set, or the subtitle was in another language. A run that stops at **Only if it was requested** found no request for the film or episode.
+- **"The model did not return every line."** A model sometimes drops lines of a long list. The workflow asks once more for the calls concerned and gives up after that. Lower `SUBTITLE_TRANSLATE_ENTRIES_PER_CALL`, or choose a stronger model.
+- **"Bazarr did not save the file."** The workflow asks Bazarr for ten minutes whether the file is there. **System > Logs** in Bazarr says what happened to the upload.
+- **The translation is in the wrong script or variant.** Say which one you want in `SUBTITLE_TRANSLATE_NOTE`.
+- **Letters with accents are wrong in the translation.** The English file was not saved as UTF-8. Check **Encode Subtitles To UTF-8** from step 13.
+
+## 15. Do not block boot when the drive is missing (recommended)
+
+Without `nofail`, a boot with the drive unplugged can stop in emergency mode, which on a headless server means no SSH. Stop your media server and the stack so nothing is using the drive. Replace `<media-server>` with the name of your media server's service:
 
 ```bash
-sudo systemctl stop plexmediaserver
+sudo systemctl stop <media-server>
 docker compose stop
 ```
 
@@ -446,7 +540,7 @@ sudo umount /media/rpi5 && sudo mount -a && findmnt /media/rpi5
 Start everything again **before** rebooting. Containers that were stopped by hand stay stopped across a reboot, so skipping this makes the reboot check fail for the wrong reason.
 
 ```bash
-sudo systemctl start plexmediaserver
+sudo systemctl start <media-server>
 mountpoint -q /media/rpi5 && docker compose up -d || echo "Drive not mounted: stack not started"
 docker compose ps
 ```

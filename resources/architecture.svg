@@ -1,0 +1,213 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1450 920" role="img" aria-labelledby="title desc" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="title">Couchcall architecture overview</title>
+  <desc id="desc">Telegram messages reach the relay by long polling. The relay forwards them to n8n, which asks a model on OpenRouter, uses Valkey for locks, and calls Radarr and Sonarr. Those use Prowlarr and qBittorrent to find and download, then import the file into the media library that the media server watches. Radarr, Sonarr and Bazarr call n8n webhooks, and n8n replies in the Telegram chat.</desc>
+
+  <defs>
+    <marker id="a-api" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#B9B3D9"/>
+    </marker>
+    <marker id="a-hook" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#FF8A6E"/>
+    </marker>
+    <marker id="a-file" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#5FD1C0"/>
+    </marker>
+    <style>
+      .box { fill: #2A2650; stroke: #5A54A0; stroke-width: 1.5; }
+      .ext { fill: #151329; stroke: #6E68A8; stroke-width: 1.5; }
+      .hub { fill: #332D62; stroke: #FF6B4A; stroke-width: 2; }
+      .chip { fill: #1E1B3A; stroke: #FF8A6E; stroke-width: 1; }
+      .zone { fill: #24204A; fill-opacity: 0.55; stroke: #5A54A0; stroke-width: 1.5; stroke-dasharray: 7 5; }
+      .group { fill: none; stroke: #5A54A0; stroke-width: 1.2; stroke-dasharray: 4 4; }
+      .name { fill: #FFF4E0; font-size: 15px; font-weight: 700; text-anchor: middle; }
+      .sub { fill: #B9B3D9; font-size: 11px; text-anchor: middle; }
+      .lbl { fill: #D9D4F2; font-size: 11px; }
+      .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace; font-size: 10.5px; }
+      .tag { fill: #8E88BE; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; }
+      .api { fill: none; stroke: #B9B3D9; stroke-width: 1.6; }
+      .hook { fill: none; stroke: #FF8A6E; stroke-width: 1.8; }
+      .file { fill: none; stroke: #5FD1C0; stroke-width: 1.6; stroke-dasharray: 5 4; }
+      .mid { text-anchor: middle; }
+      .end { text-anchor: end; }
+    </style>
+  </defs>
+
+  <rect width="1450" height="920" rx="24" fill="#1E1B3A"/>
+
+  <!-- heading -->
+  <text x="30" y="58" fill="#FFF4E0" font-size="26" font-weight="700">couchcall</text>
+  <text x="30" y="84" fill="#B9B3D9" font-size="14">How the components talk to each other</text>
+
+  <!-- legend -->
+  <g>
+    <line x1="1050" y1="50" x2="1100" y2="50" class="api" marker-end="url(#a-api)"/>
+    <text x="1112" y="54" class="lbl">request (the arrow points at the one that is called)</text>
+    <line x1="1050" y1="76" x2="1100" y2="76" class="hook" marker-end="url(#a-hook)"/>
+    <text x="1112" y="80" class="lbl">webhook into n8n, with the shared secret</text>
+    <line x1="1050" y1="102" x2="1100" y2="102" class="file" marker-end="url(#a-file)"/>
+    <text x="1112" y="106" class="lbl">files on the media drive</text>
+  </g>
+
+  <!-- zones -->
+  <text x="284" y="161" class="tag">HOME SERVER · DOCKER COMPOSE</text>
+  <rect x="272" y="170" width="948" height="540" rx="18" class="zone"/>
+  <rect x="310" y="750" width="910" height="140" rx="18" class="zone"/>
+  <text x="324" y="876" class="tag">MEDIA DRIVE · DATA_ROOT</text>
+
+  <!-- ============ connections ============ -->
+
+  <!-- Telegram <-> relay -->
+  <line x1="300" y1="310" x2="180" y2="310" class="api" marker-end="url(#a-api)"/>
+  <text x="226" y="302" class="lbl mid">long polling</text>
+  <text x="226" y="326" class="lbl mid">outbound only</text>
+
+  <!-- relay -> n8n -->
+  <line x1="460" y1="310" x2="640" y2="310" class="hook" marker-end="url(#a-hook)"/>
+  <text x="550" y="302" class="lbl mono mid">POST /webhook/couchcall</text>
+  <text x="550" y="326" class="lbl mid">each allowed message</text>
+
+  <!-- n8n -> Telegram -->
+  <path d="M680 240V205H105V270" class="api" marker-end="url(#a-api)"/>
+  <text x="392" y="197" class="lbl mid">replies and status messages, sent to the Telegram Bot API</text>
+
+  <!-- n8n -> OpenRouter -->
+  <line x1="790" y1="240" x2="790" y2="110" class="api" marker-end="url(#a-api)"/>
+  <text x="802" y="135" class="lbl">understand the request</text>
+  <text x="802" y="151" class="lbl">translate subtitles</text>
+
+  <!-- n8n -> Valkey -->
+  <line x1="940" y1="310" x2="1030" y2="310" class="api" marker-end="url(#a-api)"/>
+
+  <!-- Bazarr -> n8n -->
+  <path d="M380 550V420H660V380" class="hook" marker-end="url(#a-hook)"/>
+  <text x="520" y="397" class="lbl mid">a subtitle was saved</text>
+  <text x="520" y="412" class="lbl mono mid">POST /webhook/couchcall-subtitles</text>
+
+  <!-- n8n -> Bazarr -->
+  <path d="M690 380V450H420V550" class="api" marker-end="url(#a-api)"/>
+  <text x="555" y="466" class="lbl mid">asks what exists · uploads the translation</text>
+
+  <!-- n8n -> Radarr / Sonarr -->
+  <line x1="760" y1="380" x2="760" y2="530" class="api" marker-end="url(#a-api)"/>
+  <text x="750" y="497" class="lbl end">look up · add · search</text>
+  <text x="750" y="513" class="lbl end">REST API</text>
+
+  <!-- Radarr / Sonarr -> n8n -->
+  <line x1="860" y1="530" x2="860" y2="380" class="hook" marker-end="url(#a-hook)"/>
+  <text x="872" y="448" class="lbl">grabbed · imported · failed</text>
+  <text x="872" y="464" class="lbl mono">POST /webhook/couchcall-events</text>
+
+  <!-- Bazarr -> Radarr / Sonarr -->
+  <line x1="460" y1="590" x2="620" y2="590" class="api" marker-end="url(#a-api)"/>
+  <text x="540" y="582" class="lbl mid">reads films and episodes</text>
+
+  <!-- Bazarr -> subtitle providers -->
+  <line x1="300" y1="590" x2="180" y2="590" class="api" marker-end="url(#a-api)"/>
+  <text x="226" y="582" class="lbl mid">search</text>
+
+  <!-- Bazarr -> Telegram (Bazarr's own notifications, optional) -->
+  <path d="M300 560H256V440H130V350" class="api" marker-end="url(#a-api)"/>
+  <text x="40" y="459" class="lbl">Bazarr's own notifications</text>
+  <text x="40" y="475" class="lbl">(optional)</text>
+
+  <!-- Radarr / Sonarr -> Prowlarr, qBittorrent -->
+  <line x1="960" y1="540" x2="1040" y2="540" class="api" marker-end="url(#a-api)"/>
+  <text x="1000" y="532" class="lbl mid">search</text>
+  <line x1="960" y1="640" x2="1040" y2="640" class="api" marker-end="url(#a-api)"/>
+  <text x="1000" y="632" class="lbl mid">add torrent</text>
+
+  <!-- Prowlarr -> indexers, qBittorrent <-> peers -->
+  <line x1="1190" y1="540" x2="1260" y2="540" class="api" marker-end="url(#a-api)"/>
+  <line x1="1190" y1="640" x2="1260" y2="640" class="api" marker-start="url(#a-api)" marker-end="url(#a-api)"/>
+
+  <!-- files -->
+  <line x1="380" y1="630" x2="380" y2="785" class="file" marker-end="url(#a-file)"/>
+  <text x="392" y="736" class="lbl">saves the .srt next to the video</text>
+  <line x1="790" y1="650" x2="790" y2="785" class="file" marker-end="url(#a-file)"/>
+  <text x="802" y="736" class="lbl">import: hardlink and rename</text>
+  <line x1="1115" y1="670" x2="1115" y2="785" class="file" marker-end="url(#a-file)"/>
+  <text x="1105" y="736" class="lbl end">downloads</text>
+  <line x1="1030" y1="818" x2="960" y2="818" class="file" marker-end="url(#a-file)"/>
+  <text x="995" y="810" class="lbl mid">hardlink</text>
+  <line x1="180" y1="818" x2="330" y2="818" class="file" marker-end="url(#a-file)"/>
+  <text x="250" y="810" class="lbl mid">scans folders</text>
+
+  <!-- ============ outside the stack ============ -->
+
+  <rect x="30" y="270" width="150" height="80" rx="12" class="ext"/>
+  <text x="105" y="306" class="name">Telegram</text>
+  <text x="105" y="326" class="sub">your chat with the bot</text>
+
+  <rect x="690" y="40" width="200" height="70" rx="12" class="ext"/>
+  <text x="790" y="71" class="name">OpenRouter</text>
+  <text x="790" y="91" class="sub">the language model</text>
+
+  <rect x="30" y="555" width="150" height="70" rx="12" class="ext"/>
+  <text x="105" y="586" class="name" font-size="14">Subtitle providers</text>
+  <text x="105" y="606" class="sub">configured in Bazarr</text>
+
+  <rect x="1260" y="505" width="160" height="70" rx="12" class="ext"/>
+  <text x="1340" y="536" class="name">Indexers</text>
+  <text x="1340" y="556" class="sub">torrent search sites</text>
+
+  <rect x="1260" y="605" width="160" height="70" rx="12" class="ext"/>
+  <text x="1340" y="636" class="name">Torrent peers</text>
+  <text x="1340" y="656" class="sub">where the data comes from</text>
+
+  <rect x="30" y="785" width="150" height="66" rx="12" class="ext"/>
+  <text x="105" y="814" class="name">Media server</text>
+  <text x="105" y="834" class="sub">on the server, not in Docker</text>
+
+  <!-- ============ the stack ============ -->
+
+  <rect x="300" y="270" width="160" height="80" rx="12" class="box"/>
+  <text x="380" y="300" class="name">relay</text>
+  <text x="380" y="320" class="sub">Go service</text>
+  <text x="380" y="336" class="sub">chat allowlist</text>
+
+  <rect x="640" y="240" width="300" height="140" rx="14" class="hub"/>
+  <text x="790" y="270" class="name" font-size="18">n8n</text>
+  <text x="790" y="288" class="sub">runs three workflows</text>
+  <rect x="654" y="322" width="86" height="26" rx="13" class="chip"/>
+  <text x="697" y="339" class="sub" fill="#FFF4E0">request</text>
+  <rect x="747" y="322" width="86" height="26" rx="13" class="chip"/>
+  <text x="790" y="339" class="sub" fill="#FFF4E0">events</text>
+  <rect x="840" y="322" width="86" height="26" rx="13" class="chip"/>
+  <text x="883" y="339" class="sub" fill="#FFF4E0">subtitles</text>
+  <text x="790" y="367" class="sub">their code lives in n8n/code/</text>
+
+  <rect x="1030" y="270" width="165" height="80" rx="12" class="box"/>
+  <text x="1112" y="304" class="name">Valkey</text>
+  <text x="1112" y="324" class="sub" font-size="10.5">dedupe · locks · who asked</text>
+
+  <rect x="300" y="550" width="160" height="80" rx="12" class="box"/>
+  <text x="380" y="586" class="name">Bazarr</text>
+  <text x="380" y="606" class="sub">subtitles</text>
+
+  <rect x="620" y="530" width="340" height="120" rx="14" class="group"/>
+  <text x="790" y="549" class="sub">library managers</text>
+  <rect x="640" y="560" width="140" height="74" rx="12" class="box"/>
+  <text x="710" y="593" class="name">Radarr</text>
+  <text x="710" y="613" class="sub">films</text>
+  <rect x="800" y="560" width="140" height="74" rx="12" class="box"/>
+  <text x="870" y="593" class="name">Sonarr</text>
+  <text x="870" y="613" class="sub">TV shows</text>
+
+  <rect x="1040" y="510" width="150" height="60" rx="12" class="box"/>
+  <text x="1115" y="537" class="name">Prowlarr</text>
+  <text x="1115" y="555" class="sub">indexer manager</text>
+
+  <rect x="1040" y="610" width="150" height="60" rx="12" class="box"/>
+  <text x="1115" y="637" class="name">qBittorrent</text>
+  <text x="1115" y="655" class="sub">download client</text>
+
+  <!-- ============ the drive ============ -->
+
+  <rect x="330" y="785" width="630" height="66" rx="12" class="box"/>
+  <text x="645" y="814" class="name">Media/</text>
+  <text x="645" y="834" class="sub">the library: Films and TV Shows, with subtitles beside each video</text>
+
+  <rect x="1030" y="785" width="170" height="66" rx="12" class="box"/>
+  <text x="1115" y="814" class="name">torrents/</text>
+  <text x="1115" y="834" class="sub">finished downloads</text>
+</svg>

@@ -1,5 +1,6 @@
 # Couchcall: the Telegram relay, n8n, and the media stack.
-# Plex is not here on purpose: it should already run natively on the server.
+# The media server is not here on purpose: it should already run natively on
+# the server.
 # Setup steps are in docs/setup.md.
 
 name: couchcall
@@ -57,6 +58,18 @@ services:
       # The events workflow tells the first of these chats about downloads that
       # no request can be found for.
       ALLOWED_CHAT_IDS: ${ALLOWED_CHAT_IDS:-}
+      # Translation of subtitles by a model. It is off while
+      # SUBTITLE_TRANSLATE_TO is empty. Each setting is explained in
+      # .env.example.
+      BAZARR_URL: http://bazarr:6767
+      SUBTITLE_TRANSLATE_FROM: ${SUBTITLE_TRANSLATE_FROM:-en}
+      SUBTITLE_TRANSLATE_TO: ${SUBTITLE_TRANSLATE_TO:-}
+      SUBTITLE_TRANSLATE_SKIP_IF: ${SUBTITLE_TRANSLATE_SKIP_IF:-}
+      SUBTITLE_TRANSLATE_ONLY_REQUESTED: ${SUBTITLE_TRANSLATE_ONLY_REQUESTED:-true}
+      SUBTITLE_TRANSLATE_NOTE: ${SUBTITLE_TRANSLATE_NOTE:-}
+      SUBTITLE_TRANSLATE_MODEL: ${SUBTITLE_TRANSLATE_MODEL:-anthropic/claude-sonnet-5.5}
+      SUBTITLE_TRANSLATE_WAIT_MINUTES: ${SUBTITLE_TRANSLATE_WAIT_MINUTES:-5}
+      SUBTITLE_TRANSLATE_ENTRIES_PER_CALL: ${SUBTITLE_TRANSLATE_ENTRIES_PER_CALL:-300}
       # Where the workflow's lock step reaches Valkey. That step runs as code
       # and opens the connection itself, which n8n only allows when the
       # `net` module is permitted.
