@@ -5,8 +5,8 @@
     {
       "parameters": {
         "content": "## Events\nRadarr and Sonarr call this workflow when they grab a release, import a file, or need help with a download (Settings > Connect > Webhook). The chat that asked is told.",
-        "height": 400,
-        "width": 1820,
+        "height": 660,
+        "width": 2260,
         "color": 5
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -209,6 +209,168 @@
         }
       },
       "webhookId": "432343c5-d215-4f35-abee-084baf97c3d7"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Notes a download the chat was just told about, so that its message can be\n// updated while the download goes on.\n//\n// The progress workflow looks at the downloads of Radarr and Sonarr every\n// minute and writes how far each is into the \"Downloading\" message. For that\n// it has to find the message again: this note holds, under the id Radarr or\n// Sonarr gave the download, the chats that were told and the number Telegram\n// gave the message in each.\n// Output: { key, value } to store, or nothing when there is nothing to follow.\n\nconst event = $('Event from Radarr or Sonarr').first().json.body ?? {};\nconst told = $('Read the event').first().json;\n\nconst id = String(event.downloadId ?? '')\n  .trim()\n  .toLowerCase();\nif (told.kind !== 'grab' || id === '') return [];\n\n// What Telegram answered for each message that was sent.\nconst messages = $input\n  .all()\n  .map((item) => item.json.result ?? item.json)\n  .map((sent) => ({ chat_id: sent?.chat?.id, message_id: sent?.message_id }))\n  .filter((message) => Number.isSafeInteger(message.chat_id) && Number.isSafeInteger(message.message_id));\nif (messages.length === 0) return [];\n\nreturn [\n  {\n    json: {\n      key: `couchcall:dl:${id}`,\n      value: JSON.stringify({ id, text: told.text, messages, shown: '', stalled_since: null, stalled_told: false }),\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ],
+      "id": "73589bbb-38ea-4e3c-abfd-d20b6619c9ba",
+      "name": "Note the download"
+    },
+    {
+      "parameters": {
+        "operation": "set",
+        "key": "={{ $json.key }}",
+        "value": "={{ $json.value }}",
+        "keyType": "string",
+        "expire": true,
+        "ttl": 604800
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        0
+      ],
+      "id": "ddaf219e-12f8-42ac-bf9e-88b284128187",
+      "name": "Remember the download",
+      "credentials": {
+        "redis": {
+          "id": "couchcallValkey",
+          "name": "Valkey"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d0de26af-16fa-4d44-ba83-ad229746b6a7",
+              "leftValue": "={{ $json.kind === 'import' && Boolean($('Event from Radarr or Sonarr').first().json.body.downloadId) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        880,
+        260
+      ],
+      "id": "fbed36bf-8ca7-4419-8a83-e961fe9443d4",
+      "name": "An import of a download?"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "propertyName": "note",
+        "key": "={{ 'couchcall:dl:' + String($('Event from Radarr or Sonarr').first().json.body.downloadId ?? '').trim().toLowerCase() }}",
+        "keyType": "string",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        260
+      ],
+      "id": "2fd1cdeb-d14f-41cb-91e1-07b6e44a84a3",
+      "name": "Get the note of the download",
+      "credentials": {
+        "redis": {
+          "id": "couchcallValkey",
+          "name": "Valkey"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ends the progress shown in a \"Downloading\" message once the file is imported.\n//\n// The progress workflow can only update a message while the download is in\n// the queue of Radarr or Sonarr. After the import it is gone from there, and\n// the message would keep its last state, such as \"97%\". So the message is\n// changed one last time, to say that the download is done.\n// Output: one { chat_id, message_id, text } for each message, or nothing when\n// the download was not followed.\n\nlet note;\ntry {\n  note = JSON.parse($input.first().json.note);\n} catch {\n  note = null;\n}\nif (!note || typeof note.text !== 'string' || !Array.isArray(note.messages)) return [];\n\nconst text = note.text.replace(/^Downloading /, 'Downloaded ');\nreturn note.messages.map(({ chat_id, message_id }) => ({ json: { chat_id, message_id, text } }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        260
+      ],
+      "id": "3c72a39b-6bf6-47f8-b72d-f2331926066d",
+      "name": "Close the progress"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "editMessageText",
+        "messageType": "message",
+        "chatId": "={{ $json.chat_id }}",
+        "messageId": "={{ $json.message_id }}",
+        "text": "={{ $json.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1540,
+        260
+      ],
+      "id": "bd7da60d-adb6-477f-a161-a393c6e210c5",
+      "name": "Mark as downloaded",
+      "credentials": {
+        "telegramApi": {
+          "id": "couchcallTelegram",
+          "name": "Couchcall bot"
+        }
+      },
+      "webhookId": "76394929-51ca-4d24-98f1-a9698d901fb4",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "key": "={{ 'couchcall:dl:' + String($('Event from Radarr or Sonarr').first().json.body.downloadId ?? '').trim().toLowerCase() }}"
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        260
+      ],
+      "id": "8dd1e1b0-44be-4304-b09a-d2b6e9ca056e",
+      "name": "Forget the download",
+      "credentials": {
+        "redis": {
+          "id": "couchcallValkey",
+          "name": "Valkey"
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
@@ -252,6 +414,11 @@
             "node": "Who asked?",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "An import of a download?",
+            "type": "main",
+            "index": 0
           }
         ],
         []
@@ -289,6 +456,73 @@
           }
         ],
         []
+      ]
+    },
+    "Send message": {
+      "main": [
+        [
+          {
+            "node": "Note the download",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Note the download": {
+      "main": [
+        [
+          {
+            "node": "Remember the download",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "An import of a download?": {
+      "main": [
+        [
+          {
+            "node": "Get the note of the download",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Get the note of the download": {
+      "main": [
+        [
+          {
+            "node": "Close the progress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Close the progress": {
+      "main": [
+        [
+          {
+            "node": "Mark as downloaded",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark as downloaded": {
+      "main": [
+        [
+          {
+            "node": "Forget the download",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     }
   },

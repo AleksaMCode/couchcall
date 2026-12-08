@@ -1,0 +1,57 @@
+// Lists the downloads that Radarr and Sonarr have in their queues.
+//
+// Each tells how large a download is, how much is left, how long that will
+// take, and whether something is wrong with it. A season pack is in Sonarr's
+// queue once per episode, each time with the numbers of the whole download,
+// so a download is taken once.
+// Output: one { key, id, percent, seconds_left, state } for each download, or
+// nothing. state is 'downloading', 'stalled', 'paused', 'waiting',
+// 'importing' or 'failed'.
+
+const queues = [$('Get the Radarr queue').first().json, $('Get the Sonarr queue').first().json];
+const records = queues.flatMap((queue) => (Array.isArray(queue?.records) ? queue.records : []));
+
+const lower = (value) => String(value ?? '').toLowerCase();
+
+// "00:12:30", or "1.02:00:00" with days in front.
+const seconds = (timeleft) => {
+  const match = /^(?:(\d+)\.)?(\d{1,2}):(\d{2}):(\d{2})/.exec(String(timeleft ?? ''));
+  if (!match) return null;
+  const [days, hours, minutes, secs] = match.slice(1).map((part) => Number(part ?? 0));
+  return ((days * 24 + hours) * 60 + minutes) * 60 + secs;
+};
+
+const state = (record) => {
+  const status = lower(record.status);
+  const tracked = lower(record.trackedDownloadState);
+  if (status === 'completed' || tracked.startsWith('import')) return 'importing';
+  if (status === 'failed' || tracked.startsWith('failed')) return 'failed';
+  // A torrent nobody can be reached for is reported as a warning with a text.
+  const said = [
+    record.errorMessage,
+    ...(record.statusMessages ?? []).flatMap((m) => [m?.title, ...(m?.messages ?? [])]),
+  ];
+  if (said.some((text) => /stalled/i.test(String(text ?? '')))) return 'stalled';
+  if (status === 'paused') return 'paused';
+  if (status === 'queued' || status === 'delay') return 'waiting';
+  return 'downloading';
+};
+
+const downloads = new Map();
+for (const record of records) {
+  const id = lower(record?.downloadId).trim();
+  if (id === '' || downloads.has(id)) continue;
+  const size = Number(record.size);
+  const left = Number(record.sizeleft);
+  const percent =
+    size > 0 && Number.isFinite(left) ? Math.min(100, Math.max(0, Math.floor(((size - left) / size) * 100))) : null;
+  downloads.set(id, {
+    key: `couchcall:dl:${id}`,
+    id,
+    percent,
+    seconds_left: seconds(record.timeleft),
+    state: state(record),
+  });
+}
+
+return [...downloads.values()].map((json) => ({ json }));
