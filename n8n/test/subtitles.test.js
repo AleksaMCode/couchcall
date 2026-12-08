@@ -492,3 +492,30 @@ test('after ten minutes it is given up, with the reason', async () => {
     text: 'AI-powered translation failed for Dune (2021): could not reach Bazarr.',
   });
 });
+
+// --- Only if it was requested -----------------------------------------------
+
+const requested = (who, only_requested) =>
+  runNode('subtitles/only-if-it-was-requested.js', {
+    input: who.map((chats) => (chats === undefined ? {} : { who: chats })),
+    nodes: { Settings: [{ ...SETTINGS, only_requested }] },
+  });
+
+test('a film or episode that a chat asked for goes on, with what was read', async () => {
+  assert.deepEqual(await requested([['555']]), [{ who: ['555'] }]);
+  // An episode is noted under its season or under itself: one of them is enough.
+  assert.deepEqual(await requested([[], ['555', '777']]), [{ who: [] }, { who: ['555', '777'] }]);
+});
+
+test('one that nobody asked for ends the run', async () => {
+  for (const who of [[[]], [[], []], [undefined], [null], ['no list']]) assert.deepEqual(await requested(who), []);
+  // Anything but a clear "off" leaves the check on.
+  for (const setting of ['true', '', 'yes', 'TRUE', null]) assert.deepEqual(await requested([[]], setting), []);
+});
+
+test('with the setting off, every subtitle goes on', async () => {
+  for (const setting of ['false', ' FALSE ', '0', 'no', 'off']) {
+    assert.deepEqual(await requested([[]], setting), [{ who: [] }]);
+    assert.deepEqual(await requested([undefined], setting), [{}]);
+  }
+});

@@ -6,7 +6,7 @@
       "parameters": {
         "content": "## Subtitles\nBazarr calls this workflow for every subtitle it saves (Settings > Subtitles > Custom Post-Processing). When a film or episode has a subtitle in the language to translate from and none in the languages wanted, the subtitle is translated by a model and handed to Bazarr, which saves it next to the video. The chat that asked is told.",
         "height": 860,
-        "width": 5800,
+        "width": 6020,
         "color": 5
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -15,7 +15,7 @@
         -60,
         -420
       ],
-      "id": "ee247aa8-6d8d-409a-bfdd-cc512c015619",
+      "id": "e65635ad-ff8e-44e2-adfb-b68878ff6074",
       "name": "Note: subtitles"
     },
     {
@@ -32,9 +32,9 @@
         0,
         0
       ],
-      "id": "0d260a25-4ab3-44f9-8f68-1941bb9247a9",
+      "id": "4d5b72e6-bb0f-4fe7-b574-007fa1feb62f",
       "name": "Subtitle from Bazarr",
-      "webhookId": "3355095e-d16e-42a6-9f0c-ad9cd2a4ed25",
+      "webhookId": "429d0eb1-c466-4bf5-9b1d-1ea824ce62f5",
       "credentials": {
         "httpHeaderAuth": {
           "id": "couchcallWebhook",
@@ -47,63 +47,69 @@
         "assignments": {
           "assignments": [
             {
-              "id": "047336c4-0964-4030-9aaa-68dbf43c4571",
+              "id": "427e87f7-56e6-4420-9200-e55c9a3b44b5",
               "name": "translate_from",
               "value": "={{ $env.SUBTITLE_TRANSLATE_FROM }}",
               "type": "string"
             },
             {
-              "id": "2837f1f8-aca6-4dc2-804e-a5eedba4fd2d",
+              "id": "cb7741a7-7550-49d7-b49e-febb7fa552f7",
               "name": "translate_to",
               "value": "={{ $env.SUBTITLE_TRANSLATE_TO }}",
               "type": "string"
             },
             {
-              "id": "5401554a-8169-481e-9c5a-29fba50ec582",
+              "id": "1ec97287-8eff-4ea4-ac79-7a90a79049da",
               "name": "skip_if",
               "value": "={{ $env.SUBTITLE_TRANSLATE_SKIP_IF }}",
               "type": "string"
             },
             {
-              "id": "85787a67-ad68-4f68-a009-e7fc73874f02",
+              "id": "ccdefa5c-8fa0-48f3-a13a-7ee2be2b77a4",
               "name": "wait_minutes",
               "value": "={{ Number($env.SUBTITLE_TRANSLATE_WAIT_MINUTES) }}",
               "type": "number"
             },
             {
-              "id": "e61172cc-c736-4272-986f-394f053bb229",
+              "id": "62baef6e-2495-4caf-b580-1cfc124edadb",
               "name": "model",
               "value": "={{ $env.SUBTITLE_TRANSLATE_MODEL }}",
               "type": "string"
             },
             {
-              "id": "fbe178d0-226e-425a-9661-cbd959cf64a2",
+              "id": "71081215-50cb-4a78-8acf-d422287728ee",
               "name": "note",
               "value": "={{ $env.SUBTITLE_TRANSLATE_NOTE }}",
               "type": "string"
             },
             {
-              "id": "b5da55bf-3f17-4d2c-b2a4-33978cd4237b",
+              "id": "24bbef93-e86d-42c5-8772-c1373a1e2096",
               "name": "entries_per_call",
               "value": "={{ Number($env.SUBTITLE_TRANSLATE_ENTRIES_PER_CALL) }}",
               "type": "number"
             },
             {
-              "id": "15d680b6-fc67-429f-9555-41fb35e5b930",
+              "id": "a95fa8b8-5a85-41af-81cc-7242fa575b27",
               "name": "bazarr_url",
               "value": "={{ $env.BAZARR_URL }}",
               "type": "string"
             },
             {
-              "id": "a3ef988e-47a7-4329-a287-072b91909e6a",
+              "id": "3a4966e3-a5e1-41d3-99c2-57430103eff3",
               "name": "radarr_url",
               "value": "={{ $env.RADARR_URL }}",
               "type": "string"
             },
             {
-              "id": "6b9bb7fc-a53b-4fe5-910d-24d42dcb490d",
+              "id": "4441b8f3-7264-4594-92df-84f77591bb98",
               "name": "allowed_chat_ids",
               "value": "={{ $env.ALLOWED_CHAT_IDS }}",
+              "type": "string"
+            },
+            {
+              "id": "cc868586-7433-452c-9771-ec5b9f4df553",
+              "name": "only_requested",
+              "value": "={{ $env.SUBTITLE_TRANSLATE_ONLY_REQUESTED }}",
               "type": "string"
             }
           ]
@@ -116,7 +122,7 @@
         220,
         0
       ],
-      "id": "4c201440-1c82-4941-8d05-0aa15dcb9368",
+      "id": "1b5be782-5789-4a4b-960f-e85a113117b5",
       "name": "Settings"
     },
     {
@@ -129,7 +135,7 @@
         440,
         0
       ],
-      "id": "ddb604f9-1008-4fd7-ba6b-83f6fad0e74a",
+      "id": "5d647fb7-14b2-49e6-baad-58b100412d3f",
       "name": "Read the message"
     },
     {
@@ -143,7 +149,7 @@
           },
           "conditions": [
             {
-              "id": "ff716273-f8ea-4d73-8131-5983200c575d",
+              "id": "e2eef8a0-4e0c-487d-b086-a250c8664cd5",
               "leftValue": "={{ $json.kind === 'translate' }}",
               "rightValue": "",
               "operator": {
@@ -163,7 +169,7 @@
         660,
         0
       ],
-      "id": "7fd173f4-3305-46e8-a6c3-0d943edd4a10",
+      "id": "98916751-5b67-411f-b21d-71dd45ccb7dc",
       "name": "Worth a look?"
     },
     {
@@ -177,9 +183,9 @@
         880,
         0
       ],
-      "id": "70015fb7-a8af-42ae-9228-f84b1df4127e",
+      "id": "10203f27-1d99-4a27-aaa2-aebfbf74f30a",
       "name": "Wait for the other languages",
-      "webhookId": "5d773d34-7a6b-47d0-a0d0-c70f799aeb93"
+      "webhookId": "943c6ffd-fefb-4242-9379-7f0314051dc2"
     },
     {
       "parameters": {
@@ -196,7 +202,7 @@
         1100,
         0
       ],
-      "id": "2c48d3a2-4f18-488c-a80e-0e14e975a16e",
+      "id": "b75d0c68-634f-4c1f-8490-2d206d69558d",
       "name": "Ask Bazarr what the title has",
       "credentials": {
         "httpHeaderAuth": {
@@ -221,7 +227,7 @@
           },
           "conditions": [
             {
-              "id": "4b003172-d11d-4c3e-93bf-fde364b23148",
+              "id": "3832f035-64f5-4bd5-9e1a-e62fb56efb15",
               "leftValue": "={{ $('Read the message').first().json.media === 'movie' }}",
               "rightValue": "",
               "operator": {
@@ -241,7 +247,7 @@
         1320,
         0
       ],
-      "id": "03a9e0a8-9bbf-4f00-8daa-34e5eb2b3dd9",
+      "id": "4dd0cd65-47ca-4f69-a704-d218b140bb71",
       "name": "Film or episode?"
     },
     {
@@ -259,7 +265,7 @@
         1540,
         -100
       ],
-      "id": "33c808a0-d739-4818-ada5-7ace9d6267ef",
+      "id": "64d1baa4-4d3c-4e4a-8044-14f53560635e",
       "name": "Get the film",
       "credentials": {
         "httpHeaderAuth": {
@@ -287,7 +293,7 @@
         1540,
         100
       ],
-      "id": "55c46e0d-723f-4cbe-97d8-327b6cf840a7",
+      "id": "0ecfc033-e3b9-4471-aa6b-6b564393c752",
       "name": "Get the show",
       "credentials": {
         "httpHeaderAuth": {
@@ -305,7 +311,7 @@
         "assignments": {
           "assignments": [
             {
-              "id": "519a72ad-2211-478c-9ab3-14c1e189af4c",
+              "id": "252bc334-83fa-452e-be5e-31bd284309f1",
               "name": "text",
               "value": "AI-powered translation of a subtitle failed: could not reach Bazarr.",
               "type": "string"
@@ -320,7 +326,7 @@
         1760,
         300
       ],
-      "id": "0687c7e5-a50f-4e82-93d7-84ff1a53fe3f",
+      "id": "51d6c9bf-81c3-4068-b54b-d7da7d0966a3",
       "name": "Bazarr did not answer"
     },
     {
@@ -328,7 +334,7 @@
         "assignments": {
           "assignments": [
             {
-              "id": "651f3dae-b81a-440e-be97-0e37ada04dea",
+              "id": "2c3468d0-232a-4313-a576-17b6ce46e6c0",
               "name": "text",
               "value": "AI-powered translation of a subtitle failed: could not reach Radarr.",
               "type": "string"
@@ -343,7 +349,7 @@
         1760,
         -300
       ],
-      "id": "075f5821-3510-4142-bceb-26f35d7d9bca",
+      "id": "10cd16bc-9905-4f8b-87d1-7e508e99a046",
       "name": "Radarr did not answer"
     },
     {
@@ -356,7 +362,7 @@
         1760,
         0
       ],
-      "id": "94fc3131-1507-4fcf-9c6a-40644a670043",
+      "id": "4d939542-1c3e-4802-91a8-3dcdfad8a84d",
       "name": "Decide what to do"
     },
     {
@@ -370,7 +376,7 @@
           },
           "conditions": [
             {
-              "id": "e972945d-7439-490e-a054-8558bc882e68",
+              "id": "2dbaaa42-07d4-43e9-8b5b-a95c6cdfa6f8",
               "leftValue": "={{ $json.action !== 'stop' }}",
               "rightValue": "",
               "operator": {
@@ -390,7 +396,7 @@
         1980,
         0
       ],
-      "id": "fad29092-75c9-403d-bb96-a01439edf614",
+      "id": "cede3ec4-87b4-45b0-97c3-3464faaddf62",
       "name": "Anything to do?"
     },
     {
@@ -407,7 +413,7 @@
         2200,
         0
       ],
-      "id": "0db88ead-4515-40f9-a146-90972dcd09e7",
+      "id": "ca255024-7bdf-4d19-a21c-4cb3b144c0aa",
       "name": "Who asked?",
       "credentials": {
         "redis": {
@@ -428,7 +434,7 @@
           },
           "conditions": [
             {
-              "id": "b00e0ea4-16ac-4b76-bbd6-82ccfca92764",
+              "id": "bdbfa298-9be7-43db-9b2b-8011e4c2d5d7",
               "leftValue": "={{ $('Decide what to do').first().json.action === 'translate' }}",
               "rightValue": "",
               "operator": {
@@ -445,10 +451,10 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        2420,
+        2640,
         0
       ],
-      "id": "6def9841-31dc-472a-a99e-37b019a434ec",
+      "id": "72a05a5e-21a7-46d1-af2c-09e320f41fef",
       "name": "Translate?"
     },
     {
@@ -458,10 +464,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2640,
+        2860,
         0
       ],
-      "id": "0d06a242-2551-4059-a376-fa1111140466",
+      "id": "904aa72f-1d6e-4aa1-ae01-f32c22c6ba62",
       "name": "Split into calls"
     },
     {
@@ -480,10 +486,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        2860,
+        3080,
         0
       ],
-      "id": "f87b0c13-47d1-4ba7-a66c-b09fe4569e35",
+      "id": "f4fe0ff0-078c-4681-ab64-ec128bd8abb5",
       "name": "Translate",
       "credentials": {
         "openRouterApi": {
@@ -503,10 +509,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3080,
+        3300,
         0
       ],
-      "id": "fb072a1b-4215-485b-98a3-6c86586966de",
+      "id": "f6903eba-c96d-4419-bcbc-655cf175cad6",
       "name": "Check the translation"
     },
     {
@@ -520,7 +526,7 @@
           },
           "conditions": [
             {
-              "id": "d0925eba-f85c-42b6-bc5b-fbfc5ec310b3",
+              "id": "bfed1b7f-07aa-4bbe-8270-428cebddbd5f",
               "leftValue": "={{ $json.state === 'again' }}",
               "rightValue": "",
               "operator": {
@@ -537,10 +543,10 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        3300,
+        3520,
         0
       ],
-      "id": "7ce7117a-e091-4836-8035-0321cb5211c6",
+      "id": "36a2a051-39b4-4e86-8e7c-58b0eacf59f2",
       "name": "Ask again?"
     },
     {
@@ -559,10 +565,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        3300,
+        3520,
         200
       ],
-      "id": "c489eba5-c86e-4af7-bef9-a2fedd4bdee0",
+      "id": "0a9a8b3c-b144-4ab1-b980-a7653301dc21",
       "name": "Translate again",
       "credentials": {
         "openRouterApi": {
@@ -586,7 +592,7 @@
           },
           "conditions": [
             {
-              "id": "cac80c86-5d7c-45b0-9312-28e5798d57b0",
+              "id": "669d5635-7cf9-48bf-becd-eaa936d2cd9f",
               "leftValue": "={{ $json.state === 'done' }}",
               "rightValue": "",
               "operator": {
@@ -603,10 +609,10 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        3520,
+        3740,
         0
       ],
-      "id": "70aae5a3-b80f-4394-9e95-046f08cc1da4",
+      "id": "d2c5b480-4e98-420a-bf0e-fc9bef123a6a",
       "name": "Translated?"
     },
     {
@@ -620,10 +626,10 @@
       "type": "n8n-nodes-base.convertToFile",
       "typeVersion": 1.1,
       "position": [
-        3740,
+        3960,
         0
       ],
-      "id": "9848971a-6085-41de-95cc-a7d6c28c09a1",
+      "id": "1a51127a-7868-4c9e-9473-7c19ea234889",
       "name": "Make the file"
     },
     {
@@ -650,10 +656,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        3960,
+        4180,
         0
       ],
-      "id": "7dad58b7-acc3-4671-b66d-09185bae8d21",
+      "id": "1c07d33d-c090-4fee-ae64-43ad145ae034",
       "name": "Give the file to Bazarr",
       "credentials": {
         "httpHeaderAuth": {
@@ -672,7 +678,7 @@
         "assignments": {
           "assignments": [
             {
-              "id": "0e7f7cd3-da09-473d-bcbb-771822f6c86a",
+              "id": "ab455855-9767-4e3d-a5e2-58051e77ee0a",
               "name": "text",
               "value": "=AI-powered translation failed for {{ $('Decide what to do').first().json.name }}: could not reach Bazarr.",
               "type": "string"
@@ -684,10 +690,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        4180,
+        4400,
         200
       ],
-      "id": "d82ba1b1-6b2d-407a-9a7b-3417b3f061f9",
+      "id": "b2c66c13-a7c8-406b-a93d-b71a054ffcf5",
       "name": "Bazarr did not take the file"
     },
     {
@@ -698,12 +704,12 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        4180,
+        4400,
         0
       ],
-      "id": "bcaa7568-bfc5-44c2-ae40-f6a534f6a9a5",
+      "id": "311692cc-283e-44c0-a5fc-a09b56bea61f",
       "name": "Wait for Bazarr to save it",
-      "webhookId": "b8141712-ec85-4e35-b2dd-f7f66e5ecef4"
+      "webhookId": "dceae5fd-6ce9-49ee-bfad-c89e6f71c28e"
     },
     {
       "parameters": {
@@ -717,10 +723,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        4400,
+        4620,
         0
       ],
-      "id": "3549faa6-99a1-4850-8bd1-04aaf13dd691",
+      "id": "9231900e-d4a5-4a5a-99a7-e5dff38b2873",
       "name": "Ask Bazarr again",
       "credentials": {
         "httpHeaderAuth": {
@@ -737,10 +743,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4620,
+        4840,
         0
       ],
-      "id": "8d310728-71b0-4ea5-ab72-5f2feceec1f5",
+      "id": "33ea6210-f474-4160-92e1-f210fa74f9b1",
       "name": "Check it was saved"
     },
     {
@@ -754,7 +760,7 @@
           },
           "conditions": [
             {
-              "id": "17ba5ddd-f79f-4ada-9069-9a46a266915c",
+              "id": "18818088-4042-4075-9197-d10a8fcbfcd2",
               "leftValue": "={{ $json.state === 'wait' }}",
               "rightValue": "",
               "operator": {
@@ -771,10 +777,10 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        4840,
+        5060,
         0
       ],
-      "id": "76cd14aa-85cb-479b-8201-3a2933d2c133",
+      "id": "cd52fca2-6ecf-4525-9f9f-723ba17b3617",
       "name": "Look again?"
     },
     {
@@ -784,10 +790,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        5280,
+        5500,
         -260
       ],
-      "id": "943d32cd-4595-4366-96b9-0f7b7f433f22",
+      "id": "6ed2abb3-416b-40c1-b188-e7c6441fafb9",
       "name": "Choose the chats"
     },
     {
@@ -804,10 +810,10 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        5500,
+        5720,
         -260
       ],
-      "id": "565a6d8b-804f-41d1-a35a-76f4b119d19a",
+      "id": "c49d1af5-16a5-4fab-af45-e89176a4c30a",
       "name": "Send message",
       "credentials": {
         "telegramApi": {
@@ -815,7 +821,20 @@
           "name": "Couchcall bot"
         }
       },
-      "webhookId": "35754c4c-a10d-4fd8-b091-c9ed5a99965a"
+      "webhookId": "dcf47427-b72c-4019-b3ad-f5280048619c"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Lets the run go on only for a film or episode that was asked for in the chat.\n//\n// Bazarr reports every subtitle it saves, also for films and shows that were\n// in the library before, were added in Radarr or Sonarr by hand, or were\n// searched for in Bazarr itself. The request workflow notes the chats that\n// asked for a film, season or episode, and keeps the note for 30 days. With\n// no note there was no request, and nothing is translated and nothing said.\n// The setting turns this off, so that every subtitle is considered.\n// Output: what \"Who asked?\" read, or nothing to end the run here.\n\nconst settings = $('Settings').first().json;\nconst notes = $input.all();\n\nconst off = ['false', '0', 'no', 'off'].includes(\n  String(settings.only_requested ?? '')\n    .trim()\n    .toLowerCase(),\n);\nconst requested = notes.some((item) => Array.isArray(item.json.who) && item.json.who.length > 0);\n\nreturn off || requested ? notes : [];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        0
+      ],
+      "id": "f5911c8d-5d5a-422f-ac4c-417fedb78afb",
+      "name": "Only if it was requested"
     }
   ],
   "connections": {
@@ -971,6 +990,17 @@
       ]
     },
     "Who asked?": {
+      "main": [
+        [
+          {
+            "node": "Only if it was requested",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only if it was requested": {
       "main": [
         [
           {

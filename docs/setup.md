@@ -432,7 +432,7 @@ It works like this:
 
 1. Bazarr saves a subtitle and tells n8n, sending the text of the file along.
 2. If the subtitle is in the language to translate from, the workflow waits some minutes, so Bazarr can finish looking for the other languages.
-3. It asks Bazarr what the film or episode has now. If a subtitle in a language you want is there, it stops.
+3. It asks Bazarr what the film or episode has now. If a subtitle in a language you want is there, it stops. It also stops when nobody asked the bot for that film or episode.
 4. Otherwise it tells the chat, translates the text in a few calls to the model, and gives the file to Bazarr.
 
 Only the texts go to the model. The times of the subtitle are kept as they are, so the translation is in step with the video exactly as the original was.
@@ -452,6 +452,7 @@ A translation costs money on each use: a film is about 1,000 to 2,000 subtitle e
    | `SUBTITLE_TRANSLATE_TO` | The language to translate into, as the two-letter code Bazarr shows for it. Empty turns the translation off |
    | `SUBTITLE_TRANSLATE_FROM` | The language to translate from. `en` unless set |
    | `SUBTITLE_TRANSLATE_SKIP_IF` | Other languages that make a translation unnecessary, comma-separated. A subtitle in the language to translate into always does |
+   | `SUBTITLE_TRANSLATE_ONLY_REQUESTED` | `true` unless set: translate only for what was requested through the bot. `false`: for every subtitle Bazarr saves |
    | `SUBTITLE_TRANSLATE_NOTE` | An optional instruction for the model, for example `"Latin script"` or `"Brazilian Portuguese"` |
    | `SUBTITLE_TRANSLATE_MODEL` | The model that translates. It must support structured outputs. Dialogue needs a stronger model than reading requests does |
    | `SUBTITLE_TRANSLATE_WAIT_MINUTES` | How long the workflow waits before it decides. `5` unless set |
@@ -486,9 +487,9 @@ A translation costs money on each use: a film is about 1,000 to 2,000 subtitle e
 
    Bazarr fills in each `{{...}}` only where it stands as a word of its own, which is why they are at the end and the command refers to them as `$1` to `$4`. Keep their order.
 6. If Bazarr itself sends notifications to the chat, turn on its option not to notify for manual actions (**Settings > Notifications**). Bazarr counts the translated file as uploaded by hand and would announce it a second time.
-7. Test it with a film that has an English subtitle on OpenSubtitles.com and no subtitle file yet: open it in Bazarr and click the search icon. After the wait, the chat gets the first message below, and some minutes later the second. The file appears next to the video, for example `Dune (2021).fr.srt`.
+7. Test it: ask the bot for a film that is not in the library yet and has no subtitle in your language. When the download is imported, Bazarr fetches the English subtitle. After the wait, the chat gets the first message below, and some minutes later the second. The file appears next to the video, for example `Dune (2021).fr.srt`.
 
-The chat that asked for the film or episode is told. For something nobody asked the bot for, it is the first chat in `ALLOWED_CHAT_IDS`.
+The chat that asked for the film or episode is told. With `SUBTITLE_TRANSLATE_ONLY_REQUESTED=false`, a translation for something nobody asked the bot for is reported to the first chat in `ALLOWED_CHAT_IDS`.
 
 | When | Message |
 | --- | --- |
@@ -502,13 +503,13 @@ Things to know:
 
 - **Bazarr stops looking for the language it was given.** Once the translated file is there, that language counts as present. Bazarr still looks for the other languages of the profile, and a subtitle found later is saved beside the translated one.
 - **A subtitle inside the video file triggers nothing.** When the video already carries English, Bazarr downloads no English file, so there is nothing to translate from. To get a file anyway, turn off **Use Embedded Subtitles** under **Settings > Subtitles**; Bazarr then counts only the files next to the video.
-- **Every subtitle Bazarr saves is looked at**, also for films and shows that were not requested through the bot, and also when you start a search in Bazarr by hand.
+- **Only what was requested through the bot is translated.** The request leaves a note that is kept for 30 days: for a film, and for a season, which covers its episodes, or a single episode. A subtitle for anything else is ignored without a message: what was in the library before, what you added in Radarr or Sonarr by hand, and what Bazarr finds after those 30 days. Set `SUBTITLE_TRANSLATE_ONLY_REQUESTED=false` to translate for every subtitle Bazarr saves.
 - **A whole season means a message pair per episode.**
 
 If something goes wrong:
 
 - **Nothing happens after an English subtitle was downloaded.** Look at **Executions** of **Couchcall: subtitles** in n8n. With no execution there, Bazarr's command did not arrive: **System > Logs** in Bazarr has a line starting with "Post-processing result" that says why. A 403 means the secret in the command does not match `N8N_WEBHOOK_SECRET`.
-- **An execution exists and stops early.** The step **Read the message** says why under `why`: no language to translate to is set, or the subtitle was in another language.
+- **An execution exists and stops early.** The step **Read the message** says why under `why`: no language to translate to is set, or the subtitle was in another language. A run that stops at **Only if it was requested** found no request for the film or episode.
 - **"The model did not return every line."** A model sometimes drops lines of a long list. The workflow asks once more for the calls concerned and gives up after that. Lower `SUBTITLE_TRANSLATE_ENTRIES_PER_CALL`, or choose a stronger model.
 - **"Bazarr did not save the file."** The workflow asks Bazarr for ten minutes whether the file is there. **System > Logs** in Bazarr says what happened to the upload.
 - **The translation is in the wrong script or variant.** Say which one you want in `SUBTITLE_TRANSLATE_NOTE`.
