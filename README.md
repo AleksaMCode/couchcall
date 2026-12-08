@@ -10,15 +10,15 @@
 [![Code coverage](https://codecov.io/gh/AleksaMCode/couchcall/graph/badge.svg)](https://codecov.io/gh/AleksaMCode/couchcall)
 ![Latest release](https://img.shields.io/github/v/release/AleksaMCode/couchcall)
 
-**Couchcall** is a self-hosted Telegram bot that turns a message like "get me Dune Part Two" into a film or TV episode in your [Plex](https://watch.plex.tv/) library. It runs on a home server with nothing exposed to the internet.
+**Couchcall** is a self-hosted Telegram bot that turns a message like "get me Dune Part Two" into a film or TV episode in your media server's library. It runs on a home server with nothing exposed to the internet.
 
 > [!NOTE]
 > See [docs/setup.md](docs/setup.md) for how to set the stack up on the server.
 
-![Architecture overview: how Telegram, the relay, n8n, Radarr, Sonarr, Prowlarr, qBittorrent, Bazarr and Plex talk to each other](./resources/architecture.svg)
+![Architecture overview: how Telegram, the relay, n8n, Radarr, Sonarr, Prowlarr, qBittorrent, Bazarr and the media server talk to each other](./resources/architecture.svg)
 
 > [!TIP]
-> It does not have to be Plex. Couchcall never talks to the media server; it only places finished files in your library folders. Any media server that watches those folders and updates its library when files are added, changed or removed will work, for example [Jellyfin](https://jellyfin.org/) should work without issues.
+> Couchcall never talks to the media server; it only places finished files in your library folders. Any media server that watches those folders and updates its library when files are added, changed or removed will work, for example [Jellyfin](https://jellyfin.org/).
 
 ## Quick start
 
