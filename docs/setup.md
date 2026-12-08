@@ -371,7 +371,7 @@ Downloading Dune (2021): Dune.2021.1080p.BluRay.x264 (8.2 GB)
 43%, about 12 min left
 ```
 
-The line also says when a download is waiting to start, paused, stalled, or downloaded and being imported. After the import the message reads "Downloaded …". Telegram does not notify for a changed message, so this makes no sound; open the chat to see it. The time is left out in the first moments of a download, when it is not yet known. A season that is downloaded episode by episode has one message for each episode, and each is updated on its own.
+The line also says when a download is waiting to start, paused, stalled, downloaded and being imported, or downloaded with an import that needs your help. After the import the message reads "Downloaded …". Telegram does not notify for a changed message, so this makes no sound; open the chat to see it. The time is left out in the first moments of a download, when it is not yet known. A season that is downloaded episode by episode has one message for each episode, and each is updated on its own.
 
 Radarr and Sonarr have no event for a search that finds nothing, or for a download that stalls. The first case is covered by the "Nothing found yet" message from step 11. For the second, the progress workflow sends one message when a download has stayed stalled for `DOWNLOAD_STALLED_MINUTES`: "Download stalled for 15 minutes: …". A torrent is stalled when there is nobody to download it from; **Activity > Queue** lets you remove it and pick another release.
 

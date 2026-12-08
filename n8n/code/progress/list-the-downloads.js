@@ -6,7 +6,7 @@
 // so a download is taken once.
 // Output: one { key, id, percent, seconds_left, state } for each download, or
 // nothing. state is 'downloading', 'stalled', 'paused', 'waiting',
-// 'importing' or 'failed'.
+// 'importing', 'blocked' or 'failed'.
 
 const queues = [$('Get the Radarr queue').first().json, $('Get the Sonarr queue').first().json];
 const records = queues.flatMap((queue) => (Array.isArray(queue?.records) ? queue.records : []));
@@ -24,6 +24,9 @@ const seconds = (timeleft) => {
 const state = (record) => {
   const status = lower(record.status);
   const tracked = lower(record.trackedDownloadState);
+  // Downloaded, but Radarr or Sonarr will not import it by themselves, for
+  // example because they cannot tell which film the files belong to.
+  if (tracked === 'importblocked') return 'blocked';
   if (status === 'completed' || tracked.startsWith('import')) return 'importing';
   if (status === 'failed' || tracked.startsWith('failed')) return 'failed';
   // A torrent nobody can be reached for is reported as a warning with a text.

@@ -138,6 +138,9 @@ test('the state says what the download is doing', async () => {
   const state = async (change) => (await list([{ ...RECORD, ...change }]))[0].state;
   assert.equal(await state({ status: 'completed', trackedDownloadState: 'importPending' }), 'importing');
   assert.equal(await state({ trackedDownloadState: 'importing' }), 'importing');
+  // An import that waits for a decision is not shown as going on.
+  assert.equal(await state({ status: 'completed', trackedDownloadState: 'importBlocked' }), 'blocked');
+  assert.equal(await state({ trackedDownloadState: 'ImportBlocked' }), 'blocked');
   assert.equal(await state({ status: 'failed' }), 'failed');
   assert.equal(await state({ trackedDownloadState: 'failedPending' }), 'failed');
   assert.equal(await state({ status: 'paused' }), 'paused');
@@ -228,6 +231,10 @@ test('the line fits what the download is doing', async () => {
   assert.equal(await line({ state: 'waiting' }), 'Waiting to start');
   assert.equal(await line({ state: 'failed' }), 'Stopped with an error');
   assert.equal(await line({ state: 'importing', percent: 100 }), 'Downloaded, importing into the library');
+  assert.equal(
+    await line({ state: 'blocked', percent: 100 }),
+    'Downloaded, but the import needs your help: look at Activity > Queue',
+  );
 });
 
 const STALLED = { ...DOWNLOAD, state: 'stalled' };

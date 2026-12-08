@@ -34,6 +34,7 @@ const duration = (seconds) => {
 const line = ({ percent, seconds_left, state }) => {
   const done = percent === null ? null : `${percent}%`;
   if (state === 'importing') return 'Downloaded, importing into the library';
+  if (state === 'blocked') return 'Downloaded, but the import needs your help: look at Activity > Queue';
   if (state === 'waiting') return 'Waiting to start';
   if (state === 'failed') return 'Stopped with an error';
   if (state === 'stalled' || state === 'paused') return [done, state].filter(Boolean).join(', ');
