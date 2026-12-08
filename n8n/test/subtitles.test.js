@@ -523,3 +523,34 @@ test('with the setting off, every subtitle goes on', async () => {
     assert.deepEqual(await requested([undefined], setting), [{}]);
   }
 });
+
+// --- Check it is still needed -----------------------------------------------
+
+const stillNeeded = (answered) =>
+  runNode('subtitles/check-it-is-still-needed.js', {
+    input: [answered],
+    nodes: {
+      'Read the message': [MESSAGE],
+      'Decide what to do': [DECIDED],
+      'Check the translation': [{ state: 'done', srt: 'the file' }],
+    },
+  }).then((items) => items[0]);
+
+test('with still only English there, the translation goes to Bazarr', async () => {
+  assert.deepEqual(await stillNeeded({ data: [{ subtitles: [sub('en')] }] }), { needed: true, srt: 'the file' });
+  // A forced subtitle and other languages change nothing.
+  const subtitles = [sub('en'), sub('sr', { forced: true }), sub('fr')];
+  assert.deepEqual(await stillNeeded({ data: [{ subtitles }] }), { needed: true, srt: 'the file' });
+  assert.deepEqual(await stillNeeded({ data: [{}] }), { needed: true, srt: 'the file' });
+  assert.deepEqual(await stillNeeded({ data: [] }), { needed: true, srt: 'the file' });
+});
+
+test('a wanted language that arrived while the model worked drops the translation', async () => {
+  // The language translated to, or another one that makes it unnecessary.
+  for (const code2 of ['sr', 'SR', 'hr', 'bs']) {
+    assert.deepEqual(await stillNeeded({ data: [{ subtitles: [sub('en'), sub(code2)] }] }), {
+      needed: false,
+      text: 'A subtitle for Dune (2021) was found in the meantime. The AI translation was not saved.',
+    });
+  }
+});

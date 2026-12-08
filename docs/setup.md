@@ -496,6 +496,7 @@ The chat that asked for the film or episode is told. With `SUBTITLE_TRANSLATE_ON
 | The translation starts | Starting AI-powered translation of the subtitles for Dune (2021), from English to French. |
 | Bazarr has saved the file | AI-translated French subtitles added for Dune (2021). |
 | It could not be done | AI-powered translation failed for Dune (2021): could not reach the model. |
+| A subtitle in a wanted language arrived while the model was working | A subtitle for Dune (2021) was found in the meantime. The AI translation was not saved. |
 
 Nothing is said when no translation is needed.
 

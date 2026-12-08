@@ -6,7 +6,7 @@
       "parameters": {
         "content": "## Subtitles\nBazarr calls this workflow for every subtitle it saves (Settings > Subtitles > Custom Post-Processing). When a film or episode has a subtitle in the language to translate from and none in the languages wanted, the subtitle is translated by a model and handed to Bazarr, which saves it next to the video. The chat that asked is told.",
         "height": 860,
-        "width": 6020,
+        "width": 6680,
         "color": 5
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -626,7 +626,7 @@
       "type": "n8n-nodes-base.convertToFile",
       "typeVersion": 1.1,
       "position": [
-        3960,
+        4620,
         0
       ],
       "id": "1a51127a-7868-4c9e-9473-7c19ea234889",
@@ -656,7 +656,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        4180,
+        4840,
         0
       ],
       "id": "1c07d33d-c090-4fee-ae64-43ad145ae034",
@@ -690,7 +690,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        4400,
+        5060,
         200
       ],
       "id": "b2c66c13-a7c8-406b-a93d-b71a054ffcf5",
@@ -704,7 +704,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        4400,
+        5060,
         0
       ],
       "id": "311692cc-283e-44c0-a5fc-a09b56bea61f",
@@ -723,7 +723,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        4620,
+        5280,
         0
       ],
       "id": "9231900e-d4a5-4a5a-99a7-e5dff38b2873",
@@ -743,7 +743,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4840,
+        5500,
         0
       ],
       "id": "33ea6210-f474-4160-92e1-f210fa74f9b1",
@@ -777,7 +777,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        5060,
+        5720,
         0
       ],
       "id": "cd52fca2-6ecf-4525-9f9f-723ba17b3617",
@@ -790,7 +790,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        5500,
+        6160,
         -260
       ],
       "id": "6ed2abb3-416b-40c1-b188-e7c6441fafb9",
@@ -810,7 +810,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        5720,
+        6380,
         -260
       ],
       "id": "c49d1af5-16a5-4fab-af45-e89176a4c30a",
@@ -835,6 +835,81 @@
       ],
       "id": "f5911c8d-5d5a-422f-ac4c-417fedb78afb",
       "name": "Only if it was requested"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Read the message').first().json.lookup_url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3960,
+        0
+      ],
+      "id": "28f5dfa5-f6b8-4634-9a4a-1fc165d61184",
+      "name": "Ask Bazarr once more",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallBazarr",
+          "name": "Bazarr API key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Checks, just before the translation is handed to Bazarr, that it is still needed.\n//\n// The calls to the model take minutes. In that time Bazarr may have found a\n// subtitle in the language translated to, or in one of the other languages\n// wanted. Handing the translation over then would put it in the place of that\n// subtitle, and Bazarr would stop looking for the language. So Bazarr is asked\n// once more, and the translation is dropped when one of them is there now.\n// Output: { needed: true, srt }, or { needed: false, text }.\n\nconst message = $('Read the message').first().json;\nconst { name } = $('Decide what to do').first().json;\nconst title = $input.first().json.data?.[0] ?? {};\n\n// A forced subtitle does not count: it only covers the parts spoken in\n// another language.\nconst has = new Set(\n  (title.subtitles ?? [])\n    .filter((subtitle) => !subtitle.forced)\n    .map((subtitle) => String(subtitle.code2 ?? '').toLowerCase()),\n);\n\nif (message.stop.some((language) => has.has(language))) {\n  return [\n    {\n      json: {\n        needed: false,\n        text: `A subtitle for ${name} was found in the meantime. The AI translation was not saved.`,\n      },\n    },\n  ];\n}\n\nreturn [{ json: { needed: true, srt: $('Check the translation').first().json.srt } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4180,
+        0
+      ],
+      "id": "6b58d324-87ba-4e10-95c6-fdd90fb8f28f",
+      "name": "Check it is still needed"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7813651d-9604-42ea-be25-e52518f44737",
+              "leftValue": "={{ $json.needed === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        4400,
+        0
+      ],
+      "id": "e5275c99-f15d-4905-9df4-e5daa238bcdd",
+      "name": "Still needed?"
     }
   ],
   "connections": {
@@ -1091,6 +1166,53 @@
       ]
     },
     "Translated?": {
+      "main": [
+        [
+          {
+            "node": "Ask Bazarr once more",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Choose the chats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Bazarr once more": {
+      "main": [
+        [
+          {
+            "node": "Check it is still needed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Bazarr did not take the file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check it is still needed": {
+      "main": [
+        [
+          {
+            "node": "Still needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still needed?": {
       "main": [
         [
           {
