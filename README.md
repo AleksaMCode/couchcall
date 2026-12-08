@@ -18,7 +18,7 @@
 ![Architecture overview: how Telegram, the relay, n8n, Radarr, Sonarr, Prowlarr, qBittorrent, Bazarr and the media server talk to each other](./resources/architecture.svg)
 
 > [!TIP]
-> Couchcall never talks to the media server; it only places finished files in your library folders. Any media server that watches those folders and updates its library when files are added, changed or removed will work, for example [Jellyfin](https://jellyfin.org/).
+> Couchcall never talks to the media server; it only places finished files in your library folders. Any media server that watches those folders and updates its library when files are added, changed or removed will work, for example [Plex](https://www.plex.tv/) or [Jellyfin](https://jellyfin.org/).
 
 ## Quick start
 
