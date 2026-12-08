@@ -2,26 +2,26 @@
   <title id="title">Couchcall: request: the n8n workflow</title>
   <desc id="desc">What happens to one Telegram message, node by node, as laid out on the n8n canvas. Every node of the workflow is drawn where it sits on the n8n canvas, with its connections.</desc>
   <defs>
-    <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#B9B3D9"/></marker>
+    <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9198A1"/></marker>
     <marker id="me" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#FF8A6E"/></marker>
     <style>
-      .note { fill: #24204A; fill-opacity: 0.55; stroke: #5A54A0; stroke-width: 2.5; stroke-dasharray: 12 9; }
-      .nh { fill: #FFF4E0; font-size: 34px; font-weight: 700; paint-order: stroke; stroke: #211E43; stroke-width: 8px; stroke-linejoin: round; }
-      .nb { fill: #B9B3D9; font-size: 21px; paint-order: stroke; stroke: #211E43; stroke-width: 8px; stroke-linejoin: round; }
-      .node { fill: #2A2650; stroke: #5A54A0; stroke-width: 2.5; }
-      .start { fill: #332D62; stroke: #FF6B4A; stroke-width: 3; }
-      .end { fill: #332D62; stroke: #4FB6F0; stroke-width: 3; }
-      .name { fill: #FFF4E0; font-size: 19px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: #211E43; stroke-width: 6px; stroke-linejoin: round; }
-      .port { fill: #B9B3D9; font-size: 14px; paint-order: stroke; stroke: #211E43; stroke-width: 5px; stroke-linejoin: round; }
+      .note { fill: #151B23; fill-opacity: 0.55; stroke: #3D444D; stroke-width: 2.5; stroke-dasharray: 12 9; }
+      .nh { fill: #F0F6FC; font-size: 34px; font-weight: 700; paint-order: stroke; stroke: #11161D; stroke-width: 8px; stroke-linejoin: round; }
+      .nb { fill: #9198A1; font-size: 21px; paint-order: stroke; stroke: #11161D; stroke-width: 8px; stroke-linejoin: round; }
+      .node { fill: #161B22; stroke: #3D444D; stroke-width: 2.5; }
+      .start { fill: #1C2128; stroke: #FF6B4A; stroke-width: 3; }
+      .end { fill: #1C2128; stroke: #4FB6F0; stroke-width: 3; }
+      .name { fill: #F0F6FC; font-size: 19px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: #11161D; stroke-width: 6px; stroke-linejoin: round; }
+      .port { fill: #9198A1; font-size: 14px; paint-order: stroke; stroke: #11161D; stroke-width: 5px; stroke-linejoin: round; }
       .perr { fill: #FF8A6E; }
-      .e { fill: none; stroke: #B9B3D9; stroke-width: 3; }
+      .e { fill: none; stroke: #9198A1; stroke-width: 3; }
       .ee { fill: none; stroke: #FF8A6E; stroke-width: 3; }
-      .lg { fill: #D9D4F2; font-size: 24px; }
+      .lg { fill: #C9D1D9; font-size: 24px; }
     </style>
   </defs>
-  <rect x="-140" y="-640" width="9580" height="1960" rx="60" fill="#1E1B3A"/>
-  <text x="-60" y="-510" fill="#FFF4E0" font-size="76" font-weight="700">Couchcall: request</text>
-  <text x="-60" y="-450" fill="#B9B3D9" font-size="34">What happens to one Telegram message, node by node, as laid out on the n8n canvas.</text>
+  <rect x="-140" y="-640" width="9580" height="1960" rx="60" fill="#0D1117"/>
+  <text x="-60" y="-510" fill="#F0F6FC" font-size="76" font-weight="700">Couchcall: request</text>
+  <text x="-60" y="-450" fill="#9198A1" font-size="34">What happens to one Telegram message, node by node, as laid out on the n8n canvas.</text>
   <path d="M-60 -370h130" class="e" marker-end="url(#m)"/><text x="90" y="-362" class="lg">the node's output goes on to the next node</text>
   <path d="M-60 -320h130" class="ee" marker-end="url(#me)"/><text x="90" y="-312" class="lg">error output: the call failed, or Valkey could not be reached</text>
   <rect x="940" y="-392" width="44" height="44" rx="9" class="start"/><text x="1002" y="-362" class="lg">where the workflow starts</text>
@@ -186,7 +186,7 @@
   </g>
   <g transform="translate(220 400)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#161B22" stroke-width="4"/></g>
     <text x="50" y="126" class="name">Settings</text>
   </g>
   <g transform="translate(440 400)">
@@ -293,37 +293,37 @@
   </g>
   <g transform="translate(1540 820)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#161B22" stroke-width="4"/></g>
     <text x="50" y="126" class="name">Reply: model</text>
     <text x="50" y="149" class="name">failed</text>
   </g>
   <g transform="translate(1100 1020)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#161B22" stroke-width="4"/></g>
     <text x="50" y="126" class="name">Reply: Valkey</text>
     <text x="50" y="149" class="name">failed</text>
   </g>
   <g transform="translate(3300 1020)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#161B22" stroke-width="4"/></g>
     <text x="50" y="126" class="name">Reply: Radarr</text>
     <text x="50" y="149" class="name">failed</text>
   </g>
   <g transform="translate(3960 1020)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#161B22" stroke-width="4"/></g>
     <text x="50" y="126" class="name">Reply: Sonarr</text>
     <text x="50" y="149" class="name">failed</text>
   </g>
   <g transform="translate(4180 820)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#161B22" stroke-width="4"/></g>
     <text x="50" y="126" class="name">Reply: show not</text>
     <text x="50" y="149" class="name">added</text>
   </g>
   <g transform="translate(5620 820)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#161B22" stroke-width="4"/></g>
     <text x="50" y="126" class="name">Reply: already</text>
     <text x="50" y="149" class="name">requested</text>
   </g>
@@ -344,7 +344,7 @@
   </g>
   <g transform="translate(7160 660)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#161B22" stroke-width="4"/></g>
     <text x="50" y="126" class="name">Reply: episodes</text>
     <text x="50" y="149" class="name">not monitored</text>
   </g>
@@ -366,30 +366,30 @@
   </g>
   <g transform="translate(7380 660)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#161B22" stroke-width="4"/></g>
     <text x="50" y="126" class="name">Reply: stopped by</text>
     <text x="50" y="149" class="name">the check</text>
   </g>
   <g transform="translate(6940 660)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#161B22" stroke-width="4"/></g>
     <text x="50" y="126" class="name">Reply: search</text>
     <text x="50" y="149" class="name">failed</text>
   </g>
   <g transform="translate(6940 980)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#161B22" stroke-width="4"/></g>
     <text x="50" y="126" class="name">Reply: lock not</text>
     <text x="50" y="149" class="name">released</text>
   </g>
   <g transform="translate(7600 820)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#161B22" stroke-width="4"/></g>
     <text x="50" y="126" class="name">Reply: add failed</text>
   </g>
   <g transform="translate(6940 100)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#161B22" stroke-width="4"/></g>
     <text x="50" y="126" class="name">Reply: added</text>
   </g>
   <g transform="translate(2420 -200)">
@@ -455,7 +455,7 @@
   </g>
   <g transform="translate(4180 -200)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#161B22" stroke-width="4"/></g>
     <text x="50" y="126" class="name">Show id</text>
   </g>
   <g transform="translate(4400 -200)">
@@ -550,7 +550,7 @@
   </g>
   <g transform="translate(7820 1020)">
     <rect width="100" height="100" rx="16" class="end"/>
-    <g transform="translate(50 50)"><path d="M-26 -2L26 -22L16 24L0 10L-8 20L-9 6z" fill="#4FB6F0"/><path d="M-9 6L16 -12L0 10" fill="#1E1B3A" fill-opacity="0.45"/></g>
+    <g transform="translate(50 50)"><path d="M-26 -2L26 -22L16 24L0 10L-8 20L-9 6z" fill="#4FB6F0"/><path d="M-9 6L16 -12L0 10" fill="#0D1117" fill-opacity="0.45"/></g>
     <text x="50" y="126" class="name">Send reply</text>
   </g>
   <g transform="translate(7380 280)">
@@ -621,7 +621,7 @@
   </g>
   <g transform="translate(9140 280)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#161B22" stroke-width="4"/></g>
     <text x="50" y="126" class="name">Reply: nothing</text>
     <text x="50" y="149" class="name">found yet</text>
   </g>
@@ -632,12 +632,12 @@
   </g>
   <g transform="translate(7160 280)">
     <rect width="100" height="100" rx="16" class="end"/>
-    <g transform="translate(50 50)"><path d="M-26 -2L26 -22L16 24L0 10L-8 20L-9 6z" fill="#4FB6F0"/><path d="M-9 6L16 -12L0 10" fill="#1E1B3A" fill-opacity="0.45"/></g>
+    <g transform="translate(50 50)"><path d="M-26 -2L26 -22L16 24L0 10L-8 20L-9 6z" fill="#4FB6F0"/><path d="M-9 6L16 -12L0 10" fill="#0D1117" fill-opacity="0.45"/></g>
     <text x="50" y="126" class="name">Send reply: added</text>
   </g>
   <g transform="translate(8920 480)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#2A2650" stroke-width="4"/></g>
+    <g transform="translate(50 50)"><g fill="#B08CFF"><path d="M-22 22L-18 6L10 -22L22 -10L-6 18z"/></g><path d="M3 -15L15 -3" stroke="#161B22" stroke-width="4"/></g>
     <text x="50" y="126" class="name">Reply: could not</text>
     <text x="50" y="149" class="name">check</text>
   </g>

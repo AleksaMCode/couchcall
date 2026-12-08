@@ -4,7 +4,7 @@
 
   <defs>
     <marker id="a-api" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 0L10 5L0 10z" fill="#B9B3D9"/>
+      <path d="M0 0L10 5L0 10z" fill="#9198A1"/>
     </marker>
     <marker id="a-hook" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0L10 5L0 10z" fill="#FF8A6E"/>
@@ -13,18 +13,18 @@
       <path d="M0 0L10 5L0 10z" fill="#5FD1C0"/>
     </marker>
     <style>
-      .box { fill: #2A2650; stroke: #5A54A0; stroke-width: 1.5; }
-      .ext { fill: #151329; stroke: #6E68A8; stroke-width: 1.5; }
-      .hub { fill: #332D62; stroke: #FF6B4A; stroke-width: 2; }
-      .chip { fill: #1E1B3A; stroke: #FF8A6E; stroke-width: 1; }
-      .zone { fill: #24204A; fill-opacity: 0.55; stroke: #5A54A0; stroke-width: 1.5; stroke-dasharray: 7 5; }
-      .group { fill: none; stroke: #5A54A0; stroke-width: 1.2; stroke-dasharray: 4 4; }
-      .name { fill: #FFF4E0; font-size: 15px; font-weight: 700; text-anchor: middle; }
-      .sub { fill: #B9B3D9; font-size: 11px; text-anchor: middle; }
-      .lbl { fill: #D9D4F2; font-size: 11px; }
+      .box { fill: #161B22; stroke: #3D444D; stroke-width: 1.5; }
+      .ext { fill: #010409; stroke: #656C76; stroke-width: 1.5; }
+      .hub { fill: #1C2128; stroke: #FF6B4A; stroke-width: 2; }
+      .chip { fill: #0D1117; stroke: #FF8A6E; stroke-width: 1; }
+      .zone { fill: #151B23; fill-opacity: 0.55; stroke: #3D444D; stroke-width: 1.5; stroke-dasharray: 7 5; }
+      .group { fill: none; stroke: #3D444D; stroke-width: 1.2; stroke-dasharray: 4 4; }
+      .name { fill: #F0F6FC; font-size: 15px; font-weight: 700; text-anchor: middle; }
+      .sub { fill: #9198A1; font-size: 11px; text-anchor: middle; }
+      .lbl { fill: #C9D1D9; font-size: 11px; }
       .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace; font-size: 10.5px; }
-      .tag { fill: #8E88BE; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; }
-      .api { fill: none; stroke: #B9B3D9; stroke-width: 1.6; }
+      .tag { fill: #7D8590; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; }
+      .api { fill: none; stroke: #9198A1; stroke-width: 1.6; }
       .hook { fill: none; stroke: #FF8A6E; stroke-width: 1.8; }
       .file { fill: none; stroke: #5FD1C0; stroke-width: 1.6; stroke-dasharray: 5 4; }
       .mid { text-anchor: middle; }
@@ -32,11 +32,11 @@
     </style>
   </defs>
 
-  <rect width="1450" height="920" rx="24" fill="#1E1B3A"/>
+  <rect width="1450" height="920" rx="24" fill="#0D1117"/>
 
   <!-- heading -->
-  <text x="30" y="58" fill="#FFF4E0" font-size="26" font-weight="700">couchcall</text>
-  <text x="30" y="84" fill="#B9B3D9" font-size="14">How the components talk to each other</text>
+  <text x="30" y="58" fill="#F0F6FC" font-size="26" font-weight="700">couchcall</text>
+  <text x="30" y="84" fill="#9198A1" font-size="14">How the components talk to each other</text>
 
   <!-- legend -->
   <g>
@@ -169,11 +169,11 @@
   <text x="790" y="270" class="name" font-size="18">n8n</text>
   <text x="790" y="288" class="sub">runs three workflows</text>
   <rect x="654" y="322" width="86" height="26" rx="13" class="chip"/>
-  <text x="697" y="339" class="sub" fill="#FFF4E0">request</text>
+  <text x="697" y="339" class="sub" fill="#F0F6FC">request</text>
   <rect x="747" y="322" width="86" height="26" rx="13" class="chip"/>
-  <text x="790" y="339" class="sub" fill="#FFF4E0">events</text>
+  <text x="790" y="339" class="sub" fill="#F0F6FC">events</text>
   <rect x="840" y="322" width="86" height="26" rx="13" class="chip"/>
-  <text x="883" y="339" class="sub" fill="#FFF4E0">subtitles</text>
+  <text x="883" y="339" class="sub" fill="#F0F6FC">subtitles</text>
   <text x="790" y="367" class="sub">their code lives in n8n/code/</text>
 
   <rect x="1030" y="270" width="165" height="80" rx="12" class="box"/>
