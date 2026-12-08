@@ -5,8 +5,8 @@
     {
       "parameters": {
         "content": "## Events\nRadarr and Sonarr call this workflow when they grab a release, import a file, or need help with a download (Settings > Connect > Webhook). The chat that asked is told.",
-        "height": 660,
-        "width": 2260,
+        "height": 760,
+        "width": 2480,
         "color": 5
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -348,7 +348,10 @@
         }
       },
       "webhookId": "76394929-51ca-4d24-98f1-a9698d901fb4",
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -358,8 +361,8 @@
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        1760,
-        260
+        2200,
+        160
       ],
       "id": "8dd1e1b0-44be-4304-b09a-d2b6e9ca056e",
       "name": "Forget the download",
@@ -370,6 +373,78 @@
         }
       },
       "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Decides what becomes of the note of a download after its messages were\n// marked as downloaded.\n//\n// Changing a message can fail for one chat and work for another. The note is\n// the only place that knows which messages belong to the download, so it is\n// removed only when every message was changed. Otherwise it is kept with the\n// messages that are still open: a later import of the same download, such as\n// the next episode of a season pack, tries those again.\n// Output: { forget: true }, or { forget: false, key, value } to keep.\n\nconst note = JSON.parse($('Get the note of the download').first().json.note);\n\n// What Telegram answered for each message it changed. A failed change has no\n// such answer.\nconst changed = new Set(\n  $input\n    .all()\n    .map((item) => item.json.result ?? item.json)\n    .filter((sent) => Number.isSafeInteger(sent?.chat?.id) && Number.isSafeInteger(sent?.message_id))\n    .map((sent) => `${sent.chat.id}:${sent.message_id}`),\n);\n\nconst open = note.messages.filter((message) => !changed.has(`${message.chat_id}:${message.message_id}`));\nif (open.length === 0) return [{ json: { forget: true } }];\n\nreturn [\n  {\n    json: {\n      forget: false,\n      key: `couchcall:dl:${note.id}`,\n      value: JSON.stringify({ ...note, messages: open }),\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        260
+      ],
+      "id": "82226d64-924c-4a6e-9662-52ad44e4e6c3",
+      "name": "Settle the note"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cd8ae71d-1f7d-4806-bb66-097f4c6f7572",
+              "leftValue": "={{ $json.forget === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1980,
+        260
+      ],
+      "id": "064a539e-bbf1-4ed2-b0b9-d6c743df528c",
+      "name": "Every message marked?"
+    },
+    {
+      "parameters": {
+        "operation": "set",
+        "key": "={{ $json.key }}",
+        "value": "={{ $json.value }}",
+        "keyType": "string",
+        "expire": true,
+        "ttl": 604800
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        2200,
+        360
+      ],
+      "id": "4ab98152-6cfd-41ac-9593-3f5262d2f5c8",
+      "name": "Keep the open messages",
+      "credentials": {
+        "redis": {
+          "id": "couchcallValkey",
+          "name": "Valkey"
+        }
+      },
       "onError": "continueRegularOutput"
     }
   ],
@@ -518,7 +593,36 @@
       "main": [
         [
           {
+            "node": "Settle the note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settle the note": {
+      "main": [
+        [
+          {
+            "node": "Every message marked?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every message marked?": {
+      "main": [
+        [
+          {
             "node": "Forget the download",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Keep the open messages",
             "type": "main",
             "index": 0
           }

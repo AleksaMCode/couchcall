@@ -316,3 +316,29 @@ test('several downloads are each matched to their own note', async () => {
     ['couchcall:dl:abc', KEY],
   );
 });
+
+// --- Settle the note (events workflow) --------------------------------------
+
+const edited = (chat, message) => ({ ok: true, result: { message_id: message, chat: { id: chat } } });
+
+const settle = (answers) =>
+  runNode('events/settle-the-note.js', {
+    input: answers,
+    nodes: { 'Get the note of the download': [{ note: stored({ shown: 'x' }) }] },
+  }).then((items) => items[0]);
+
+test('the note is removed once every message was marked as downloaded', async () => {
+  assert.deepEqual(await settle([edited(555, 42), edited(-1001, 7)]), { forget: true });
+});
+
+test('a message that could not be changed keeps the note, with that message only', async () => {
+  const failures = [{ error: { message: 'ETIMEDOUT' } }, { ok: false }, {}, edited(555, 99), edited(1, 7)];
+  for (const failed of failures) {
+    const out = await settle([edited(555, 42), failed]);
+    assert.equal(out.forget, false);
+    assert.equal(out.key, KEY);
+    assert.deepEqual(JSON.parse(out.value), { ...NOTE, shown: 'x', messages: [{ chat_id: -1001, message_id: 7 }] });
+  }
+  // Nothing worked: everything stays.
+  assert.deepEqual(JSON.parse((await settle([{ error: {} }, { error: {} }])).value).messages, NOTE.messages);
+});
