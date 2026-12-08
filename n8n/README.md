@@ -1,6 +1,6 @@
 # n8n workflow
 
-`workflows/request.json`, `workflows/events.json` and `workflows/subtitles.json` are the workflows that n8n runs. The first handles a message from the chat; the second receives events from Radarr and Sonarr and reports them in the chat; the third translates a subtitle that Bazarr saved, when none exists in the language wanted. They are imported as they are; the [setup guide](../docs/setup.md#10-n8n) has the commands.
+`workflows/request.json`, `workflows/events.json`, `workflows/progress.json` and `workflows/subtitles.json` are the workflows that n8n runs. The first handles a message from the chat; the second receives events from Radarr and Sonarr and reports them in the chat; the third runs every minute and writes into the message about a download how far it is; the fourth translates a subtitle that Bazarr saved, when none exists in the language wanted. They are imported as they are; the [setup guide](../docs/setup.md#10-n8n) has the commands.
 
 ## Where the code is
 
@@ -10,9 +10,11 @@ n8n stores the JavaScript of a Code node as one long string inside the workflow 
 n8n/
   workflows/request.json     the workflows n8n imports
   workflows/events.json
+  workflows/progress.json
   workflows/subtitles.json
   code/request/*.js          the code of their Code nodes, one file per node,
   code/events/*.js           one folder per workflow
+  code/progress/*.js
   code/subtitles/*.js
   test/*.test.js             tests for that code
   sync.js                    copies the code files into the workflow files

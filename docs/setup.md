@@ -210,7 +210,9 @@ The workflow asks a model, through [OpenRouter](https://openrouter.ai/), which f
 
 The second, `n8n/workflows/events.json`, is called by Radarr and Sonarr when a download starts, finishes or fails, and tells the chat that asked. Step 12 connects the two applications to it.
 
-A third, `n8n/workflows/subtitles.json`, translates subtitles with a model. It is optional and is set up in step 14.
+A third, `n8n/workflows/progress.json`, runs every minute and writes into the message about a download how far it is. It needs no setup beyond the import below.
+
+A fourth, `n8n/workflows/subtitles.json`, translates subtitles with a model. It is optional and is set up in step 14.
 
 1. Open n8n and create the owner account. It exists only on this server.
 2. Create an API key at [openrouter.ai](https://openrouter.ai/) and add a little credit. Each request costs a fraction of a cent with the default model.
@@ -231,6 +233,7 @@ A third, `n8n/workflows/subtitles.json`, translates subtitles with a model. It i
    ```bash
    docker compose exec n8n n8n import:workflow --input=/workflows/request.json
    docker compose exec n8n n8n import:workflow --input=/workflows/events.json
+   docker compose exec n8n n8n import:workflow --input=/workflows/progress.json
    ```
 
 5. Publish them. Only a published workflow listens on its `/webhook/` address.
@@ -238,6 +241,7 @@ A third, `n8n/workflows/subtitles.json`, translates subtitles with a model. It i
    ```bash
    docker compose exec n8n n8n publish:workflow --id=couchcallRequest
    docker compose exec n8n n8n publish:workflow --id=couchcallEvents
+   docker compose exec n8n n8n publish:workflow --id=couchcallProgress
    ```
 
    If this reports that a credential does not exist, a name from the table is misspelled. Correct it, then run the imports and these commands again.
@@ -253,6 +257,8 @@ The workflows read these settings from `.env`. The defaults fit the setup in thi
 | `PROFILE_DEFAULT`, `PROFILE_4K` | Names of the two quality profiles from steps 5 and 6. Radarr and Sonarr must both have them |
 | `LOCK_TTL_SECONDS` | How long a second request for the same film, season or episode is refused |
 | `NOTHING_FOUND_MINUTES` | How long after a request the bot looks whether a release was found, and says so if none was. `0` turns this off |
+| `DOWNLOAD_PROGRESS` | `true` unless set: the message about a download is updated every minute with how far it is. `false` turns this off |
+| `DOWNLOAD_STALLED_MINUTES` | How long a download has to stay stalled before the chat gets a message about it. `0` turns the message off |
 | `ALLOWED_CHAT_IDS` | The same list the relay uses. The first chat on it is told about downloads that no request can be found for |
 
 After changing one, apply it with `docker compose up -d n8n` (and `relay`, for `ALLOWED_CHAT_IDS`).
@@ -358,7 +364,16 @@ After that, a request is followed by these messages:
 
 The messages go to the chat that asked. The bot remembers this for each film, each season and each single episode that was requested, for 30 days. So a chat that asked for season 1 of a show is not told about season 2, which another chat asked for. If several chats asked for the same thing, or one asked for a season and another for an episode of it, each of them is told. Anything else Radarr or Sonarr download, such as something added in their own web UI, is reported to the first chat in `ALLOWED_CHAT_IDS`.
 
-Radarr and Sonarr have no event for a search that finds nothing, or for a download that stalls. The first case is covered by the "Nothing found yet" message from step 11; a stalled download shows only in **Activity > Queue**.
+While a download runs, its "Downloading" message is kept up to date. Every minute the progress workflow asks Radarr and Sonarr how far their downloads are and adds a second line to the message:
+
+```
+Downloading Dune (2021): Dune.2021.1080p.BluRay.x264 (8.2 GB)
+43%, about 12 min left
+```
+
+The line also says when a download is waiting to start, paused, stalled, downloaded and being imported, or downloaded with an import that needs your help. After the import the message reads "Downloaded …". If Telegram cannot be reached at that moment, the change is tried three times; a message that still could not be changed keeps its last line. Telegram does not notify for a changed message, so this makes no sound; open the chat to see it. The time is left out in the first moments of a download, when it is not yet known. A season that is downloaded episode by episode has one message for each episode, and each is updated on its own.
+
+Radarr and Sonarr have no event for a search that finds nothing, or for a download that stalls. The first case is covered by the "Nothing found yet" message from step 11. For the second, the progress workflow sends one message when a download has stayed stalled for `DOWNLOAD_STALLED_MINUTES`: "Download stalled for 15 minutes: …". A torrent is stalled when there is nobody to download it from; **Activity > Queue** lets you remove it and pick another release.
 
 If something goes wrong:
 
@@ -366,6 +381,7 @@ If something goes wrong:
 - **Test fails with a 404.** The events workflow is not published. Run the publish command for `couchcallEvents` from step 10.
 - **Test succeeds, but no message arrives.** `ALLOWED_CHAT_IDS` is empty, or n8n was not recreated after it was set: run `docker compose up -d n8n`. Otherwise open **Executions** of **Couchcall: events** in n8n.
 - **A message about a download arrives late, or not at all.** Before sending, the workflow reads from Valkey which chat asked. While Valkey cannot be reached, the message waits and is sent once Valkey is back. If Valkey stays away for about 15 minutes, the run fails and shows under **Executions** of **Couchcall: events**; the message is then lost rather than sent to another chat. The download itself is not affected. Check that the `valkey` service is running.
+- **The "Downloading" message never changes.** The progress workflow is not imported or not published; step 10 has both commands for `progress.json`. It also needs the events workflow from the same version of this repository, which notes each download when the message is sent: import and publish `events.json` again after an update. A download that started before that is not followed.
 - **Messages go to the wrong chat.** They go to the first chat in `ALLOWED_CHAT_IDS` whenever Valkey holds no note for that film or show, for example when it was requested before this step was set up.
 
 ## 13. Subtitles

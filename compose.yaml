@@ -58,6 +58,10 @@ services:
       # The events workflow tells the first of these chats about downloads that
       # no request can be found for.
       ALLOWED_CHAT_IDS: ${ALLOWED_CHAT_IDS:-}
+      # Whether the progress of a download is written into its message in
+      # the chat, and after how many minutes a stalled download is reported.
+      DOWNLOAD_PROGRESS: ${DOWNLOAD_PROGRESS:-true}
+      DOWNLOAD_STALLED_MINUTES: ${DOWNLOAD_STALLED_MINUTES:-15}
       # Translation of subtitles by a model. It is off while
       # SUBTITLE_TRANSLATE_TO is empty. Each setting is explained in
       # .env.example.
