@@ -15,6 +15,8 @@
 > [!NOTE]
 > See [docs/setup.md](docs/setup.md) for how to set the stack up on the server.
 
+![Architecture overview: how Telegram, the relay, n8n, Radarr, Sonarr, Prowlarr, qBittorrent, Bazarr and Plex talk to each other](./resources/architecture.svg)
+
 > [!TIP]
 > It does not have to be Plex. Couchcall never talks to the media server; it only places finished files in your library folders. Any media server that watches those folders and updates its library when files are added, changed or removed will work, for example [Jellyfin](https://jellyfin.org/) should work without issues.
 
@@ -37,3 +39,7 @@
 - **n8n**: runs the workflow that handles each message (`n8n/workflows/`). A model, reached through [OpenRouter](https://openrouter.ai/), works out which film, season or episode the message means, in English or Serbian. The workflow then looks it up in Radarr or Sonarr, adds it, starts the search, and replies in the chat. A second workflow receives events from Radarr and Sonarr and tells the chat when the download starts, when the file has been imported into the library, and when it failed. An optional third workflow translates a subtitle with a model when Bazarr finds none in your language. The workflows' JavaScript is kept in `n8n/code/` and tested; [n8n/README.md](n8n/README.md) explains how.
 - **Radarr, Sonarr, Prowlarr, qBittorrent**: find, download and file the film or episode in the library folder your media server watches.
 - **Bazarr**: downloads subtitles for what Radarr and Sonarr hold and saves them next to the video files.
+
+The workflow that handles a message, node by node, as it is laid out in n8n. Click the image to open it at full size.
+
+[![The request workflow: every n8n node and connection, from the relay's message to the reply in the chat](./resources/workflow-request.svg)](./resources/workflow-request.svg)
