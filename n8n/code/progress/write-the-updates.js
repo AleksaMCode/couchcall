@@ -5,10 +5,13 @@
 // keeps its text and gets a second line, such as "43%, about 12 min left".
 // Changing a message does not notify anyone, so this stays quiet. One thing
 // is worth a message of its own: a download that has been stalled for a while.
-// Output: { type: 'edit', chat_id, message_id, text } for each message to
-// change, { type: 'tell', chat_id, text } for each new message, and
-// { type: 'note', key, value } for each note that changed. Nothing when
-// nothing changed.
+// Nothing is marked as shown or told here. That is done after Telegram
+// answered, for each message by itself, so what failed is tried again in the
+// next minute.
+// Output: { type: 'edit', key, chat_id, message_id, text } for each message
+// to change, { type: 'tell', key, chat_id, message_id, text } for each new
+// message, and { type: 'note', key, value, changed } for each note that has
+// one of those or changed by itself. Nothing when nothing is to do.
 
 const settings = $('Settings').first().json;
 const downloads = new Map(
@@ -53,30 +56,33 @@ for (const item of $input.all()) {
   const download = downloads.get(note?.id);
   if (!download || typeof note.text !== 'string' || !Array.isArray(note.messages)) continue;
 
-  const before = JSON.stringify(note);
+  const key = `couchcall:dl:${note.id}`;
+  const actions = [];
 
   const text = `${note.text}\n${line(download)}`;
-  if (text !== note.shown) {
-    for (const { chat_id, message_id } of note.messages) out.push({ type: 'edit', chat_id, message_id, text });
-    note.shown = text;
+  for (const { chat_id, message_id, shown } of note.messages) {
+    if (shown !== text) actions.push({ type: 'edit', key, chat_id, message_id, text });
   }
 
   // A torrent is often stalled for a moment when it starts. It is reported
-  // when it has stayed that way, and once for a download.
+  // when it has stayed that way, and once for each chat.
+  const since = note.stalled_since ?? null;
   if (download.state !== 'stalled') {
     note.stalled_since = null;
   } else if (!Number.isFinite(note.stalled_since)) {
     note.stalled_since = now;
-  } else if (!note.stalled_told && stalledMinutes > 0 && now - note.stalled_since >= stalledMinutes * 60000) {
+  } else if (stalledMinutes > 0 && now - note.stalled_since >= stalledMinutes * 60000) {
     const what = note.text.replace(/^Downloading /, '');
-    for (const { chat_id } of note.messages) {
-      out.push({ type: 'tell', chat_id, text: `Download stalled for ${stalledMinutes} minutes: ${what}` });
+    for (const { chat_id, message_id, stalled_told } of note.messages) {
+      if (stalled_told || note.stalled_told === true) continue;
+      const told = `Download stalled for ${stalledMinutes} minutes: ${what}`;
+      actions.push({ type: 'tell', key, chat_id, message_id, text: told });
     }
-    note.stalled_told = true;
   }
 
-  const value = JSON.stringify(note);
-  if (value !== before) out.push({ type: 'note', key: `couchcall:dl:${note.id}`, value });
+  const changed = note.stalled_since !== since;
+  if (actions.length === 0 && !changed) continue;
+  out.push(...actions, { type: 'note', key, value: JSON.stringify(note), changed });
 }
 
 return out.map((json) => ({ json }));

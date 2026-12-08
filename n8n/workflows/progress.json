@@ -4,7 +4,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Progress\nEvery minute this workflow looks at the downloads of Radarr and Sonarr and writes how far each is into the \"Downloading\" message the chat got for it. The events workflow notes which message that is. A download that stays stalled is reported in a message of its own.",
+        "content": "## Progress\nEvery minute this workflow looks at the downloads of Radarr and Sonarr and writes how far each is into the \"Downloading\" message the chat got for it. The events workflow notes which message that is. A download that stays stalled is reported in a message of its own. What Telegram did not take is tried again a minute later.",
         "height": 620,
         "width": 2480,
         "color": 5
@@ -221,7 +221,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Writes how far each followed download is, for the message in the chat.\n//\n// A download is followed when the events workflow noted it: the chat was told\n// \"Downloading ...\", and the note says which message that was. The message\n// keeps its text and gets a second line, such as \"43%, about 12 min left\".\n// Changing a message does not notify anyone, so this stays quiet. One thing\n// is worth a message of its own: a download that has been stalled for a while.\n// Output: { type: 'edit', chat_id, message_id, text } for each message to\n// change, { type: 'tell', chat_id, text } for each new message, and\n// { type: 'note', key, value } for each note that changed. Nothing when\n// nothing changed.\n\nconst settings = $('Settings').first().json;\nconst downloads = new Map(\n  $('List the downloads')\n    .all()\n    .map((item) => [item.json.id, item.json]),\n);\n\nconst stalledMinutes = Number(settings.stalled_minutes);\nconst now = Number(settings.now);\n\n// \"12 min\", \"2 h 5 min\". More than a day is what a download says in its\n// first moments, before it has any speed, and is not shown.\nconst duration = (seconds) => {\n  if (!Number.isFinite(seconds) || seconds === null || seconds >= 86400) return null;\n  if (seconds < 60) return 'less than a minute';\n  const minutes = Math.ceil(seconds / 60);\n  if (minutes < 60) return `about ${minutes} min`;\n  const rest = minutes % 60;\n  return `about ${Math.floor(minutes / 60)} h${rest === 0 ? '' : ` ${rest} min`}`;\n};\n\nconst line = ({ percent, seconds_left, state }) => {\n  const done = percent === null ? null : `${percent}%`;\n  if (state === 'importing') return 'Downloaded, importing into the library';\n  if (state === 'blocked') return 'Downloaded, but the import needs your help: look at Activity > Queue';\n  if (state === 'waiting') return 'Waiting to start';\n  if (state === 'failed') return 'Stopped with an error';\n  if (state === 'stalled' || state === 'paused') return [done, state].filter(Boolean).join(', ');\n  const left = duration(seconds_left);\n  return [done, left === null ? null : `${left} left`].filter(Boolean).join(', ') || 'Starting';\n};\n\nconst out = [];\nfor (const item of $input.all()) {\n  let note;\n  try {\n    note = JSON.parse(item.json.note);\n  } catch {\n    continue;\n  }\n  const download = downloads.get(note?.id);\n  if (!download || typeof note.text !== 'string' || !Array.isArray(note.messages)) continue;\n\n  const before = JSON.stringify(note);\n\n  const text = `${note.text}\\n${line(download)}`;\n  if (text !== note.shown) {\n    for (const { chat_id, message_id } of note.messages) out.push({ type: 'edit', chat_id, message_id, text });\n    note.shown = text;\n  }\n\n  // A torrent is often stalled for a moment when it starts. It is reported\n  // when it has stayed that way, and once for a download.\n  if (download.state !== 'stalled') {\n    note.stalled_since = null;\n  } else if (!Number.isFinite(note.stalled_since)) {\n    note.stalled_since = now;\n  } else if (!note.stalled_told && stalledMinutes > 0 && now - note.stalled_since >= stalledMinutes * 60000) {\n    const what = note.text.replace(/^Downloading /, '');\n    for (const { chat_id } of note.messages) {\n      out.push({ type: 'tell', chat_id, text: `Download stalled for ${stalledMinutes} minutes: ${what}` });\n    }\n    note.stalled_told = true;\n  }\n\n  const value = JSON.stringify(note);\n  if (value !== before) out.push({ type: 'note', key: `couchcall:dl:${note.id}`, value });\n}\n\nreturn out.map((json) => ({ json }));\n"
+        "jsCode": "// Writes how far each followed download is, for the message in the chat.\n//\n// A download is followed when the events workflow noted it: the chat was told\n// \"Downloading ...\", and the note says which message that was. The message\n// keeps its text and gets a second line, such as \"43%, about 12 min left\".\n// Changing a message does not notify anyone, so this stays quiet. One thing\n// is worth a message of its own: a download that has been stalled for a while.\n// Nothing is marked as shown or told here. That is done after Telegram\n// answered, for each message by itself, so what failed is tried again in the\n// next minute.\n// Output: { type: 'edit', key, chat_id, message_id, text } for each message\n// to change, { type: 'tell', key, chat_id, message_id, text } for each new\n// message, and { type: 'note', key, value, changed } for each note that has\n// one of those or changed by itself. Nothing when nothing is to do.\n\nconst settings = $('Settings').first().json;\nconst downloads = new Map(\n  $('List the downloads')\n    .all()\n    .map((item) => [item.json.id, item.json]),\n);\n\nconst stalledMinutes = Number(settings.stalled_minutes);\nconst now = Number(settings.now);\n\n// \"12 min\", \"2 h 5 min\". More than a day is what a download says in its\n// first moments, before it has any speed, and is not shown.\nconst duration = (seconds) => {\n  if (!Number.isFinite(seconds) || seconds === null || seconds >= 86400) return null;\n  if (seconds < 60) return 'less than a minute';\n  const minutes = Math.ceil(seconds / 60);\n  if (minutes < 60) return `about ${minutes} min`;\n  const rest = minutes % 60;\n  return `about ${Math.floor(minutes / 60)} h${rest === 0 ? '' : ` ${rest} min`}`;\n};\n\nconst line = ({ percent, seconds_left, state }) => {\n  const done = percent === null ? null : `${percent}%`;\n  if (state === 'importing') return 'Downloaded, importing into the library';\n  if (state === 'blocked') return 'Downloaded, but the import needs your help: look at Activity > Queue';\n  if (state === 'waiting') return 'Waiting to start';\n  if (state === 'failed') return 'Stopped with an error';\n  if (state === 'stalled' || state === 'paused') return [done, state].filter(Boolean).join(', ');\n  const left = duration(seconds_left);\n  return [done, left === null ? null : `${left} left`].filter(Boolean).join(', ') || 'Starting';\n};\n\nconst out = [];\nfor (const item of $input.all()) {\n  let note;\n  try {\n    note = JSON.parse(item.json.note);\n  } catch {\n    continue;\n  }\n  const download = downloads.get(note?.id);\n  if (!download || typeof note.text !== 'string' || !Array.isArray(note.messages)) continue;\n\n  const key = `couchcall:dl:${note.id}`;\n  const actions = [];\n\n  const text = `${note.text}\\n${line(download)}`;\n  for (const { chat_id, message_id, shown } of note.messages) {\n    if (shown !== text) actions.push({ type: 'edit', key, chat_id, message_id, text });\n  }\n\n  // A torrent is often stalled for a moment when it starts. It is reported\n  // when it has stayed that way, and once for each chat.\n  const since = note.stalled_since ?? null;\n  if (download.state !== 'stalled') {\n    note.stalled_since = null;\n  } else if (!Number.isFinite(note.stalled_since)) {\n    note.stalled_since = now;\n  } else if (stalledMinutes > 0 && now - note.stalled_since >= stalledMinutes * 60000) {\n    const what = note.text.replace(/^Downloading /, '');\n    for (const { chat_id, message_id, stalled_told } of note.messages) {\n      if (stalled_told || note.stalled_told === true) continue;\n      const told = `Download stalled for ${stalledMinutes} minutes: ${what}`;\n      actions.push({ type: 'tell', key, chat_id, message_id, text: told });\n    }\n  }\n\n  const changed = note.stalled_since !== since;\n  if (actions.length === 0 && !changed) continue;\n  out.push(...actions, { type: 'note', key, value: JSON.stringify(note), changed });\n}\n\nreturn out.map((json) => ({ json }));\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -261,7 +261,7 @@
       "typeVersion": 2.4,
       "position": [
         1760,
-        0
+        -160
       ],
       "id": "f677b17d-8c02-4be9-9e61-82c1c69acebe",
       "name": "A change to a message?"
@@ -282,7 +282,7 @@
       "typeVersion": 1.2,
       "position": [
         1980,
-        -100
+        -160
       ],
       "id": "b2594eec-a741-4cad-af8a-32fa3db77dd0",
       "name": "Update the message",
@@ -323,8 +323,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        1980,
-        120
+        1760,
+        0
       ],
       "id": "2ca5ab0e-d529-4b3c-8346-2dd17b19eb9a",
       "name": "A new message?"
@@ -343,8 +343,8 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        2200,
-        20
+        1980,
+        0
       ],
       "id": "05298528-820e-4b09-892d-20738bb265bb",
       "name": "Send message",
@@ -359,6 +359,19 @@
     },
     {
       "parameters": {
+        "jsCode": "// Records in the note of each download what reached the chat.\n//\n// Telegram can fail for one message and work for another. A message counts\n// as changed, and a chat as told, only when Telegram answered with that\n// message. What failed stays open in the note, and the next run, a minute\n// later, tries it again. This step runs after both Telegram steps, because\n// it is the lowest of the three that follow \"Write the updates\".\n// Output: { key, value } for each note to store, or nothing.\n\nconst items = $input.all().map((item) => item.json);\n\nconst answers = (name) => ($(name).isExecuted ? $(name).all() : []).map((item) => item.json);\nconst sameChat = (sent, action) => sent?.chat?.id !== undefined && String(sent.chat.id) === String(action.chat_id);\n\n// The answers are in the order of the actions. An answer is also compared\n// with the action, so a failure, which has no message in it, never counts.\nconst arrived = (type, name, same) => {\n  const actions = items.filter((item) => item.type === type);\n  const got = answers(name);\n  if (got.length !== actions.length) return [];\n  return actions.filter((action, index) => same(got[index], got[index]?.result ?? got[index], action));\n};\n\nconst edited = arrived(\n  'edit',\n  'Update the message',\n  (answer, sent, action) =>\n    (sameChat(sent, action) && Number(sent.message_id) === Number(action.message_id)) ||\n    // Telegram refuses a change to the text a message already has.\n    /message is not modified/i.test(JSON.stringify(answer ?? '')),\n);\nconst told = arrived('tell', 'Send message', (answer, sent, action) => sameChat(sent, action));\n\nconst of = (action) => `${action.key}:${action.chat_id}:${action.message_id}`;\nconst shown = new Map(edited.map((action) => [of(action), action.text]));\nconst reported = new Set(told.map(of));\n\nconst out = [];\nfor (const { key, value, changed } of items.filter((item) => item.type === 'note')) {\n  const note = JSON.parse(value);\n  let marked = false;\n  for (const message of note.messages) {\n    const id = of({ key, ...message });\n    if (shown.has(id)) {\n      message.shown = shown.get(id);\n      marked = true;\n    }\n    if (reported.has(id)) {\n      message.stalled_told = true;\n      marked = true;\n    }\n  }\n  if (marked || changed) out.push({ key, value: JSON.stringify(note) });\n}\n\nreturn out.map((json) => ({ json }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        160
+      ],
+      "id": "543e1ecb-9a3a-4ad3-bd29-7d738455774f",
+      "name": "Record what arrived"
+    },
+    {
+      "parameters": {
         "operation": "set",
         "key": "={{ $json.key }}",
         "value": "={{ $json.value }}",
@@ -369,8 +382,8 @@
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        2200,
-        240
+        1980,
+        160
       ],
       "id": "3529bfc4-3fca-4b21-b938-c27df9b13f42",
       "name": "Remember the note",
@@ -468,6 +481,16 @@
             "node": "A change to a message?",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "A new message?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Record what arrived",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -477,13 +500,6 @@
         [
           {
             "node": "Update the message",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "A new message?",
             "type": "main",
             "index": 0
           }
@@ -498,7 +514,11 @@
             "type": "main",
             "index": 0
           }
-        ],
+        ]
+      ]
+    },
+    "Record what arrived": {
+      "main": [
         [
           {
             "node": "Remember the note",

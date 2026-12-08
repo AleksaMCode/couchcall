@@ -28,7 +28,7 @@ return [
   {
     json: {
       key: `couchcall:dl:${id}`,
-      value: JSON.stringify({ id, text: told.text, messages, shown: '', stalled_since: null, stalled_told: false }),
+      value: JSON.stringify({ id, text: told.text, messages, stalled_since: null }),
     },
   },
 ];

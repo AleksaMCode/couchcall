@@ -31,9 +31,7 @@ test('a download the chat was told about is noted with the message to update', a
       { chat_id: 555, message_id: 42 },
       { chat_id: -1001, message_id: 7 },
     ],
-    shown: '',
     stalled_since: null,
-    stalled_told: false,
   });
 });
 
@@ -54,9 +52,7 @@ const NOTE = {
     { chat_id: 555, message_id: 42 },
     { chat_id: -1001, message_id: 7 },
   ],
-  shown: '',
   stalled_since: null,
-  stalled_told: false,
 };
 const stored = (changes = {}) => JSON.stringify({ ...NOTE, ...changes });
 
@@ -208,21 +204,35 @@ const write = ({ notes = [stored()], downloads = [DOWNLOAD], stalled_minutes = 1
   });
 
 const shown = `${TEXT}\n43%, about 12 min left`;
+// The note with every message marked as showing a text.
+const showing = (text, changes = {}) =>
+  stored({ ...changes, messages: NOTE.messages.map((message) => ({ ...message, shown: text })) });
 
 test('the message of a followed download gets a line with percent and time left', async () => {
   const out = await write();
   assert.deepEqual(out.slice(0, 2), [
-    { type: 'edit', chat_id: 555, message_id: 42, text: shown },
-    { type: 'edit', chat_id: -1001, message_id: 7, text: shown },
+    { type: 'edit', key: KEY, chat_id: 555, message_id: 42, text: shown },
+    { type: 'edit', key: KEY, chat_id: -1001, message_id: 7, text: shown },
   ]);
   assert.equal(out.length, 3);
-  assert.equal(out[2].type, 'note');
-  assert.equal(out[2].key, KEY);
-  assert.deepEqual(JSON.parse(out[2].value), { ...NOTE, shown });
+  // Nothing is marked as shown before Telegram answered.
+  assert.deepEqual(out[2], { type: 'note', key: KEY, value: stored(), changed: false });
 });
 
 test('nothing is changed when the message already says it', async () => {
-  assert.deepEqual(await write({ notes: [stored({ shown })] }), []);
+  assert.deepEqual(await write({ notes: [showing(shown)] }), []);
+});
+
+test('only the message that does not say it yet is changed', async () => {
+  const messages = [{ ...NOTE.messages[0], shown }, NOTE.messages[1]];
+  const out = await write({ notes: [stored({ messages })] });
+  assert.deepEqual(
+    out.map((item) => [item.type, item.chat_id]),
+    [
+      ['edit', -1001],
+      ['note', undefined],
+    ],
+  );
 });
 
 test('a download that was not noted, or a note without its download, is left alone', async () => {
@@ -257,6 +267,7 @@ test('the line fits what the download is doing', async () => {
 
 const STALLED = { ...DOWNLOAD, state: 'stalled' };
 const stalledShown = `${TEXT}\n43%, stalled`;
+const STALLED_TEXT = 'Download stalled for 15 minutes: Casino Royale (2006): Casino.Royale.2006.1080p.BluRay (2.8 GB)';
 
 test('a stalled download is remembered from when it was first seen stalled', async () => {
   const out = await write({ downloads: [STALLED] });
@@ -264,34 +275,61 @@ test('a stalled download is remembered from when it was first seen stalled', asy
     out.map((item) => item.type),
     ['edit', 'edit', 'note'],
   );
-  assert.deepEqual(JSON.parse(out[2].value), { ...NOTE, shown: stalledShown, stalled_since: NOW });
+  assert.equal(out[2].changed, true);
+  assert.deepEqual(JSON.parse(out[2].value), { ...NOTE, stalled_since: NOW });
+  // Stored also when every message already says "stalled".
+  const quiet = await write({ notes: [showing(stalledShown)], downloads: [STALLED] });
+  assert.deepEqual(
+    quiet.map((item) => [item.type, item.changed]),
+    [['note', true]],
+  );
 });
 
-test('it is reported once it has stayed stalled, and only once', async () => {
+test('it is reported once it has stayed stalled', async () => {
   const since = NOW - 15 * MINUTE;
-  const waiting = stored({ shown: stalledShown, stalled_since: NOW - 14 * MINUTE });
+  const waiting = showing(stalledShown, { stalled_since: NOW - 14 * MINUTE });
   assert.deepEqual(await write({ notes: [waiting], downloads: [STALLED] }), []);
 
-  const out = await write({ notes: [stored({ shown: stalledShown, stalled_since: since })], downloads: [STALLED] });
-  const text = 'Download stalled for 15 minutes: Casino Royale (2006): Casino.Royale.2006.1080p.BluRay (2.8 GB)';
+  const out = await write({ notes: [showing(stalledShown, { stalled_since: since })], downloads: [STALLED] });
   assert.deepEqual(out.slice(0, 2), [
-    { type: 'tell', chat_id: 555, text },
-    { type: 'tell', chat_id: -1001, text },
+    { type: 'tell', key: KEY, chat_id: 555, message_id: 42, text: STALLED_TEXT },
+    { type: 'tell', key: KEY, chat_id: -1001, message_id: 7, text: STALLED_TEXT },
   ]);
-  assert.equal(JSON.parse(out[2].value).stalled_told, true);
+  // Nothing is marked as told before Telegram answered.
+  assert.deepEqual(out[2], {
+    type: 'note',
+    key: KEY,
+    value: showing(stalledShown, { stalled_since: since }),
+    changed: false,
+  });
+});
 
-  const told = stored({ shown: stalledShown, stalled_since: since, stalled_told: true });
-  assert.deepEqual(await write({ notes: [told], downloads: [STALLED], now: NOW + 60 * MINUTE }), []);
+test('a chat that was told is not told again, a chat that was not is', async () => {
+  const since = NOW - 15 * MINUTE;
+  const messages = NOTE.messages.map((message) => ({ ...message, shown: stalledShown, stalled_told: true }));
+  const all = stored({ messages, stalled_since: since });
+  assert.deepEqual(await write({ notes: [all], downloads: [STALLED], now: NOW + 60 * MINUTE }), []);
+
+  const one = stored({ messages: [messages[0], { ...messages[1], stalled_told: false }], stalled_since: since });
+  const out = await write({ notes: [one], downloads: [STALLED], now: NOW + MINUTE });
+  assert.deepEqual(
+    out.map((item) => [item.type, item.chat_id]),
+    [
+      ['tell', -1001],
+      ['note', undefined],
+    ],
+  );
 });
 
 test('a download that moves again is no longer counted as stalled', async () => {
-  const out = await write({ notes: [stored({ shown: stalledShown, stalled_since: NOW - 5 * MINUTE })] });
-  const note = JSON.parse(out[out.length - 1].value);
-  assert.equal(note.stalled_since, null);
-  assert.equal(note.shown, shown);
+  const out = await write({ notes: [showing(stalledShown, { stalled_since: NOW - 5 * MINUTE })] });
+  const last = out[out.length - 1];
+  assert.equal(last.changed, true);
+  assert.equal(JSON.parse(last.value).stalled_since, null);
   // Stalled again later: the count starts anew, and a report already made is not repeated.
+  const messages = NOTE.messages.map((message) => ({ ...message, shown, stalled_told: true }));
   const again = await write({
-    notes: [stored({ shown, stalled_since: null, stalled_told: true })],
+    notes: [stored({ messages, stalled_since: null })],
     downloads: [STALLED],
     now: NOW + 30 * MINUTE,
   });
@@ -300,11 +338,20 @@ test('a download that moves again is no longer counted as stalled', async () => 
     ['edit', 'edit', 'note'],
   );
   assert.equal(JSON.parse(again[2].value).stalled_since, NOW + 30 * MINUTE);
+  const later = await write({
+    notes: [stored({ messages, stalled_since: NOW + 30 * MINUTE })],
+    downloads: [STALLED],
+    now: NOW + 90 * MINUTE,
+  });
+  assert.deepEqual(
+    later.map((item) => item.type),
+    ['edit', 'edit', 'note'],
+  );
 });
 
 test('with the stalled message turned off, the line still says stalled', async () => {
   for (const stalled_minutes of [0, NaN, -5]) {
-    const old = stored({ shown: stalledShown, stalled_since: NOW - 600 * MINUTE });
+    const old = showing(stalledShown, { stalled_since: NOW - 600 * MINUTE });
     assert.deepEqual(await write({ notes: [old], downloads: [STALLED], stalled_minutes }), []);
   }
 });
@@ -322,17 +369,106 @@ test('several downloads are each matched to their own note', async () => {
     downloads: [DOWNLOAD, { ...DOWNLOAD, id: 'abc', key: 'couchcall:dl:abc', percent: 80, seconds_left: 120 }],
   });
   assert.deepEqual(
-    out.filter((item) => item.type === 'edit').map((item) => [item.chat_id, item.text.split('\n')[1]]),
+    out.filter((item) => item.type === 'edit').map((item) => [item.key, item.chat_id, item.text.split('\n')[1]]),
     [
-      [9, '80%, about 2 min left'],
-      [555, '43%, about 12 min left'],
-      [-1001, '43%, about 12 min left'],
+      ['couchcall:dl:abc', 9, '80%, about 2 min left'],
+      [KEY, 555, '43%, about 12 min left'],
+      [KEY, -1001, '43%, about 12 min left'],
     ],
   );
   assert.deepEqual(
     out.filter((item) => item.type === 'note').map((item) => item.key),
     ['couchcall:dl:abc', KEY],
   );
+});
+
+// --- Record what arrived ----------------------------------------------------
+
+const answered = (chat, message) => ({ ok: true, result: { message_id: message, chat: { id: chat } } });
+const FAILED = { error: 'ETIMEDOUT' };
+
+// Runs the step on what "Write the updates" gave, with what Telegram answered.
+const record = (actions, { edits, tells } = {}) =>
+  runNode('progress/record-what-arrived.js', {
+    input: actions,
+    nodes: {
+      ...(edits ? { 'Update the message': edits } : {}),
+      ...(tells ? { 'Send message': tells } : {}),
+    },
+  });
+const messagesOf = (out) => JSON.parse(out[0].value).messages;
+
+test('a message is marked as shown once Telegram changed it', async () => {
+  const out = await record(await write(), { edits: [answered(555, 42), answered(-1001, 7)] });
+  assert.equal(out.length, 1);
+  assert.equal(out[0].key, KEY);
+  assert.deepEqual(JSON.parse(out[0].value), JSON.parse(showing(shown)));
+  // The next minute has nothing to do.
+  assert.deepEqual(await write({ notes: [out[0].value] }), []);
+});
+
+test('a change that failed is not marked, and is tried again', async () => {
+  const failures = [FAILED, { ok: false }, {}, answered(555, 7), answered(1, 7)];
+  for (const failed of failures) {
+    const out = await record(await write(), { edits: [answered(555, 42), failed] });
+    assert.deepEqual(messagesOf(out), [{ ...NOTE.messages[0], shown }, NOTE.messages[1]]);
+    const next = await write({ notes: [out[0].value] });
+    assert.deepEqual(
+      next.filter((item) => item.type === 'edit').map((item) => item.chat_id),
+      [-1001],
+    );
+  }
+  // Nothing worked, or the step did not run: nothing is stored.
+  assert.deepEqual(await record(await write(), { edits: [FAILED, FAILED] }), []);
+  assert.deepEqual(await record(await write()), []);
+  assert.deepEqual(await record(await write(), { edits: [answered(555, 42)] }), []);
+});
+
+test('a message that already has the text counts as shown', async () => {
+  const refused = { error: 'Bad Request: message is not modified: specified new message content is the same' };
+  const out = await record(await write(), { edits: [refused, answered(-1001, 7)] });
+  assert.deepEqual(JSON.parse(out[0].value), JSON.parse(showing(shown)));
+});
+
+test('a chat is marked as told only when the stalled message reached it', async () => {
+  const note = showing(stalledShown, { stalled_since: NOW - 15 * MINUTE });
+  const actions = await write({ notes: [note], downloads: [STALLED] });
+
+  const out = await record(actions, { tells: [FAILED, answered(-1001, 900)] });
+  assert.deepEqual(
+    messagesOf(out).map((message) => message.stalled_told),
+    [undefined, true],
+  );
+  // The chat that got nothing is told a minute later, the other is not told twice.
+  const next = await write({ notes: [out[0].value], downloads: [STALLED], now: NOW + MINUTE });
+  assert.deepEqual(
+    next.filter((item) => item.type === 'tell').map((item) => item.chat_id),
+    [555],
+  );
+  const done = await record(next, { tells: [answered(555, 901)] });
+  assert.deepEqual(await write({ notes: [done[0].value], downloads: [STALLED], now: NOW + 2 * MINUTE }), []);
+
+  assert.deepEqual(await record(actions, { tells: [FAILED, FAILED] }), []);
+});
+
+test('a note that changed by itself is stored even when Telegram failed', async () => {
+  const actions = await write({ downloads: [STALLED] });
+  const out = await record(actions, { edits: [FAILED, FAILED] });
+  assert.deepEqual(JSON.parse(out[0].value), { ...NOTE, stalled_since: NOW });
+});
+
+test('the answers are matched to the right download', async () => {
+  const other = { ...NOTE, id: 'abc', messages: [{ chat_id: 555, message_id: 43 }] };
+  const actions = await write({
+    notes: [stored(), JSON.stringify(other)],
+    downloads: [DOWNLOAD, { ...DOWNLOAD, id: 'abc', key: 'couchcall:dl:abc' }],
+  });
+  const out = await record(actions, { edits: [FAILED, FAILED, answered(555, 43)] });
+  assert.deepEqual(
+    out.map((item) => item.key),
+    ['couchcall:dl:abc'],
+  );
+  assert.equal(messagesOf(out)[0].shown, shown);
 });
 
 // --- Settle the note (events workflow) --------------------------------------
