@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1450 920" role="img" aria-labelledby="title desc" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
   <title id="title">Couchcall architecture overview</title>
-  <desc id="desc">Telegram messages reach the relay by long polling. The relay forwards them to n8n, which asks a model on OpenRouter, uses Valkey for locks, and calls Radarr and Sonarr. Those use Prowlarr and qBittorrent to find and download, then import the file into the media library that the media server watches. Radarr, Sonarr and Bazarr call n8n webhooks, and n8n replies in the Telegram chat.</desc>
+  <desc id="desc">Telegram messages reach the relay by long polling. The relay forwards them to n8n, which asks a model on OpenRouter, uses Valkey for locks and notes, and calls Radarr and Sonarr, also to read how far each download is. Those use Prowlarr and qBittorrent to find and download, then import the file into the media library that the media server watches. Radarr, Sonarr and Bazarr call n8n webhooks, and n8n replies in the Telegram chat.</desc>
 
   <defs>
     <marker id="a-api" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -89,7 +89,7 @@
 
   <!-- n8n -> Radarr / Sonarr -->
   <line x1="760" y1="380" x2="760" y2="530" class="api" marker-end="url(#a-api)"/>
-  <text x="750" y="497" class="lbl end">look up · add · search</text>
+  <text x="750" y="497" class="lbl end">look up · add · search · queue</text>
   <text x="750" y="513" class="lbl end">REST API</text>
 
   <!-- Radarr / Sonarr -> n8n -->
@@ -167,18 +167,21 @@
 
   <rect x="640" y="240" width="300" height="140" rx="14" class="hub"/>
   <text x="790" y="270" class="name" font-size="18">n8n</text>
-  <text x="790" y="288" class="sub">runs three workflows</text>
-  <rect x="654" y="322" width="86" height="26" rx="13" class="chip"/>
-  <text x="697" y="339" class="sub" fill="#F0F6FC">request</text>
-  <rect x="747" y="322" width="86" height="26" rx="13" class="chip"/>
-  <text x="790" y="339" class="sub" fill="#F0F6FC">events</text>
-  <rect x="840" y="322" width="86" height="26" rx="13" class="chip"/>
-  <text x="883" y="339" class="sub" fill="#F0F6FC">subtitles</text>
+  <text x="790" y="288" class="sub">runs four workflows</text>
+  <rect x="654" y="322" width="62" height="26" rx="13" class="chip"/>
+  <text x="685" y="339" class="sub" fill="#F0F6FC">request</text>
+  <rect x="724" y="322" width="62" height="26" rx="13" class="chip"/>
+  <text x="755" y="339" class="sub" fill="#F0F6FC">events</text>
+  <rect x="794" y="322" width="62" height="26" rx="13" class="chip"/>
+  <text x="825" y="339" class="sub" fill="#F0F6FC">progress</text>
+  <rect x="864" y="322" width="62" height="26" rx="13" class="chip"/>
+  <text x="895" y="339" class="sub" fill="#F0F6FC">subtitles</text>
   <text x="790" y="367" class="sub">their code lives in n8n/code/</text>
 
   <rect x="1030" y="270" width="165" height="80" rx="12" class="box"/>
   <text x="1112" y="304" class="name">Valkey</text>
-  <text x="1112" y="324" class="sub" font-size="10.5">dedupe · locks · who asked</text>
+  <text x="1112" y="322" class="sub" font-size="10.5">dedupe · locks · who asked</text>
+  <text x="1112" y="337" class="sub" font-size="10.5">download notes</text>
 
   <rect x="300" y="550" width="160" height="80" rx="12" class="box"/>
   <text x="380" y="586" class="name">Bazarr</text>
