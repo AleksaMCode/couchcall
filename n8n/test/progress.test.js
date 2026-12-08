@@ -105,11 +105,16 @@ const RECORD = {
   id: 427364430,
 };
 
+// A queue is given as its records, as one answer, or as { pages: [...] } for
+// a queue that was read in several pages.
+const pagesOf = (queue) =>
+  Array.isArray(queue) ? [{ records: queue }] : Array.isArray(queue?.pages) ? queue.pages : [queue];
+
 const list = (radarr = [RECORD], sonarr = []) =>
   runNode('progress/list-the-downloads.js', {
     nodes: {
-      'Get the Radarr queue': [Array.isArray(radarr) ? { records: radarr } : radarr],
-      'Get the Sonarr queue': [Array.isArray(sonarr) ? { records: sonarr } : sonarr],
+      'Get the Radarr queue': pagesOf(radarr),
+      'Get the Sonarr queue': pagesOf(sonarr),
     },
   });
 
@@ -167,6 +172,19 @@ test('a season pack is one download, and both queues are read', async () => {
       ['abc', 50],
     ],
   );
+});
+
+test('a queue that arrives in several pages is read whole', async () => {
+  const record = (downloadId) => ({ ...RECORD, downloadId });
+  const radarr = { pages: [{ records: [record('a'), record('b')] }, { records: [record('c')] }, { records: [] }] };
+  // A season pack whose episodes are spread over two pages is still one download.
+  const sonarr = { pages: [{ records: [record('d'), record('pack')] }, { records: [record('pack'), record('e')] }] };
+  assert.deepEqual(
+    (await list(radarr, sonarr)).map((item) => item.id),
+    ['a', 'b', 'c', 'd', 'pack', 'e'],
+  );
+  // A page that failed does not hide the ones that were read.
+  assert.equal((await list({ pages: [{ records: [record('a')] }, { error: {} }] }, [])).length, 1);
 });
 
 test('an empty queue, or one that could not be read, lists nothing', async () => {

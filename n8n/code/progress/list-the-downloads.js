@@ -3,13 +3,14 @@
 // Each tells how large a download is, how much is left, how long that will
 // take, and whether something is wrong with it. A season pack is in Sonarr's
 // queue once per episode, each time with the numbers of the whole download,
-// so a download is taken once.
+// so a download is taken once. A long queue arrives in several pages, one
+// item for each.
 // Output: one { key, id, percent, seconds_left, state } for each download, or
 // nothing. state is 'downloading', 'stalled', 'paused', 'waiting',
 // 'importing', 'blocked' or 'failed'.
 
-const queues = [$('Get the Radarr queue').first().json, $('Get the Sonarr queue').first().json];
-const records = queues.flatMap((queue) => (Array.isArray(queue?.records) ? queue.records : []));
+const pages = [...$('Get the Radarr queue').all(), ...$('Get the Sonarr queue').all()].map((item) => item.json);
+const records = pages.flatMap((page) => (Array.isArray(page?.records) ? page.records : []));
 
 const lower = (value) => String(value ?? '').toLowerCase();
 

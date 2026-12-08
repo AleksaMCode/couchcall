@@ -104,7 +104,23 @@
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
-          "timeout": 30000
+          "timeout": 30000,
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !Array.isArray($response.body.records) || $response.body.records.length < 200 }}",
+              "limitPagesFetched": true,
+              "maxRequests": 50
+            }
+          }
         }
       },
       "type": "n8n-nodes-base.httpRequest",
@@ -130,7 +146,23 @@
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
-          "timeout": 30000
+          "timeout": 30000,
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !Array.isArray($response.body.records) || $response.body.records.length < 200 }}",
+              "limitPagesFetched": true,
+              "maxRequests": 50
+            }
+          }
         }
       },
       "type": "n8n-nodes-base.httpRequest",
@@ -152,7 +184,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Lists the downloads that Radarr and Sonarr have in their queues.\n//\n// Each tells how large a download is, how much is left, how long that will\n// take, and whether something is wrong with it. A season pack is in Sonarr's\n// queue once per episode, each time with the numbers of the whole download,\n// so a download is taken once.\n// Output: one { key, id, percent, seconds_left, state } for each download, or\n// nothing. state is 'downloading', 'stalled', 'paused', 'waiting',\n// 'importing', 'blocked' or 'failed'.\n\nconst queues = [$('Get the Radarr queue').first().json, $('Get the Sonarr queue').first().json];\nconst records = queues.flatMap((queue) => (Array.isArray(queue?.records) ? queue.records : []));\n\nconst lower = (value) => String(value ?? '').toLowerCase();\n\n// \"00:12:30\", or \"1.02:00:00\" with days in front.\nconst seconds = (timeleft) => {\n  const match = /^(?:(\\d+)\\.)?(\\d{1,2}):(\\d{2}):(\\d{2})/.exec(String(timeleft ?? ''));\n  if (!match) return null;\n  const [days, hours, minutes, secs] = match.slice(1).map((part) => Number(part ?? 0));\n  return ((days * 24 + hours) * 60 + minutes) * 60 + secs;\n};\n\nconst state = (record) => {\n  const status = lower(record.status);\n  const tracked = lower(record.trackedDownloadState);\n  // Downloaded, but Radarr or Sonarr will not import it by themselves, for\n  // example because they cannot tell which film the files belong to.\n  if (tracked === 'importblocked') return 'blocked';\n  if (status === 'completed' || tracked.startsWith('import')) return 'importing';\n  if (status === 'failed' || tracked.startsWith('failed')) return 'failed';\n  // A torrent nobody can be reached for is reported as a warning with a text.\n  const said = [\n    record.errorMessage,\n    ...(record.statusMessages ?? []).flatMap((m) => [m?.title, ...(m?.messages ?? [])]),\n  ];\n  if (said.some((text) => /stalled/i.test(String(text ?? '')))) return 'stalled';\n  if (status === 'paused') return 'paused';\n  if (status === 'queued' || status === 'delay') return 'waiting';\n  return 'downloading';\n};\n\nconst downloads = new Map();\nfor (const record of records) {\n  const id = lower(record?.downloadId).trim();\n  if (id === '' || downloads.has(id)) continue;\n  const size = Number(record.size);\n  const left = Number(record.sizeleft);\n  const percent =\n    size > 0 && Number.isFinite(left) ? Math.min(100, Math.max(0, Math.floor(((size - left) / size) * 100))) : null;\n  downloads.set(id, {\n    key: `couchcall:dl:${id}`,\n    id,\n    percent,\n    seconds_left: seconds(record.timeleft),\n    state: state(record),\n  });\n}\n\nreturn [...downloads.values()].map((json) => ({ json }));\n"
+        "jsCode": "// Lists the downloads that Radarr and Sonarr have in their queues.\n//\n// Each tells how large a download is, how much is left, how long that will\n// take, and whether something is wrong with it. A season pack is in Sonarr's\n// queue once per episode, each time with the numbers of the whole download,\n// so a download is taken once. A long queue arrives in several pages, one\n// item for each.\n// Output: one { key, id, percent, seconds_left, state } for each download, or\n// nothing. state is 'downloading', 'stalled', 'paused', 'waiting',\n// 'importing', 'blocked' or 'failed'.\n\nconst pages = [...$('Get the Radarr queue').all(), ...$('Get the Sonarr queue').all()].map((item) => item.json);\nconst records = pages.flatMap((page) => (Array.isArray(page?.records) ? page.records : []));\n\nconst lower = (value) => String(value ?? '').toLowerCase();\n\n// \"00:12:30\", or \"1.02:00:00\" with days in front.\nconst seconds = (timeleft) => {\n  const match = /^(?:(\\d+)\\.)?(\\d{1,2}):(\\d{2}):(\\d{2})/.exec(String(timeleft ?? ''));\n  if (!match) return null;\n  const [days, hours, minutes, secs] = match.slice(1).map((part) => Number(part ?? 0));\n  return ((days * 24 + hours) * 60 + minutes) * 60 + secs;\n};\n\nconst state = (record) => {\n  const status = lower(record.status);\n  const tracked = lower(record.trackedDownloadState);\n  // Downloaded, but Radarr or Sonarr will not import it by themselves, for\n  // example because they cannot tell which film the files belong to.\n  if (tracked === 'importblocked') return 'blocked';\n  if (status === 'completed' || tracked.startsWith('import')) return 'importing';\n  if (status === 'failed' || tracked.startsWith('failed')) return 'failed';\n  // A torrent nobody can be reached for is reported as a warning with a text.\n  const said = [\n    record.errorMessage,\n    ...(record.statusMessages ?? []).flatMap((m) => [m?.title, ...(m?.messages ?? [])]),\n  ];\n  if (said.some((text) => /stalled/i.test(String(text ?? '')))) return 'stalled';\n  if (status === 'paused') return 'paused';\n  if (status === 'queued' || status === 'delay') return 'waiting';\n  return 'downloading';\n};\n\nconst downloads = new Map();\nfor (const record of records) {\n  const id = lower(record?.downloadId).trim();\n  if (id === '' || downloads.has(id)) continue;\n  const size = Number(record.size);\n  const left = Number(record.sizeleft);\n  const percent =\n    size > 0 && Number.isFinite(left) ? Math.min(100, Math.max(0, Math.floor(((size - left) / size) * 100))) : null;\n  downloads.set(id, {\n    key: `couchcall:dl:${id}`,\n    id,\n    percent,\n    seconds_left: seconds(record.timeleft),\n    state: state(record),\n  });\n}\n\nreturn [...downloads.values()].map((json) => ({ json }));\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
