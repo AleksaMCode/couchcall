@@ -2,7 +2,7 @@
 
 Follow these steps once on the server, in order. At the end:
 
-- a film and a season added by hand in Radarr and Sonarr download and appear in Plex;
+- a film and a season added by hand in Radarr and Sonarr download and appear in your media server;
 - a message such as "get me Dune Part Two" sent to your Telegram bot adds the film to Radarr, which downloads it.
 
 Replace `<server>` with the server's address on your network. Menu names can differ slightly between app versions.
@@ -182,8 +182,8 @@ With Monitor set to None, nothing is downloaded or upgraded for the existing lib
 
 1. **Radarr > Movies > Add New**: search for a film you do not have. Root folder `/data/Media/Films`, profile `Couchcall-1080p`, tick "Start search for missing movie". Add.
 2. **Radarr > Activity > Queue**: the download appears. It also shows in qBittorrent under the `movies` category.
-3. When it finishes, the film appears under `/media/rpi5/Media/Films/` and, shortly after, in Plex.
-4. **Sonarr > Series > Add New**: add a show with Monitor set to **None**. Open the show, then use the search icon next to one season. Confirm it downloads into `TV Shows/Shows/<Show>/` and appears in Plex.
+3. When it finishes, the film appears under `/media/rpi5/Media/Films/` and, shortly after, in your media server.
+4. **Sonarr > Series > Add New**: add a show with Monitor set to **None**. Open the show, then use the search icon next to one season. Confirm it downloads into `TV Shows/Shows/<Show>/` and appears in your media server.
 
 Check that hardlinks work: the two paths below should show the same inode number in the first column.
 
@@ -191,7 +191,7 @@ Check that hardlinks work: the two paths below should show the same inode number
 ls -i "/media/rpi5/torrents/movies/<download folder>/<file>" "/media/rpi5/Media/Films/<film folder>/<file>"
 ```
 
-If Plex does not pick up new files by itself, add **Settings > Connect > Plex Media Server** in Radarr and Sonarr, with a path mapping from `/data/Media` to `/media/rpi5/Media`.
+If your media server does not pick up new files by itself, add a connection to it under **Settings > Connect** in Radarr and Sonarr, with a path mapping from `/data/Media` to `/media/rpi5/Media`.
 
 ## 10. n8n
 
@@ -354,7 +354,7 @@ After that, a request is followed by these messages:
 | Radarr or Sonarr imported the file into the library folder | "Imported into the library: <title> (<year>)", or "Imported into the library in better quality: …" when it replaces a file |
 | The download finished but could not be imported, or needs a decision | "Download failed: <title> (<year>). <reason> Look at Activity > Queue in Radarr." |
 
-"Imported" means the file is in the library folder. It can be played once Plex has scanned that folder, which it normally does by itself shortly after; if it does not, see the end of step 9.
+"Imported" means the file is in the library folder. It can be played once your media server has scanned that folder, which it normally does by itself shortly after; if it does not, see the end of step 9.
 
 The messages go to the chat that asked. The bot remembers this for each film, each season and each single episode that was requested, for 30 days. So a chat that asked for season 1 of a show is not told about season 2, which another chat asked for. If several chats asked for the same thing, or one asked for a season and another for an episode of it, each of them is told. Anything else Radarr or Sonarr download, such as something added in their own web UI, is reported to the first chat in `ALLOWED_CHAT_IDS`.
 
@@ -370,7 +370,7 @@ If something goes wrong:
 
 ## 13. Subtitles
 
-Bazarr downloads subtitles for the films and episodes that Radarr and Sonarr hold. It saves each one next to its video file, named after it with the language code added, for example `Dune (2021).fr.srt`. Plex picks such a file up by itself.
+Bazarr downloads subtitles for the films and episodes that Radarr and Sonarr hold. It saves each one next to its video file, named after it with the language code added, for example `Dune (2021).fr.srt`. Your media server picks such a file up by itself.
 
 It needs the finished file, so it starts when Radarr or Sonarr has imported a download. If no subtitle exists yet, it looks again later. The bot is not involved and says nothing about subtitles. Step 14 adds a translation by a model for when your language is missing, and that one is reported in the chat.
 
@@ -422,7 +422,7 @@ If something goes wrong:
 - **"Movies" or "Series" stays empty.** Bazarr has not synced yet; **System > Tasks** shows the sync and lets you run it now.
 - **A film shows no file, or "path not found".** Bazarr cannot see the file under the path Radarr reports. Check that a path mapping was not added by mistake.
 - **Nothing is downloaded.** **System > Logs** says why. "Download limit exceeded" means the daily limit of the OpenSubtitles.com account was reached; Bazarr continues when it resets.
-- **A subtitle is there, but Plex does not show it.** Refresh the film's metadata in Plex once. Plex reads subtitle files during a library scan.
+- **A subtitle is there, but your media server does not show it.** Refresh the film's metadata there once. Media servers read subtitle files during a library scan.
 
 ## 14. Translate subtitles with a model (optional)
 
@@ -518,10 +518,10 @@ If something goes wrong:
 
 ## 15. Do not block boot when the drive is missing (recommended)
 
-Without `nofail`, a boot with the drive unplugged can stop in emergency mode, which on a headless server means no SSH. Stop Plex and the stack so nothing is using the drive:
+Without `nofail`, a boot with the drive unplugged can stop in emergency mode, which on a headless server means no SSH. Stop your media server and the stack so nothing is using the drive. Replace `<media-server>` with the name of your media server's service:
 
 ```bash
-sudo systemctl stop plexmediaserver
+sudo systemctl stop <media-server>
 docker compose stop
 ```
 
@@ -540,7 +540,7 @@ sudo umount /media/rpi5 && sudo mount -a && findmnt /media/rpi5
 Start everything again **before** rebooting. Containers that were stopped by hand stay stopped across a reboot, so skipping this makes the reboot check fail for the wrong reason.
 
 ```bash
-sudo systemctl start plexmediaserver
+sudo systemctl start <media-server>
 mountpoint -q /media/rpi5 && docker compose up -d || echo "Drive not mounted: stack not started"
 docker compose ps
 ```

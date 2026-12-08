@@ -1,5 +1,6 @@
 # Couchcall: the Telegram relay, n8n, and the media stack.
-# Plex is not here on purpose: it should already run natively on the server.
+# The media server is not here on purpose: it should already run natively on
+# the server.
 # Setup steps are in docs/setup.md.
 
 name: couchcall
