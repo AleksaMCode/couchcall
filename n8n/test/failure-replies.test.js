@@ -167,3 +167,15 @@ test('a failed tag change releases the lock, searches for nothing, and says so',
 test('the "Added" reply carries what the request said about subtitles', () => {
   assert.match(reply('Reply: added'), /\$\('Lock the request'\)\.first\(\)\.json\.note \?\? ''/);
 });
+
+test('a translation choice that could not be saved is named in the reply, with or without the lock', () => {
+  // Every other way to "Release the lock" passes "Radarr or Sonarr?" first.
+  for (const name of ['Reply: add failed', 'Reply: lock not released']) {
+    const text = reply(name);
+    assert.match(
+      text,
+      /^=\{\{ !\$\('Radarr or Sonarr\?'\)\.isExecuted \? 'I could not save the choice about the AI translation for '/,
+    );
+    assert.match(text, /so nothing was searched for/);
+  }
+});

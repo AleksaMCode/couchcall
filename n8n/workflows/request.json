@@ -1052,7 +1052,7 @@
             {
               "id": "1533c228-86c5-5333-a320-d7ed7eb91469",
               "name": "reply",
-              "value": "={{ $('Unlock the show').isExecuted && $('Unlock the show').first(0).json.stopped === true ? $('Check the episodes again').first(0).json.reply + ' I' : $('Lock the request').first().json.app + ' could not ' + ($('Start the search').isExecuted ? 'start the search for' : $('Monitor the episodes').isExecuted ? 'mark the episodes as monitored for' : $('Get the episodes again').isExecuted && !$('Check the episodes again').isExecuted ? 'list the episodes of' : $('Lock the request').first().json.app === 'Radarr' ? 'add' : 'finish the request for') + ' ' + $('Lock the request').first().json.name + '. I also' }} couldn't reach Valkey to clear the request, so asking again may be refused for up to {{ Math.ceil($('Settings').first().json.lock_ttl / 60) }} minutes.",
+              "value": "={{ !$('Radarr or Sonarr?').isExecuted ? 'I could not save the choice about the AI translation for ' + $('Lock the request').first().json.name + ', so nothing was searched for. I also' : $('Unlock the show').isExecuted && $('Unlock the show').first(0).json.stopped === true ? $('Check the episodes again').first(0).json.reply + ' I' : $('Lock the request').first().json.app + ' could not ' + ($('Start the search').isExecuted ? 'start the search for' : $('Monitor the episodes').isExecuted ? 'mark the episodes as monitored for' : $('Get the episodes again').isExecuted && !$('Check the episodes again').isExecuted ? 'list the episodes of' : $('Lock the request').first().json.app === 'Radarr' ? 'add' : 'finish the request for') + ' ' + $('Lock the request').first().json.name + '. I also' }} couldn't reach Valkey to clear the request, so asking again may be refused for up to {{ Math.ceil($('Settings').first().json.lock_ttl / 60) }} minutes.",
               "type": "string"
             }
           ]
@@ -1075,7 +1075,7 @@
             {
               "id": "ed3ca638-2d45-5eda-b17e-df014be31cc6",
               "name": "reply",
-              "value": "={{ $('Take tags off the show').isExecuted && !$('Lock the show').isExecuted ? 'Sonarr could not change the subtitle setting of ' + $('Lock the request').first().json.name + ', so nothing was searched for. Try again; if it keeps failing, check the log of Sonarr.' : $('Lock the request').first().json.app === 'Radarr' ? 'Radarr could not add ' + $('Lock the request').first().json.name + '. Check its log, then try again.' : 'I could not finish the request for ' + $('Lock the request').first().json.name + ': a step failed before anything was searched for. Try again; if it keeps failing, check the logs of Sonarr and n8n.' }}",
+              "value": "={{ !$('Radarr or Sonarr?').isExecuted ? 'I could not save the choice about the AI translation for ' + $('Lock the request').first().json.name + ', so nothing was searched for. Check that Valkey is running, then try again.' : $('Take tags off the show').isExecuted && !$('Lock the show').isExecuted ? 'Sonarr could not change the subtitle setting of ' + $('Lock the request').first().json.name + ', so nothing was searched for. Try again; if it keeps failing, check the log of Sonarr.' : $('Lock the request').first().json.app === 'Radarr' ? 'Radarr could not add ' + $('Lock the request').first().json.name + '. Check its log, then try again.' : 'I could not finish the request for ' + $('Lock the request').first().json.name + ': a step failed before anything was searched for. Try again; if it keeps failing, check the logs of Sonarr and n8n.' }}",
               "type": "string"
             }
           ]
@@ -2501,7 +2501,7 @@
           "name": "Valkey"
         }
       },
-      "onError": "continueRegularOutput"
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -3727,6 +3727,13 @@
         [
           {
             "node": "Radarr or Sonarr?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Release the lock",
             "type": "main",
             "index": 0
           }

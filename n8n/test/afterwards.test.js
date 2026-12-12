@@ -69,7 +69,7 @@ test('a declined translation is noted as "off"; anything else as "on"', async ()
   assert.equal(episode.translate_value, 'off');
 });
 
-test('the translation choice is kept as long as the note, and a failed write stops nothing', () => {
+test('the translation choice is kept as long as the note, and a failed write stops the request', () => {
   const workflow = JSON.parse(
     require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'workflows', 'request.json'), 'utf8'),
   );
@@ -77,7 +77,14 @@ test('the translation choice is kept as long as the note, and a failed write sto
   const note = workflow.nodes.find((node) => node.name === 'Remember who asked');
   assert.equal(write.parameters.keyType, 'string');
   assert.equal(write.parameters.ttl, note.parameters.ttl);
-  assert.equal(write.onError, 'continueRegularOutput');
+  // Without the stored choice a declined translation would run, and an
+  // earlier "off" would outlive a request that allows it. So the request ends
+  // before anything is added or searched for, and its lock is released.
+  assert.equal(write.onError, 'continueErrorOutput');
+  assert.deepEqual(
+    workflow.connections['Remember the translation choice'].main[1].map((to) => to.node),
+    ['Release the lock'],
+  );
 });
 
 test('the note is a set of chats, so a second chat is added and does not replace the first', () => {
