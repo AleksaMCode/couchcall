@@ -4,8 +4,21 @@
 // profile belongs to the whole show, not to one season. A new show gets the
 // profile for the requested resolution, and is added without downloading
 // anything; the season or episode is chosen in a later step.
-// Output: { ok: true, series_id, label, body } or { ok: false, reply }.
-// series_id is 0 and body is set when the show still has to be added.
+//
+// Subtitles are turned off for the whole show, as a tag on it: Bazarr is set
+// up to take the language profile away from a show with that tag. A request
+// without subtitles puts the tag on the show, and one that explicitly asks
+// for subtitles takes it off again and puts the tag for subtitles on. A request that says nothing leaves the show as it is. A new
+// show is added with its tags; for a show Sonarr has, "Choose the episodes"
+// works out the change from its current tags, and the change is made just
+// before the episodes are searched for. The two tags were asked for just
+// before: Sonarr creates a tag that does not exist yet, and returns the one
+// that does. Sonarr deletes tags that nothing uses, so they cannot simply be
+// created once by hand.
+// Output: { ok: true, series_id, label, note, tags_add, tags_remove, body } or
+// { ok: false, reply }. series_id is 0 and body is set when the show still has
+// to be added. note is added to the reply that the request was added, or
+// empty; tags_add and tags_remove are ids of Sonarr's tags.
 
 const settings = $('Settings').first().json;
 const request = $('Check request').first().json.request;
@@ -21,22 +34,55 @@ const profiles = $input
 const wantsUhd = request.resolution === '2160p';
 const profileName = wantsUhd ? settings.profile_4k : settings.profile_default;
 
+const fail = (reply) => [{ json: { ok: false, reply } }];
+
+const tagId = (node) => {
+  const id = $(node).first().json?.id;
+  return Number.isInteger(id) ? id : null;
+};
+const offTag = tagId("Get Sonarr's no-subtitles tag");
+const onTag = tagId("Get Sonarr's subtitles tag");
+if (offTag === null || onTag === null) return fail('Sonarr did not return the tags for subtitles. Try again.');
+
+const current = show.id ? (show.tags ?? []) : [];
+const isOff = current.includes(offTag);
+
+let tags_add = [];
+let tags_remove = [];
+let note = request.translate === false ? ', without AI translation' : '';
+if (request.subtitles === false) {
+  // The tag for subtitles would give the show its profile back.
+  tags_add = [offTag];
+  tags_remove = current.includes(onTag) ? [onTag] : [];
+  note = ', without subtitles for the whole show';
+} else if (request.subtitles === true && isOff) {
+  // Taking the tag off alone leaves the show without a profile in Bazarr.
+  // The tag for subtitles is matched to the profile there and brings it back.
+  tags_remove = [offTag];
+  tags_add = [onTag];
+  note = ', with subtitles again for the whole show';
+} else if (isOff) {
+  note = ', without subtitles, as set for the show before';
+}
+
 if (show.id) {
-  const current = profiles.find((profile) => profile.id === show.qualityProfileId);
-  const note = current && current.name !== profileName ? `, with the show's existing profile "${current.name}"` : '';
-  return [{ json: { ok: true, series_id: show.id, label: `${name} ${what}${note}`, body: null } }];
+  const currentProfile = profiles.find((profile) => profile.id === show.qualityProfileId);
+  const kept =
+    currentProfile && currentProfile.name !== profileName
+      ? `, with the show's existing profile "${currentProfile.name}"`
+      : '';
+  return [
+    {
+      json: { ok: true, series_id: show.id, label: `${name} ${what}${kept}`, note, tags_add, tags_remove, body: null },
+    },
+  ];
 }
 
 const profile = profiles.find((candidate) => candidate.name === profileName);
 if (!profile) {
-  return [
-    {
-      json: {
-        ok: false,
-        reply: `Sonarr has no quality profile named "${profileName}". Create it in Sonarr, or correct the profile name in the settings.`,
-      },
-    },
-  ];
+  return fail(
+    `Sonarr has no quality profile named "${profileName}". Create it in Sonarr, or correct the profile name in the settings.`,
+  );
 }
 
 return [
@@ -45,8 +91,12 @@ return [
       ok: true,
       series_id: 0,
       label: `${name} ${what}${wantsUhd ? ', up to 4K' : ''}`,
+      note,
+      tags_add,
+      tags_remove,
       body: {
         ...show,
+        tags: [...new Set([...(show.tags ?? []), ...tags_add])],
         rootFolderPath: settings.tv_root,
         qualityProfileId: profile.id,
         monitored: true,

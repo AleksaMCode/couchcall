@@ -59,6 +59,16 @@ if (mediaType === 'tv') {
   }
 }
 
+// Subtitles and their translation by AI: true or false only when the message
+// says so, otherwise null. Null is kept, not turned into true here, because
+// the steps that follow treat "asked for" and "not mentioned" differently: a
+// show that has its subtitles turned off keeps that until a request asks for
+// them again. Anything but false still means subtitles and a translation.
+// Without subtitles there is nothing to translate.
+const choice = (value) => (value === true || value === false ? value : null);
+const subtitles = choice(answer.subtitles);
+const translate = subtitles === false ? false : choice(answer.translate);
+
 return [
   {
     json: {
@@ -72,6 +82,8 @@ return [
         // No resolution in the message means 1080p.
         resolution: answer.resolution === '2160p' ? '2160p' : '1080p',
         language: answer.language === 'sr' ? 'sr' : 'en',
+        subtitles,
+        translate,
       },
     },
   },

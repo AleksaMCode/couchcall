@@ -35,11 +35,14 @@ const choose = async ({
   label,
   body = null,
   runIndex = 0,
+  prepared = {},
 } = {}) => {
   const nodes = {
     'Check request': [{ request: { season: 2, episode } }],
     'Pick the show': [{ show: { tvdbId: 371980 }, name: 'Severance (2022)' }],
-    'Prepare the show': [{ label: label ?? `Severance (2022) ${episode ? `S02E0${episode}` : 'season 2'}`, body }],
+    'Prepare the show': [
+      { label: label ?? `Severance (2022) ${episode ? `S02E0${episode}` : 'season 2'}`, body, ...prepared },
+    ],
     'Show id': [{ series_id: 7 }],
     'Get the show': [{ id: 7, qualityProfileId: 4, ...show }],
     "Get Sonarr's quality profiles": PROFILES,
@@ -180,4 +183,22 @@ test('no step of the workflow removes a show from Sonarr', () => {
     workflow.connections['Episodes ready?'].main.map((output) => output.map((to) => to.node)),
     [['Lock the request'], ['Wait a moment'], ['Send reply']],
   );
+});
+
+// --- Subtitle tags ----------------------------------------------------------
+
+test("the subtitle tags are applied to the show's tags as Sonarr has them now", async () => {
+  const out = await choose({ show: { tags: [1, 4] }, prepared: { note: ', note', tags_add: [3], tags_remove: [4] } });
+  assert.equal(out.state, 'ok');
+  assert.equal(out.note, ', note');
+  assert.deepEqual(out.series_tags, { seriesIds: [7], tags: [1, 3], applyTags: 'replace' });
+});
+
+test("nothing is sent when the show's tags stay as they are", async () => {
+  // A show added a moment ago already has its tags.
+  assert.equal((await choose({ show: { tags: [3] }, prepared: { tags_add: [3], tags_remove: [] } })).series_tags, null);
+  assert.equal((await choose({ show: { tags: [1] }, prepared: { tags_add: [], tags_remove: [4] } })).series_tags, null);
+  const plain = await choose();
+  assert.equal(plain.series_tags, null);
+  assert.equal(plain.note, '');
 });

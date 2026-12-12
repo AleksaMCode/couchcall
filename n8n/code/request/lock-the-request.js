@@ -6,13 +6,15 @@
 // last longer. Here a refused request changes nothing.
 // Used for films and for TV. The app, name and lock key it was given are passed
 // on, so the steps after it can use them whichever branch they came from.
-// Output: { acquired: true or false, app, name, lock_key }. Fails if Valkey
+// Output: { acquired: true or false, app, name, note, lock_key }. Fails if Valkey
 // does not answer.
 
 const net = require('net');
 
 const settings = $('Settings').first().json;
 const { app, name, lock_key: key } = $input.first().json;
+// What the reply that the request was added says about subtitles, or nothing.
+const note = $input.first().json.note ?? '';
 const args = ['SET', key, '1', 'NX', 'EX', String(settings.lock_ttl)];
 
 // The Redis protocol: the number of parts, then each part with its length.
@@ -38,6 +40,6 @@ const answer = await new Promise((resolve, reject) => {
 });
 
 // "+OK": the key was created. "$-1" or "_": it already existed.
-if (answer === '+OK') return [{ json: { acquired: true, app, name, lock_key: key } }];
-if (answer === '$-1' || answer === '_') return [{ json: { acquired: false, app, name, lock_key: key } }];
+if (answer === '+OK') return [{ json: { acquired: true, app, name, note, lock_key: key } }];
+if (answer === '$-1' || answer === '_') return [{ json: { acquired: false, app, name, note, lock_key: key } }];
 throw new Error(`Unexpected answer from Valkey: ${answer}`);

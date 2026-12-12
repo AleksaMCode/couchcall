@@ -27,8 +27,30 @@ test('a film request is accepted with defaults', async () => {
       episode: null,
       resolution: '1080p',
       language: 'en',
+      subtitles: null,
+      translate: null,
     },
   });
+});
+
+test('subtitles and translation: true or false when stated, otherwise null', async () => {
+  const flags = async (extra) => {
+    const { subtitles, translate } = (await check(film(extra))).request;
+    return { subtitles, translate };
+  };
+  assert.deepEqual(await flags({ subtitles: true, translate: false }), { subtitles: true, translate: false });
+  assert.deepEqual(await flags({ subtitles: null, translate: true }), { subtitles: null, translate: true });
+  // Anything but a boolean counts as not stated.
+  assert.deepEqual(await flags({ subtitles: 'no', translate: 0 }), { subtitles: null, translate: null });
+  assert.deepEqual(await flags({}), { subtitles: null, translate: null });
+});
+
+test('without subtitles there is no translation either', async () => {
+  for (const translate of [true, null, false]) {
+    const { request } = await check(film({ subtitles: false, translate }));
+    assert.equal(request.subtitles, false);
+    assert.equal(request.translate, false);
+  }
 });
 
 test('resolution and language are kept when stated', async () => {

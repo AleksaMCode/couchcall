@@ -139,15 +139,16 @@ test('a film Radarr already has is not added again', async () => {
   );
 });
 
-const build = async (resolution, profiles) => {
+const build = async (resolution, profiles, { request = {}, tag } = {}) => {
   const [out] = await runNode(BUILD, {
     input: profiles,
     nodes: {
       Settings: [
         { profile_default: 'Couchcall-1080p', profile_4k: 'Couchcall-2160p', movies_root: '/data/Media/Films' },
       ],
-      'Check request': [{ request: { resolution } }],
+      'Check request': [{ request: { resolution, ...request } }],
       'Pick the match': [{ movie: { title: 'Heat', year: 1995, tmdbId: 949 }, name: 'Heat (1995)' }],
+      ...(tag === undefined ? {} : { "Get Radarr's no-subtitles tag": [tag] }),
     },
   });
   return out;
@@ -171,8 +172,41 @@ test('the add request uses the default profile and the films folder', async () =
     qualityProfileId: 4,
     monitored: true,
     minimumAvailability: 'released',
+    tags: [],
     addOptions: { searchForMovie: true },
   });
+  assert.equal(out.note, '');
+});
+
+const TAG = { id: 3, label: 'no-subs' };
+
+test('a film without subtitles is added with the tag that turns them off', async () => {
+  const out = await build('1080p', PROFILES, { request: { subtitles: false, translate: false }, tag: TAG });
+  assert.equal(out.ok, true);
+  assert.deepEqual(out.body.tags, [3]);
+  assert.equal(out.note, ', without subtitles');
+});
+
+test('subtitles that were asked for or not mentioned add no tag', async () => {
+  for (const subtitles of [true, null]) {
+    const out = await build('1080p', PROFILES, { request: { subtitles }, tag: TAG });
+    assert.deepEqual(out.body.tags, []);
+    assert.equal(out.note, '');
+  }
+});
+
+test('a declined translation is named in the reply', async () => {
+  const out = await build('1080p', PROFILES, { request: { subtitles: null, translate: false } });
+  assert.deepEqual(out.body.tags, []);
+  assert.equal(out.note, ', without AI translation');
+});
+
+test('without subtitles, an answer from Radarr without a tag id stops the request', async () => {
+  for (const tag of [{}, { id: '3' }, { message: 'error' }]) {
+    const out = await build('1080p', PROFILES, { request: { subtitles: false }, tag });
+    assert.equal(out.ok, false);
+    assert.match(out.reply, /Radarr did not return the tag that turns subtitles off/);
+  }
 });
 
 test('a 4K request uses the 4K profile and says so', async () => {

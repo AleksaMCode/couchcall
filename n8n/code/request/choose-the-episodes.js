@@ -11,9 +11,14 @@
 // episodes again" therefore chooses the episodes again from a fresh list, and
 // the search; this step's result decides whether the request is made at all,
 // and what it is called.
+//
+// The subtitle tags that "Prepare the show" chose are applied to the show's
+// tags as Sonarr has them now, read in "Get the show". A show added a moment
+// ago already has them; series_tags is then null, and nothing is sent.
 // Output: { state: 'wait' }, { state: 'fail', reply }, or
-// { state: 'ok', app, name, lock_key, series_id, season, whole_season, episode_ids,
-//   season_pass }.
+// { state: 'ok', app, name, note, lock_key, series_id, season, whole_season,
+//   episode_ids, season_pass, series_tags }. series_tags is the body that
+// sets the show's tags in Sonarr, or null when they stay as they are.
 
 const MAX_TRIES = 20;
 
@@ -83,12 +88,24 @@ if (request.episode) {
   if (wanted.length === 0) return fail(`${label} is already in the library.`);
 }
 
+// The show's tags after the change. The whole list is sent ("replace"), so
+// the result does not depend on the order of the ids.
+const tagsNow = Array.isArray(current.tags) ? current.tags : [];
+const tagsAfter = [
+  ...new Set([...tagsNow.filter((tag) => !(prepared.tags_remove ?? []).includes(tag)), ...(prepared.tags_add ?? [])]),
+];
+const tagsChange =
+  tagsAfter.length !== tagsNow.length || tagsAfter.some((tag) => !tagsNow.includes(tag))
+    ? { seriesIds: [seriesId], tags: tagsAfter, applyTags: 'replace' }
+    : null;
+
 return [
   {
     json: {
       state: 'ok',
       app: 'Sonarr',
       name: label,
+      note: prepared.note ?? '',
       lock_key: `couchcall:req:tv:${show.tvdbId}:s${request.season}:e${request.episode ?? 'all'}`,
       series_id: seriesId,
       season: request.season,
@@ -108,6 +125,7 @@ return [
           },
         ],
       },
+      series_tags: tagsChange,
     },
   },
 ];

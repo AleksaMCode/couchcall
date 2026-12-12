@@ -50,7 +50,13 @@ const lockRequest = (net) =>
 test('request lock: taken when Valkey creates the key', async () => {
   const net = fakeNet(['+OK\r\n']);
   const [out] = await lockRequest(net);
-  assert.deepEqual(out, { acquired: true, app: 'Radarr', name: 'Heat (1995)', lock_key: 'couchcall:req:movie:949' });
+  assert.deepEqual(out, {
+    acquired: true,
+    app: 'Radarr',
+    name: 'Heat (1995)',
+    note: '',
+    lock_key: 'couchcall:req:movie:949',
+  });
   assert.deepEqual(net.connections, [{ host: 'valkey', port: 6379 }]);
   // One command that creates the key only if it is absent, with its expiry.
   assert.deepEqual(net.commands, [

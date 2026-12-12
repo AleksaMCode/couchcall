@@ -259,6 +259,7 @@ The workflows read these settings from `.env`. The defaults fit the setup in thi
 | `NOTHING_FOUND_MINUTES` | How long after a request the bot looks whether a release was found, and says so if none was. `0` turns this off |
 | `DOWNLOAD_PROGRESS` | `true` unless set: the message about a download is updated every minute with how far it is. `false` turns this off |
 | `DOWNLOAD_STALLED_MINUTES` | How long a download has to stay stalled before the chat gets a message about it. `0` turns the message off |
+| `SUBTITLES_OFF_TAG`, `SUBTITLES_ON_TAG` | The tags a request without subtitles uses, `no-subs` and `subs` unless set. Step 13 sets up Bazarr for them |
 | `ALLOWED_CHAT_IDS` | The same list the relay uses. The first chat on it is told about downloads that no request can be found for |
 
 After changing one, apply it with `docker compose up -d n8n` (and `relay`, for `ALLOWED_CHAT_IDS`).
@@ -303,6 +304,8 @@ The relay ignores every chat that is not listed in `ALLOWED_CHAT_IDS`, without r
    | The same with the year and "in 4K" | "Added <title> (<year>), up to 4K. Searching for a release." |
    | A season, for example "get me Severance season 2" | "Added Severance (2022) season 2. Searching for a release." The show appears in Sonarr with only that season monitored |
    | The same season again | "Severance (2022) season 2 was already requested a short while ago." |
+   | A film without subtitles, for example "get me Heat, no subs" | "Added Heat (1995), without subtitles. Searching for a release." See step 13 |
+   | A film whose subtitles are enough in English, for example "get me Heat, no AI translation" | "Added Heat (1995), without AI translation. Searching for a release." See step 14 |
    | One episode, for example "get me Slow Horses S01E01" | "Added Slow Horses (2022) S01E01. Searching for a release." Only that episode is monitored |
    | A show without a season, for example "get me Severance" | A reply asking for the season |
    | A season the show does not have | "<show> (<year>) has no season <number>." |
@@ -427,6 +430,22 @@ The steps describe Bazarr 1.6.2, the version this stack runs.
    With a free account, do not select the whole library at once: Bazarr then asks for more subtitles than the daily limit allows, and continues on the following days.
 9. Test it: open a film in Bazarr that has the profile and click the search icon. A subtitle is listed under the film within a minute, and the file appears next to the video.
 
+### Requests without subtitles
+
+A free OpenSubtitles.com account runs out of downloads quickly. A message can therefore ask for no subtitles: "get me Heat, no subs", or in Serbian "skini mi Kuma bez titlova" or "bez prevoda" ("prevod" is read as the subtitles). The bot then puts a tag on the film in Radarr, and Bazarr, set up as below, gives a film with that tag no language profile, so it never searches for a subtitle for it. A message that says nothing about subtitles gets them as before.
+
+For TV the tag goes on the whole show, not on one season: Bazarr sets languages per show. It stays there for later requests of the show that say nothing about subtitles, and the reply mentions it. A request that asks for subtitles again ("with subtitles", "sa titlovima") swaps it for a second tag, which Bazarr matches to the `Couchcall` profile. A film is always new to Radarr when it is requested, so it never needs the second tag.
+
+The tags are `no-subs` and `subs` unless `SUBTITLES_OFF_TAG` and `SUBTITLES_ON_TAG` in `.env` name others (letters a-z, digits and hyphens only). The bot creates them in Radarr and Sonarr when it needs them; Radarr and Sonarr delete tags that nothing uses, so creating them there by hand does not last. Only Bazarr has to be told about them, once:
+
+1. **Settings > Languages**: open the `Couchcall` profile, set its **Tag** to `subs` and **Confirm**.
+2. On the same page, turn on the tag-based profile selection for **Series** and for **Movies**, and add `no-subs` to the tags that remove the profile. **Save**.
+
+   Bazarr reads the tags each time it syncs a film or show from Radarr or Sonarr. The tag that removes the profile wins over one that sets it.
+3. Test it: ask the bot for a film you do not have, adding "no subs". In Radarr the film has the tag `no-subs`, and in Bazarr, under **Movies**, it has no profile.
+
+A film or show that should get subtitles again later: take the tag off in Radarr or Sonarr, then choose the profile for it in Bazarr. Taking the tag off alone leaves it without a profile.
+
 Two things Bazarr does not promise:
 
 - **That your other language exists.** For a new or less known film there may be no subtitle in it yet. Bazarr keeps looking for some weeks, and English is there in the meantime.
@@ -504,6 +523,8 @@ A translation costs money on each use: a film is about 1,000 to 2,000 subtitle e
    Bazarr fills in each `{{...}}` only where it stands as a word of its own, which is why they are at the end and the command refers to them as `$1` to `$4`. Keep their order.
 6. If Bazarr itself sends notifications to the chat, turn on its option not to notify for manual actions (**Settings > Notifications**). Bazarr counts the translated file as uploaded by hand and would announce it a second time.
 7. Test it: ask the bot for a film that is not in the library yet and has no subtitle in your language. When the download is imported, Bazarr fetches the English subtitle. After the wait, the chat gets the first message below, and some minutes later the second. The file appears next to the video, for example `Dune (2021).fr.srt`.
+
+A request can decline the translation and keep the subtitles Bazarr finds: "get me Heat, English subtitles are enough", "no AI translation", or "samo engleski titl". Nothing is translated for that film, season or episode then, and nothing is said about it. The latest request for it decides, whichever chat sent it. A request without subtitles (step 13) has nothing to translate either.
 
 The chat that asked for the film or episode is told. With `SUBTITLE_TRANSLATE_ONLY_REQUESTED=false`, a translation for something nobody asked the bot for is reported to the first chat in `ALLOWED_CHAT_IDS`.
 

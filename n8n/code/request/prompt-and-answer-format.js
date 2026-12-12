@@ -26,6 +26,11 @@ Other fields:
 - resolution: "2160p" when the message asks for 4K, UHD or 2160p. "1080p" when it asks for full HD or 1080p. Otherwise null.
 - language: "sr" when the message is written in Serbian, otherwise "en".
 
+Subtitles:
+- subtitles: false when the message says it wants no subtitles at all: "no subs", "without subtitles", "bez titlova", "bez titla". In Serbian, "prevod" usually means the subtitles, so "bez prevoda" is also subtitles false. true when the message explicitly asks for subtitles: "with subtitles", "sa titlovima", "sa prevodom". Otherwise null. Never guess.
+- translate: whether a missing subtitle may be translated by AI. false only when the message keeps the subtitles but clearly declines the translation: "English subtitles are enough", "no AI translation", "samo engleski titl", "bez AI prevoda". true only when the message explicitly asks for the translation. Otherwise null. Never guess.
+- When subtitles is false, translate is null: no subtitles means nothing to translate.
+
 Intent:
 - "download": the message asks for exactly one film, or for exactly one season or exactly one episode of one TV show.
 - "not_a_request": the message does not ask for a film or TV show, for example "thanks" or a question.
@@ -46,7 +51,19 @@ const oneOfOrNull = (...words) => ({ anyOf: [{ type: 'string', enum: words }, { 
 const schema = {
   type: 'object',
   additionalProperties: false,
-  required: ['intent', 'media_type', 'title', 'year', 'season', 'episode', 'resolution', 'language', 'reason'],
+  required: [
+    'intent',
+    'media_type',
+    'title',
+    'year',
+    'season',
+    'episode',
+    'resolution',
+    'language',
+    'subtitles',
+    'translate',
+    'reason',
+  ],
   properties: {
     intent: { type: 'string', enum: ['download', 'not_a_request', 'unsupported'] },
     media_type: oneOfOrNull('movie', 'tv'),
@@ -56,6 +73,10 @@ const schema = {
     episode: { type: ['integer', 'null'] },
     resolution: oneOfOrNull('2160p', '1080p'),
     language: { type: 'string', enum: ['en', 'sr'] },
+    // true, false, or null when the message does not say. "Check request"
+    // decides what null means, so the model never has to guess a default.
+    subtitles: { type: ['boolean', 'null'] },
+    translate: { type: ['boolean', 'null'] },
     reason: { type: ['string', 'null'] },
   },
 };

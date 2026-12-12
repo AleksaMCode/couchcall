@@ -78,3 +78,13 @@ test('the instructions put "unsupported" before the rule for a show without a se
   assert.ok(unsupportedFirst > 0 && noSeason > unsupportedFirst);
   assert.match(instructions, /whether or not it names a season \("episodes 3 and 4 of Severance"\)/);
 });
+
+test('subtitles and translation are true, false, or null when the message does not say', async () => {
+  const { schema } = (await build('x')).response_format.json_schema;
+  assert.deepEqual(schema.properties.subtitles, { type: ['boolean', 'null'] });
+  assert.deepEqual(schema.properties.translate, { type: ['boolean', 'null'] });
+  const instructions = (await build('x')).messages[0].content;
+  // In Serbian, "prevod" is usually the subtitles, not a translation.
+  assert.match(instructions, /"bez prevoda" is also subtitles false/);
+  assert.match(instructions, /translate: whether a missing subtitle may be translated by AI/);
+});

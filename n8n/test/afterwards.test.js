@@ -33,7 +33,12 @@ const who = async (app, request, nodes) => {
 
 test('who asked for a film is noted under its TMDB id', async () => {
   const out = await who('Radarr', { media_type: 'movie' }, { 'Pick the match': [{ movie: { tmdbId: 603 } }] });
-  assert.deepEqual(out, { who_key: 'couchcall:who:movie:603', who_value: '100' });
+  assert.deepEqual(out, {
+    who_key: 'couchcall:who:movie:603',
+    who_value: '100',
+    translate_key: 'couchcall:translate:movie:603',
+    translate_value: 'on',
+  });
 });
 
 test('who asked for TV is noted under the season or the episode, not under the whole show', async () => {
@@ -41,10 +46,38 @@ test('who asked for TV is noted under the season or the episode, not under the w
   const one = await who('Sonarr', { season: 1 }, show);
   const two = await who('Sonarr', { season: 2 }, show);
   // Two chats that ask for different seasons do not replace each other.
-  assert.deepEqual(one, { who_key: 'couchcall:who:tv:371980:s1', who_value: '100' });
+  assert.deepEqual(one, {
+    who_key: 'couchcall:who:tv:371980:s1',
+    who_value: '100',
+    translate_key: 'couchcall:translate:tv:371980:s1',
+    translate_value: 'on',
+  });
   assert.equal(two.who_key, 'couchcall:who:tv:371980:s2');
   const episode = await who('Sonarr', { season: 2, episode: 3 }, show);
   assert.equal(episode.who_key, 'couchcall:who:tv:371980:s2:e3');
+});
+
+test('a declined translation is noted as "off"; anything else as "on"', async () => {
+  const film = { 'Pick the match': [{ movie: { tmdbId: 603 } }] };
+  assert.equal((await who('Radarr', { translate: false }, film)).translate_value, 'off');
+  for (const translate of [true, null, undefined]) {
+    assert.equal((await who('Radarr', { translate }, film)).translate_value, 'on');
+  }
+  const show = { 'Pick the show': [{ show: { tvdbId: 371980 } }] };
+  const episode = await who('Sonarr', { season: 2, episode: 3, translate: false }, show);
+  assert.equal(episode.translate_key, 'couchcall:translate:tv:371980:s2:e3');
+  assert.equal(episode.translate_value, 'off');
+});
+
+test('the translation choice is kept as long as the note, and a failed write stops nothing', () => {
+  const workflow = JSON.parse(
+    require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'workflows', 'request.json'), 'utf8'),
+  );
+  const write = workflow.nodes.find((node) => node.name === 'Remember the translation choice');
+  const note = workflow.nodes.find((node) => node.name === 'Remember who asked');
+  assert.equal(write.parameters.keyType, 'string');
+  assert.equal(write.parameters.ttl, note.parameters.ttl);
+  assert.equal(write.onError, 'continueRegularOutput');
 });
 
 test('the note is a set of chats, so a second chat is added and does not replace the first', () => {
@@ -142,7 +175,8 @@ test('who asked is saved before the film is added or the search is started', () 
   // fetch, so the note has to exist by then.
   assert.deepEqual(next('Not requested recently?'), ['Note who asked']);
   assert.deepEqual(next('Note who asked'), ['Remember who asked']);
-  assert.deepEqual(next('Remember who asked'), ['Radarr or Sonarr?']);
+  assert.deepEqual(next('Remember who asked'), ['Remember the translation choice']);
+  assert.deepEqual(next('Remember the translation choice'), ['Radarr or Sonarr?']);
   assert.ok(reaches('Radarr or Sonarr?', 'Add the film'));
   assert.ok(reaches('Radarr or Sonarr?', 'Start the search'));
 });

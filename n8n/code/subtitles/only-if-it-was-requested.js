@@ -6,10 +6,22 @@
 // asked for a film, season or episode, and keeps the note for 30 days. With
 // no note there was no request, and nothing is translated and nothing said.
 // The setting turns this off, so that every subtitle is considered.
+//
+// A request can also decline the translation. "Translation allowed?" read
+// what the request noted for each key: "off", "on", or nothing. For an
+// episode the keys are its season's and its own, in that order, and the one
+// that was noted last in that order decides: a request for the episode
+// itself says more than one for its whole season. "off" ends the run here
+// whatever the setting, and nothing is said.
 // Output: what "Who asked?" read, or nothing to end the run here.
 
 const settings = $('Settings').first().json;
-const notes = $input.all();
+const notes = $('Who asked?').all();
+const choices = $input
+  .all()
+  .map((item) => item.json.translate)
+  .filter((choice) => choice === 'on' || choice === 'off');
+if (choices.length > 0 && choices[choices.length - 1] === 'off') return [];
 
 const off = ['false', '0', 'no', 'off'].includes(
   String(settings.only_requested ?? '')

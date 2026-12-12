@@ -161,6 +161,7 @@ test('a film with only English is translated, and the chat that asked for it is 
       to_name: 'Serbian',
       text: 'Starting AI-powered translation of the subtitles for Dune (2021), from English to Serbian.',
       who_key: 'couchcall:who:movie:438631',
+      translate_key: 'couchcall:translate:movie:438631',
     },
   ]);
 });
@@ -220,6 +221,7 @@ test('a file with no text is reported, to the chat that asked', async () => {
         to_name: 'Serbian',
         text: 'AI-powered translation failed for Dune (2021): the English subtitle file could not be read.',
         who_key: 'couchcall:who:movie:438631',
+        translate_key: 'couchcall:translate:movie:438631',
       },
     ]);
   }
@@ -499,11 +501,29 @@ test('after ten minutes it is given up, with the reason', async () => {
 
 // --- Only if it was requested -----------------------------------------------
 
-const requested = (who, only_requested) =>
+const requested = (who, only_requested, translate = who.map(() => null)) =>
   runNode('subtitles/only-if-it-was-requested.js', {
-    input: who.map((chats) => (chats === undefined ? {} : { who: chats })),
-    nodes: { Settings: [{ ...SETTINGS, only_requested }] },
+    input: translate.map((choice) => ({ translate: choice })),
+    nodes: {
+      Settings: [{ ...SETTINGS, only_requested }],
+      'Who asked?': who.map((chats) => (chats === undefined ? {} : { who: chats })),
+    },
   });
+
+test('a request that declined the translation ends the run, whatever the setting', async () => {
+  assert.deepEqual(await requested([['555']], undefined, ['off']), []);
+  assert.deepEqual(await requested([[]], 'false', ['off']), []);
+  assert.deepEqual(await requested([['555']], undefined, ['on']), [{ who: ['555'] }]);
+});
+
+test('for an episode, a choice noted for the episode itself wins over the season', async () => {
+  // The keys come in this order: the season's, then the episode's.
+  assert.deepEqual(await requested([['555'], ['555']], undefined, ['on', 'off']), []);
+  assert.deepEqual(await requested([['555'], ['555']], undefined, ['off', 'on']), [{ who: ['555'] }, { who: ['555'] }]);
+  // Nothing noted for the episode: the season decides.
+  assert.deepEqual(await requested([['555'], []], undefined, ['off', null]), []);
+  assert.deepEqual(await requested([['555'], []], undefined, ['on', null]), [{ who: ['555'] }, { who: [] }]);
+});
 
 test('a film or episode that a chat asked for goes on, with what was read', async () => {
   assert.deepEqual(await requested([['555']]), [{ who: ['555'] }]);

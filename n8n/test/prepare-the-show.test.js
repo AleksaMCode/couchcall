@@ -11,14 +11,30 @@ const PROFILES = [
   { id: 5, name: 'Couchcall-2160p' },
 ];
 
-const prepare = async ({ show = {}, season = 2, episode = null, resolution = '1080p', profiles = PROFILES } = {}) => {
+// The ids Sonarr returned for the two subtitle tags. 1 is another tag.
+const OFF = { id: 3, label: 'no-subs' };
+const ON = { id: 4, label: 'subs' };
+
+const prepare = async ({
+  show = {},
+  season = 2,
+  episode = null,
+  resolution = '1080p',
+  profiles = PROFILES,
+  subtitles = null,
+  translate = null,
+  off = OFF,
+  on = ON,
+} = {}) => {
   const [out] = await runNode(FILE, {
     input: profiles,
     nodes: {
       Settings: [
         { profile_default: 'Couchcall-1080p', profile_4k: 'Couchcall-2160p', tv_root: '/data/Media/TV Shows/Shows' },
       ],
-      'Check request': [{ request: { season, episode, resolution } }],
+      "Get Sonarr's no-subtitles tag": [off],
+      "Get Sonarr's subtitles tag": [on],
+      'Check request': [{ request: { season, episode, resolution, subtitles, translate } }],
       'Pick the show': [{ show: { title: 'Severance', tvdbId: 371980, ...show }, name: 'Severance (2022)' }],
     },
   });
@@ -33,6 +49,7 @@ test('a new show is added with nothing monitored and no search', async () => {
   assert.deepEqual(out.body, {
     title: 'Severance',
     tvdbId: 371980,
+    tags: [],
     rootFolderPath: '/data/Media/TV Shows/Shows',
     qualityProfileId: 4,
     monitored: true,
@@ -61,10 +78,55 @@ test('a profile that Sonarr does not have is reported by name', async () => {
 
 test('a show already in Sonarr is not added again', async () => {
   const out = await prepare({ show: { id: 7, qualityProfileId: 4 } });
-  assert.deepEqual(out, { ok: true, series_id: 7, label: 'Severance (2022) season 2', body: null });
+  assert.deepEqual(out, {
+    ok: true,
+    series_id: 7,
+    label: 'Severance (2022) season 2',
+    note: '',
+    tags_add: [],
+    tags_remove: [],
+    body: null,
+  });
 });
 
-test('a show already in Sonarr keeps its profile, and the reply says so', async () => {
-  const out = await prepare({ show: { id: 7, qualityProfileId: 4 }, resolution: '2160p' });
-  assert.equal(out.label, 'Severance (2022) season 2, with the show\'s existing profile "Couchcall-1080p"');
+test('a new show without subtitles is added with the tag that turns them off', async () => {
+  const out = await prepare({ subtitles: false });
+  assert.deepEqual(out.body.tags, [3]);
+  assert.deepEqual(out.tags_add, [3]);
+  assert.equal(out.note, ', without subtitles for the whole show');
+});
+
+test('a show in Sonarr without subtitles gets the tag, and loses the tag for subtitles', async () => {
+  const out = await prepare({ show: { id: 7, tags: [1, 4] }, subtitles: false });
+  assert.deepEqual(out.tags_add, [3]);
+  assert.deepEqual(out.tags_remove, [4]);
+  assert.equal(out.body, null);
+});
+
+test('subtitles asked for again: the tag comes off, and the tag for subtitles goes on', async () => {
+  const out = await prepare({ show: { id: 7, tags: [1, 3] }, subtitles: true });
+  assert.deepEqual(out.tags_remove, [3]);
+  assert.deepEqual(out.tags_add, [4]);
+  assert.equal(out.note, ', with subtitles again for the whole show');
+});
+
+test('a request that says nothing leaves the show as it is, and says when its subtitles are off', async () => {
+  const off = await prepare({ show: { id: 7, tags: [3] } });
+  assert.deepEqual([off.tags_add, off.tags_remove], [[], []]);
+  assert.equal(off.note, ', without subtitles, as set for the show before');
+  // Subtitles asked for on a show that has them changes nothing either.
+  const on = await prepare({ show: { id: 7, tags: [1] }, subtitles: true });
+  assert.deepEqual([on.tags_add, on.tags_remove, on.note], [[], [], '']);
+});
+
+test('a declined translation is named in the reply', async () => {
+  assert.equal((await prepare({ translate: false })).note, ', without AI translation');
+});
+
+test('an answer from Sonarr without a tag id stops the request', async () => {
+  for (const tags of [{ off: {} }, { on: { id: 'x' } }]) {
+    const out = await prepare({ subtitles: null, ...tags });
+    assert.equal(out.ok, false);
+    assert.match(out.reply, /Sonarr did not return the tags for subtitles/);
+  }
 });

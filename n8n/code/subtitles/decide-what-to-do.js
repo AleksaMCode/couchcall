@@ -8,6 +8,8 @@
 // name, from_name, to_name, text, who_key } for each place to look for who
 // asked. who_key is where the request workflow noted the chats that asked:
 // one key for a film, and for an episode the key of its season and its own.
+// translate_key is where it noted, for the same film, season or episode,
+// whether the request allowed a translation by AI.
 
 const message = $('Read the message').first().json;
 const title = $('Ask Bazarr what the title has').first().json.data?.[0];
@@ -24,7 +26,15 @@ const to_name = languageName(message.to);
 
 const result = (action, name, keys, text) =>
   (keys.length > 0 ? keys : [null]).map((who_key) => ({
-    json: { action, name, from_name, to_name, text, who_key },
+    json: {
+      action,
+      name,
+      from_name,
+      to_name,
+      text,
+      who_key,
+      translate_key: who_key === null ? null : who_key.replace(/^couchcall:who:/, 'couchcall:translate:'),
+    },
   }));
 
 if (!title) {
