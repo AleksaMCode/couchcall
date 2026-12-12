@@ -1,7 +1,7 @@
 # <img src="./resources/icon.svg" alt="couchcall logo" width="150" align="right"> couchcall
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Go 1.27.4](https://img.shields.io/badge/go-1.27.4-00ADD8.svg?logo=go)](https://go.dev/dl/)
+[![Go 1.27.5](https://img.shields.io/badge/go-1.27.5-00ADD8.svg?logo=go)](https://go.dev/dl/)
 [![Code style (go): golangci-lint](<https://img.shields.io/badge/code%20style%20(go)-golangci--lint-00ADD8.svg>)](https://golangci-lint.run/)
 [![Node.js 22.5+](https://img.shields.io/badge/node.js-%E2%89%A522.5-5FA04E.svg?logo=nodedotjs)](https://nodejs.org/)
 [![Code style (js): Prettier](https://img.shields.io/badge/code%20style%20(js)-prettier-ff69b4.svg?logo=prettier)](https://prettier.io/)
@@ -43,3 +43,16 @@
 The workflow that handles a message, node by node, as it is laid out in n8n. Click the image to open it at full size.
 
 [![The request workflow: every n8n node and connection, from the relay's message to the reply in the chat](./resources/workflow-request.svg)](./resources/workflow-request.svg)
+
+## Disclaimer
+
+> [!IMPORTANT]
+> Couchcall is a tool for organising media you are allowed to have. It contains no films, shows or subtitles, points to no source of them, and does not condone downloading or sharing copyrighted material without permission, or any other illegal use.
+>
+> If you run Couchcall, you are responsible for how you use it:
+>
+> - Make sure you have the right to download, keep and watch every file it fetches for you, and every subtitle Bazarr or the translation workflow saves.
+> - Check the laws of your country on downloading and sharing media and on torrenting. They differ from country to country, and a torrent client also uploads what it downloads.
+> - Follow the terms of the services you connect to it, such as indexers, OpenSubtitles.com and OpenRouter.
+>
+> The software is provided as it is, without warranty, under the [MIT License](LICENSE). Nothing in this repository is legal advice.
