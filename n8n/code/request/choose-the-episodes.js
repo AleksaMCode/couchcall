@@ -89,12 +89,23 @@ if (request.episode) {
   if (wanted.length === 0) return fail(`${label} is already in the library.`);
 }
 
+// A request that does not say what it wants for subtitles inherits the show's
+// setting. Whether that is "off" is read again here from the fresh tags:
+// another request may have turned subtitles off since the show was looked up,
+// and the reply has to say so. The rest of the note is kept as "Prepare the
+// show" wrote it: a declined translation, or the setting a request asked for.
+const tagsNow = Array.isArray(current.tags) ? current.tags : [];
+let note = prepared.note ?? '';
+if (request.subtitles !== true && request.subtitles !== false && Number.isInteger(prepared.off_tag)) {
+  if (tagsNow.includes(prepared.off_tag)) note = ', without subtitles, as set for the show before';
+  else note = request.translate === false ? ', without AI translation' : '';
+}
+
 // Only the tags this request adds or removes are sent, as "remove" and "add"
 // operations that Sonarr applies to the show's tags as it has them at that
 // moment. Sending the whole list instead would undo a change that another
 // request for the same show, say for another season, made in between: the
 // show lock does not cover this step.
-const tagsNow = Array.isArray(current.tags) ? current.tags : [];
 const toRemove = (prepared.tags_remove ?? []).filter((tag) => tagsNow.includes(tag));
 const toAdd = (prepared.tags_add ?? []).filter((tag) => !tagsNow.includes(tag));
 const tagChanges =
@@ -111,7 +122,7 @@ return [
       state: 'ok',
       app: 'Sonarr',
       name: label,
-      note: prepared.note ?? '',
+      note,
       lock_key: `couchcall:req:tv:${show.tvdbId}:s${request.season}:e${request.episode ?? 'all'}`,
       series_id: seriesId,
       season: request.season,

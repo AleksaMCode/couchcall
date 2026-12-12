@@ -16,10 +16,10 @@
 // before: Sonarr creates a tag that does not exist yet, and returns the one
 // that does. Sonarr deletes tags that nothing uses, so they cannot simply be
 // created once by hand.
-// Output: { ok: true, series_id, label, note, tags_add, tags_remove, body } or
-// { ok: false, reply }. series_id is 0 and body is set when the show still has
-// to be added. note is added to the reply that the request was added, or
-// empty; tags_add and tags_remove are ids of Sonarr's tags.
+// Output: { ok: true, series_id, label, note, off_tag, tags_add, tags_remove,
+// body } or { ok: false, reply }. series_id is 0 and body is set when the show
+// still has to be added. note is added to the reply that the request was
+// added, or empty; off_tag, tags_add and tags_remove are ids of Sonarr's tags.
 
 const settings = $('Settings').first().json;
 const request = $('Check request').first().json.request;
@@ -84,7 +84,16 @@ if (show.id) {
       : '';
   return [
     {
-      json: { ok: true, series_id: show.id, label: `${name} ${what}${kept}`, note, tags_add, tags_remove, body: null },
+      json: {
+        ok: true,
+        series_id: show.id,
+        label: `${name} ${what}${kept}`,
+        note,
+        off_tag: offTag,
+        tags_add,
+        tags_remove,
+        body: null,
+      },
     },
   ];
 }
@@ -103,6 +112,7 @@ return [
       series_id: 0,
       label: `${name} ${what}${wantsUhd ? ', up to 4K' : ''}`,
       note,
+      off_tag: offTag,
       tags_add,
       tags_remove,
       body: {

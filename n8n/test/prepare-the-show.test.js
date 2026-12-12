@@ -83,6 +83,7 @@ test('a show already in Sonarr is not added again', async () => {
     series_id: 7,
     label: 'Lantern Keeper (2022) season 2',
     note: '',
+    off_tag: 3,
     tags_add: [],
     tags_remove: [],
     body: null,

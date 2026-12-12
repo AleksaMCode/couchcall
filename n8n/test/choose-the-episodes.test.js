@@ -36,9 +36,10 @@ const choose = async ({
   body = null,
   runIndex = 0,
   prepared = {},
+  request = {},
 } = {}) => {
   const nodes = {
-    'Check request': [{ request: { season: 2, episode } }],
+    'Check request': [{ request: { season: 2, episode, ...request } }],
     'Pick the show': [{ show: { tvdbId: 371980 }, name: 'Lantern Keeper (2022)' }],
     'Prepare the show': [
       { label: label ?? `Lantern Keeper (2022) ${episode ? `S02E0${episode}` : 'season 2'}`, body, ...prepared },
@@ -212,4 +213,23 @@ test("nothing is sent when the show's tags stay as they are", async () => {
   const plain = await choose();
   assert.equal(plain.tag_changes, null);
   assert.equal(plain.note, '');
+});
+
+test("a request that says nothing about subtitles reads the show's setting from the fresh tags", async () => {
+  // Another request turned subtitles off after the lookup, when the note was still empty.
+  const now = await choose({ show: { tags: [1, 3] }, prepared: { note: '', off_tag: 3 } });
+  assert.equal(now.note, ', without subtitles, as set for the show before');
+  // And the other way round: subtitles were turned on again meanwhile.
+  const back = await choose({
+    show: { tags: [1] },
+    prepared: { note: ', without subtitles, as set for the show before', off_tag: 3 },
+    request: { subtitles: null, translate: false },
+  });
+  assert.equal(back.note, ', without AI translation');
+});
+
+test('a stated subtitle choice keeps the note "Prepare the show" wrote', async () => {
+  const note = ', with subtitles again for the whole show, without AI translation';
+  const out = await choose({ show: { tags: [3] }, prepared: { note, off_tag: 3 }, request: { subtitles: true } });
+  assert.equal(out.note, note);
 });
