@@ -5,7 +5,7 @@
     {
       "parameters": {
         "content": "## 1. Receive\nThe relay posts each Telegram message here. **Settings** holds every value the rest of the workflow uses; change them in `.env`, not here.\n\nThe same message can arrive twice when the relay retries. It is counted in Valkey and only the first delivery continues.",
-        "height": 420,
+        "height": 400,
         "width": 1060,
         "color": 7
       },
@@ -21,7 +21,7 @@
     {
       "parameters": {
         "content": "## 2. Understand\nThe model turns the message into structured data. **Prompt and answer format** holds the instructions. **Check request** applies the rules; a request that fails one gets a reply with the reason.",
-        "height": 420,
+        "height": 400,
         "width": 1280,
         "color": 7
       },
@@ -37,8 +37,8 @@
     {
       "parameters": {
         "content": "## 3. Film\nRadarr looks the title up. Exactly one match is used. A film already in the library is not added again. A request without subtitles adds the film with the tag that makes Bazarr leave it alone.",
-        "height": 420,
-        "width": 1380,
+        "height": 400,
+        "width": 1600,
         "color": 7
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -54,7 +54,7 @@
       "parameters": {
         "content": "## 4. TV\nSonarr looks the title up. A show it does not have yet is added without downloading anything. Then the requested season, or the one episode, is chosen from the show's episode list; what is already in the library is left out. A request without subtitles tags the whole show, so that Bazarr leaves it alone; one that asks for them again takes the tag off.",
         "height": 700,
-        "width": 2920,
+        "width": 3360,
         "color": 7
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -69,14 +69,14 @@
     {
       "parameters": {
         "content": "## 5. Lock and fetch\nThe same request is refused for an hour, so asking twice does not start two downloads. Then Radarr adds the film, or Sonarr monitors the episodes and searches for them. If that fails, the lock is released so the request can be repeated at once.",
-        "height": 1160,
-        "width": 1980,
+        "height": 1140,
+        "width": 3980,
         "color": 7
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        5320,
+        5760,
         -560
       ],
       "id": "f8ee46ef-526d-5ade-b42b-b557ee31b7a1",
@@ -86,7 +86,7 @@
       "parameters": {
         "content": "## Replies\nEvery path that ends with a message for the chat arrives at **Send reply**.",
         "height": 600,
-        "width": 6260,
+        "width": 8700,
         "color": 5
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -542,7 +542,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        3080,
+        3300,
         400
       ],
       "id": "18a2df64-725f-59ee-b1c9-c4b2a27669ec",
@@ -564,7 +564,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3300,
+        3520,
         400
       ],
       "id": "fc7629d1-c788-5e2e-be72-47be4919dc98",
@@ -598,7 +598,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        3520,
+        3740,
         400
       ],
       "id": "7160df50-be87-5c50-843a-5c93eb182e2a",
@@ -611,7 +611,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        5400,
+        5840,
         100
       ],
       "id": "c6bcaa67-a751-5505-8bb0-e5c3669d313f",
@@ -646,7 +646,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        5620,
+        6060,
         100
       ],
       "id": "a25bbd9c-d6e7-558f-892a-01cd2641b802",
@@ -668,7 +668,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        6060,
+        7160,
         400
       ],
       "id": "49327c3f-db8e-5798-9a07-54298bb99b36",
@@ -689,7 +689,7 @@
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        6500,
+        8260,
         820
       ],
       "id": "991111ac-9262-5488-a12d-1cd48f023d17",
@@ -765,7 +765,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        3300,
+        3740,
         1020
       ],
       "id": "272a9f9b-df9b-5ecc-aaa1-34d6b8fc77a1",
@@ -788,7 +788,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        3960,
+        4400,
         1020
       ],
       "id": "c409a491-48d9-5e47-84f0-b9b25c7445cc",
@@ -811,7 +811,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        4180,
+        4620,
         820
       ],
       "id": "fe44149e-8f23-5fa5-901c-e3ce87229f2f",
@@ -834,7 +834,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        5620,
+        6060,
         820
       ],
       "id": "d6ffe962-2cbc-5871-a506-9b96f40718a4",
@@ -868,7 +868,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        6720,
+        8480,
         820
       ],
       "id": "d9aa180a-04d0-5d13-a254-90796cfe37ba",
@@ -902,7 +902,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        6940,
+        8700,
         820
       ],
       "id": "09a25fb6-53c2-42cd-a75b-87e5bc64da38",
@@ -925,7 +925,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        7160,
+        8920,
         660
       ],
       "id": "1a5942d3-4a99-4c73-aed0-cb8dbb3f23a5",
@@ -959,7 +959,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        7160,
+        8920,
         820
       ],
       "id": "74dce107-d8cf-40c7-a609-769ab5f94da9",
@@ -993,7 +993,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        7380,
+        9140,
         820
       ],
       "id": "834fdbd3-24cb-48b0-a643-87c52ed83316",
@@ -1016,7 +1016,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        7380,
+        9140,
         660
       ],
       "id": "6d091519-691d-4fe6-bbb8-fb316171d242",
@@ -1039,7 +1039,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        6940,
+        8700,
         660
       ],
       "id": "389b77bd-823f-527a-b490-88d09b753d21",
@@ -1062,7 +1062,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        6940,
+        8700,
         980
       ],
       "id": "38ff714b-78ba-5129-ae3a-f959eeca5039",
@@ -1085,7 +1085,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        7600,
+        9360,
         820
       ],
       "id": "07817d93-6009-59ea-b500-d2aa794e8a0b",
@@ -1108,7 +1108,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        6940,
+        8700,
         100
       ],
       "id": "78fb873c-6df3-5b8c-8380-6fa98d977be5",
@@ -1208,7 +1208,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        3080,
+        3520,
         -200
       ],
       "id": "5bb9d6f2-3170-5e9c-ba9c-c6ed575b33b4",
@@ -1230,7 +1230,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3300,
+        3740,
         -200
       ],
       "id": "c70ad793-e894-59c4-94a1-2624504f024a",
@@ -1264,7 +1264,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        3520,
+        3960,
         -200
       ],
       "id": "1d00d1ea-4b3b-58f7-ae45-efead1be4935",
@@ -1297,7 +1297,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        3740,
+        4180,
         -200
       ],
       "id": "3f7824f0-44f2-5482-ab1d-301f0fd10647",
@@ -1319,7 +1319,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        3960,
+        4400,
         -20
       ],
       "id": "fd02ebfd-67d4-5aa3-8b79-bf57d9df93ff",
@@ -1353,7 +1353,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        4180,
+        4620,
         -20
       ],
       "id": "5e20db41-5818-566b-a69a-2a077cbd1583",
@@ -1394,7 +1394,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        4400,
+        4840,
         -20
       ],
       "id": "14bce39c-3997-5978-af2a-fca7cf70918e",
@@ -1417,7 +1417,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        4180,
+        4620,
         -200
       ],
       "id": "038e7aa4-b6dd-5aed-8d44-93ffb12f9949",
@@ -1435,7 +1435,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        4400,
+        4840,
         -200
       ],
       "id": "1e15c11e-fee9-570c-8464-b441d9bcb7a9",
@@ -1473,7 +1473,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        4620,
+        5060,
         -200
       ],
       "id": "9c2bfc11-8427-54a0-b9ca-277ef3ffabbd",
@@ -1494,7 +1494,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4840,
+        5280,
         -200
       ],
       "id": "b4556e70-93a2-5eb3-972b-ca067caf42da",
@@ -1583,7 +1583,7 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
       "position": [
-        5060,
+        5500,
         -200
       ],
       "id": "e0fb6a6b-b736-5d38-80b5-512f11d8568d",
@@ -1597,7 +1597,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        4840,
+        5280,
         -420
       ],
       "id": "02edfd2f-8698-5356-aaed-3635c8c3f03a",
@@ -1663,7 +1663,7 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
       "position": [
-        5840,
+        6940,
         100
       ],
       "id": "c3d68817-6020-5e83-a163-733f9b93953b",
@@ -1676,7 +1676,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        6060,
+        7820,
         -200
       ],
       "id": "bf4535e5-05b7-5171-8cb1-15043b4b49e6",
@@ -1709,7 +1709,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        6280,
+        8040,
         -200
       ],
       "id": "9bbfcaa5-092a-4357-b5f6-401a58c9ee65",
@@ -1730,7 +1730,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        6500,
+        8260,
         -200
       ],
       "id": "b3b54895-bcbe-4de3-ae83-bef5e4282f19",
@@ -1765,7 +1765,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        6720,
+        8480,
         -200
       ],
       "id": "5b3c063b-2b82-4e07-9971-16d163d050ca",
@@ -1787,7 +1787,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        6940,
+        8700,
         -200
       ],
       "id": "30033651-2a01-5a7e-8da2-c084ae0ab551",
@@ -1816,7 +1816,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        7160,
+        8920,
         -200
       ],
       "id": "7913350b-8896-5827-b51f-4f6a112ee5d2",
@@ -1836,7 +1836,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        7380,
+        9140,
         -200
       ],
       "id": "6ff5ee1f-0428-54d3-8987-9df9b03b5c23",
@@ -1872,7 +1872,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        7600,
+        9360,
         -200
       ],
       "id": "877cca8c-caad-44fb-88b8-0c01ec924f3b",
@@ -1894,7 +1894,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        7820,
+        9580,
         -200
       ],
       "id": "8b2b7c51-ad53-57f6-bf16-ac8a79fc9c32",
@@ -1921,7 +1921,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        7820,
+        9580,
         1020
       ],
       "id": "84f71392-a379-525b-a9a4-cc2a5f910665",
@@ -1937,14 +1937,14 @@
     {
       "parameters": {
         "content": "## Afterwards\nSend the reply, then wait and look whether anything was found.",
-        "height": 440,
+        "height": 500,
         "width": 2260,
         "color": 5
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        7100,
+        9780,
         120
       ],
       "id": "08d8b4d3-0558-4826-b310-81b761870360",
@@ -1957,7 +1957,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        7380,
+        10060,
         280
       ],
       "id": "656bfc73-9ceb-4bf4-92ac-cb892fa0ac6b",
@@ -1975,8 +1975,8 @@
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        5840,
-        -120
+        6500,
+        100
       ],
       "id": "9798ec12-e592-44d0-a19f-7144dd2d161d",
       "name": "Remember who asked",
@@ -2016,7 +2016,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        7600,
+        10280,
         280
       ],
       "id": "7d6f1028-52c2-4618-a4b0-88ed0fdaec19",
@@ -2030,7 +2030,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        7820,
+        10500,
         280
       ],
       "id": "dab37939-a380-422d-b70e-1e3abe746e17",
@@ -2065,7 +2065,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        8040,
+        10720,
         280
       ],
       "id": "89c980fb-3829-4a8d-8d66-87580cbb14d3",
@@ -2083,7 +2083,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        8480,
+        11160,
         180
       ],
       "id": "c0982ba1-9d11-45de-92ee-0f3cb494b190",
@@ -2121,7 +2121,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        8260,
+        10940,
         180
       ],
       "id": "c5e345de-0e5d-419b-9183-ccba3c0d4394",
@@ -2164,7 +2164,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        8480,
+        11160,
         380
       ],
       "id": "15cf2dc4-a31c-40c2-a1ec-c9aedef12874",
@@ -2203,7 +2203,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        8260,
+        10940,
         380
       ],
       "id": "5e96688c-f719-47b1-8f0d-ed3f4b8597cc",
@@ -2228,7 +2228,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        8700,
+        11380,
         280
       ],
       "id": "4e8707a7-3238-4464-b4a4-9f717a031ddf",
@@ -2262,7 +2262,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        8920,
+        11600,
         280
       ],
       "id": "b26931e1-1a69-45b9-ad36-5458c990ea16",
@@ -2285,7 +2285,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        9140,
+        11820,
         280
       ],
       "id": "45ba0c05-86c3-4026-91b4-5a81fe07408d",
@@ -2298,8 +2298,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        5620,
-        -120
+        6280,
+        100
       ],
       "id": "634e2934-c570-4984-aedd-42709f9b5e7c",
       "name": "Note who asked"
@@ -2318,7 +2318,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        7160,
+        9840,
         280
       ],
       "id": "4fd7e89d-8628-4f40-84b0-84782f9e3575",
@@ -2348,7 +2348,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        8920,
+        11600,
         480
       ],
       "id": "1d73f178-dbe6-4081-a8a3-e664a6bfd5b6",
@@ -2370,8 +2370,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        2970,
-        560
+        3080,
+        400
       ],
       "id": "482f67e7-bd62-49bb-bd55-743388ef4603",
       "name": "Get Radarr's no-subtitles tag",
@@ -2400,8 +2400,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        2970,
-        -40
+        3080,
+        -200
       ],
       "id": "09495dc0-7317-4682-8295-ff49f4c38a57",
       "name": "Get Sonarr's no-subtitles tag",
@@ -2442,8 +2442,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        5840,
-        -360
+        7160,
+        -200
       ],
       "id": "42916401-37ba-444d-9799-324a68f6e9a4",
       "name": "Change the show's tags?"
@@ -2464,8 +2464,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        6060,
-        -440
+        7380,
+        -200
       ],
       "id": "f83ae7de-6243-4166-93ea-f69c41142064",
       "name": "Take tags off the show",
@@ -2490,8 +2490,8 @@
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        5840,
-        -260
+        6720,
+        100
       ],
       "id": "0aa0048f-43d3-47ed-bfc8-f6283c61357e",
       "name": "Remember the translation choice",
@@ -2519,8 +2519,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        3030,
-        80
+        3300,
+        -200
       ],
       "id": "c8925e58-8a80-4acc-a67e-c0e9c387fa4a",
       "name": "Get Sonarr's subtitles tag",
@@ -2549,8 +2549,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        6280,
-        -440
+        7600,
+        -200
       ],
       "id": "c3b71b6f-f225-4280-bb4d-6db62c6904ab",
       "name": "Put tags on the show",
