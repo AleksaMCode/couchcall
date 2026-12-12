@@ -10,7 +10,13 @@
 // for a season, one for a single episode. Two chats that ask for different
 // seasons of a show are then each told about their own. The key holds a set
 // of chats, so a second chat that asks for the same thing is added to it.
-// Output: { who_key, who_value }. who_value is the chat to add to the set.
+//
+// Next to it, under the same name with "translate" in place of "who", goes
+// whether a missing subtitle may be translated by AI: "off" when the request
+// declined it, otherwise "on". The latest request for the film, season or
+// episode decides, whichever chat sent it.
+// Output: { who_key, who_value, translate_key, translate_value }. who_value is
+// the chat to add to the set.
 
 const settings = $('Settings').first().json;
 const { app } = $('Lock the request').first().json;
@@ -24,4 +30,7 @@ if (app === 'Radarr') {
   who_key = request.episode ? `${show}:s${request.season}:e${request.episode}` : `${show}:s${request.season}`;
 }
 
-return [{ json: { who_key, who_value: String(settings.chat_id) } }];
+const translate_key = who_key.replace(/^couchcall:who:/, 'couchcall:translate:');
+const translate_value = $('Check request').first().json.request.translate === false ? 'off' : 'on';
+
+return [{ json: { who_key, who_value: String(settings.chat_id), translate_key, translate_value } }];

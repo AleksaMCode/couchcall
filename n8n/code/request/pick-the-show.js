@@ -7,9 +7,9 @@ const request = $('Check request').first().json.request;
 const fail = (reply) => [{ json: { ok: false, reply } }];
 
 // TVDB adds a year or a country to some titles to tell shows apart
-// ("Doctor Who (2005)", "The Office (US)"). split() separates that ending
+// ("Captain Orbit (2005)", "The Night Ledger (US)"). split() separates that ending
 // from the title: the year is compared with the show's year, and the country
-// is the edition. A request can carry its year the same way ("Doctor Who
+// is the edition. A request can carry its year the same way ("Captain Orbit
 // (2005)" with no year given separately), so that year is kept and used.
 const TAG = /\s*\((\d{4}|[A-Z]{2})\)\s*$/;
 // Lower case, no accents, no punctuation.
@@ -46,13 +46,13 @@ const candidates = $input
 const asked = request.year ? `${request.title} (${request.year})` : request.title;
 if (candidates.length === 0) return fail(`Nothing found for "${asked}".`);
 
-// A request that names an edition ("The Office (US)") only matches that
+// A request that names an edition ("The Night Ledger (US)") only matches that
 // edition. This comes first; the year then narrows what is left. A request
 // without an edition matches every show with that title, as before.
 let wanted = split(request.title);
 const sameTitle = (show) => split(show.title).base === wanted.base;
 if (!wanted.edition && !candidates.some(sameTitle)) {
-  // "The Office US": a country written without brackets is read as an
+  // "The Night Ledger US": a country written without brackets is read as an
   // edition only when no show has it as part of its title.
   const bare = String(request.title)
     .trim()
@@ -62,7 +62,7 @@ if (!wanted.edition && !candidates.some(sameTitle)) {
 let matches = candidates.filter(sameTitle);
 if (wanted.edition) matches = matches.filter((show) => split(show.title).edition === wanted.edition);
 // A show has two years: its own, and sometimes one in its title, and they can
-// differ: TVDB's "Doctor Who (2023)" has 2024 as its year. Shows that match
+// differ: TVDB can list "Captain Orbit (2023)" with 2024 as its year. Shows that match
 // the first way are used; only when there are none, the ones that match the
 // other way. A year given with the request is compared with the show's own
 // year first, so that the show of that year is not made ambiguous by another

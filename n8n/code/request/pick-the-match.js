@@ -6,7 +6,7 @@
 const request = $('Check request').first().json.request;
 const fail = (reply) => [{ json: { ok: false, reply } }];
 
-// Lower case, no accents, no punctuation: "Dune: Part Two" equals "dune part two".
+// Lower case, no accents, no punctuation: "Saltmarsh: Part Two" equals "saltmarsh part two".
 const normalise = (value) =>
   String(value ?? '')
     .normalize('NFKD')
@@ -35,7 +35,7 @@ const find = (title, year) => {
   );
 };
 
-// A request can carry its year at the end of the title ("Dune (2021)" with no
+// A request can carry its year at the end of the title ("Saltmarsh (2021)" with no
 // year given separately). The title is first tried as it was written, with
 // the year that was given separately, if any. Only when no film matches that
 // is the year taken off the title. A year given separately still wins; the

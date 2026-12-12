@@ -14,7 +14,7 @@ import (
 const (
 	ReplyAccepted    = "Got it, looking…"
 	ReplyUnavailable = "Couchcall is unavailable right now. Try again later."
-	ReplyHelp        = "Send me the title of a film, or a TV show with a season, and I'll fetch it. For example: \"get me Dune Part Two\" or \"Severance season 2\"."
+	ReplyHelp        = "Send me the title of a film, or a TV show with a season, and I'll fetch it. For example: \"get me Metropolis\" or \"Lantern Keeper season 2\"."
 	ReplyUnknown     = "I don't know that command. Send /help to see what I can do."
 )
 

@@ -80,4 +80,4 @@ A new Code node needs its code file: `--extract` creates it. A renamed or delete
 
 n8n runs the code of a Code node as the body of a function. So a file ends with a `return` at the top level, and uses names that n8n provides: `$input` for the items the node receives, `$('Node name')` for what an earlier node produced, and `$runIndex`. An editor may mark these as errors.
 
-The tests run each file the same way, with stand-ins for those names (`test/helpers.js`). The files in `test/fixtures/sonarr-lookup/` are real answers of Sonarr's series lookup, cut down to the fields the code reads.
+The tests run each file the same way, with stand-ins for those names (`test/helpers.js`). The files in `test/fixtures/sonarr-lookup/` are answers of Sonarr's series lookup, cut down to the fields the code reads. They come from real lookups, with every title replaced by a made-up one; titles that were the same are still the same, and endings such as "(US)" or "(2005)" are kept. The tests use made-up titles throughout, and the documentation uses films old enough to be in the public domain.

@@ -12,8 +12,8 @@ const check = async (content) => {
   const [out] = await runNode(FILE, { input: [{ choices: [{ message: { content: text } }] }] });
   return out;
 };
-const tv = (extra) => ({ intent: 'download', media_type: 'tv', title: 'Severance', ...extra });
-const film = (extra) => ({ intent: 'download', media_type: 'movie', title: 'Dune', ...extra });
+const tv = (extra) => ({ intent: 'download', media_type: 'tv', title: 'Lantern Keeper', ...extra });
+const film = (extra) => ({ intent: 'download', media_type: 'movie', title: 'Saltmarsh', ...extra });
 
 test('a film request is accepted with defaults', async () => {
   const out = await check(film({ year: 2021 }));
@@ -21,14 +21,36 @@ test('a film request is accepted with defaults', async () => {
     ok: true,
     request: {
       media_type: 'movie',
-      title: 'Dune',
+      title: 'Saltmarsh',
       year: 2021,
       season: null,
       episode: null,
       resolution: '1080p',
       language: 'en',
+      subtitles: null,
+      translate: null,
     },
   });
+});
+
+test('subtitles and translation: true or false when stated, otherwise null', async () => {
+  const flags = async (extra) => {
+    const { subtitles, translate } = (await check(film(extra))).request;
+    return { subtitles, translate };
+  };
+  assert.deepEqual(await flags({ subtitles: true, translate: false }), { subtitles: true, translate: false });
+  assert.deepEqual(await flags({ subtitles: null, translate: true }), { subtitles: null, translate: true });
+  // Anything but a boolean counts as not stated.
+  assert.deepEqual(await flags({ subtitles: 'no', translate: 0 }), { subtitles: null, translate: null });
+  assert.deepEqual(await flags({}), { subtitles: null, translate: null });
+});
+
+test('without subtitles there is no translation either', async () => {
+  for (const translate of [true, null, false]) {
+    const { request } = await check(film({ subtitles: false, translate }));
+    assert.equal(request.subtitles, false);
+    assert.equal(request.translate, false);
+  }
 });
 
 test('resolution and language are kept when stated', async () => {
@@ -64,7 +86,7 @@ test('"not a request" and "unsupported" use the model\'s reason', async () => {
 
 test('a request without a title or a known media type is refused', async () => {
   assert.equal((await check({ intent: 'download', media_type: 'movie', title: ' ' })).ok, false);
-  assert.equal((await check({ intent: 'download', media_type: 'book', title: 'Dune' })).ok, false);
+  assert.equal((await check({ intent: 'download', media_type: 'book', title: 'Saltmarsh' })).ok, false);
 });
 
 test('a TV request needs a season', async () => {

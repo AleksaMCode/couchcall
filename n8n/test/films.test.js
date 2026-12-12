@@ -7,49 +7,49 @@ const { runNode } = require('./helpers');
 const PICK = 'request/pick-the-match.js';
 const BUILD = 'request/build-the-add-request.js';
 
-const DUNES = [
-  { title: 'Dune', year: 2021, tmdbId: 438631 },
-  { title: 'Dune', year: 1984, tmdbId: 841 },
-  { title: 'Dune: Part Two', year: 2024, tmdbId: 693134 },
-  { title: 'The Godfather', originalTitle: 'Kum', year: 1972, tmdbId: 238 },
+const SALTMARSHES = [
+  { title: 'Saltmarsh', year: 2021, tmdbId: 438631 },
+  { title: 'Saltmarsh', year: 1984, tmdbId: 841 },
+  { title: 'Saltmarsh: Part Two', year: 2024, tmdbId: 693134 },
+  { title: 'The Quiet Orchard', originalTitle: 'Tihi voćnjak', year: 1972, tmdbId: 238 },
 ];
 
-const pick = async (title, year, films = DUNES) => {
+const pick = async (title, year, films = SALTMARSHES) => {
   const [out] = await runNode(PICK, { input: films, nodes: { 'Check request': [{ request: { title, year } }] } });
   return out;
 };
 
 test('one film with the title is picked', async () => {
-  const out = await pick('dune part two', null);
+  const out = await pick('saltmarsh part two', null);
   assert.equal(out.ok, true);
   assert.equal(out.movie.tmdbId, 693134);
-  assert.equal(out.name, 'Dune: Part Two (2024)');
+  assert.equal(out.name, 'Saltmarsh: Part Two (2024)');
 });
 
 test('the original title matches too', async () => {
-  assert.equal((await pick('Kum', null)).movie.tmdbId, 238);
+  assert.equal((await pick('Tihi voćnjak', null)).movie.tmdbId, 238);
 });
 
 test('several films with the title: the year is asked for', async () => {
-  const out = await pick('Dune', null);
+  const out = await pick('Saltmarsh', null);
   assert.deepEqual(out, {
     ok: false,
-    reply: 'Several films match "Dune" (2021, 1984). Add the year, for example "Dune 2021".',
+    reply: 'Several films match "Saltmarsh" (2021, 1984). Add the year, for example "Saltmarsh 2021".',
   });
 });
 
 test('the year decides between films with the same title', async () => {
-  assert.equal((await pick('Dune', 1984)).movie.tmdbId, 841);
+  assert.equal((await pick('Saltmarsh', 1984)).movie.tmdbId, 841);
 });
 
 test('a year written in the title is used when no year was given separately', async () => {
-  assert.equal((await pick('Dune (1984)', null)).movie.tmdbId, 841);
-  assert.equal((await pick('Dune: Part Two (2024)', null)).movie.tmdbId, 693134);
-  assert.match((await pick('Dune (1999)', null)).reply, /^No exact match for "Dune \(1999\)"/);
+  assert.equal((await pick('Saltmarsh (1984)', null)).movie.tmdbId, 841);
+  assert.equal((await pick('Saltmarsh: Part Two (2024)', null)).movie.tmdbId, 693134);
+  assert.match((await pick('Saltmarsh (1999)', null)).reply, /^No exact match for "Saltmarsh \(1999\)"/);
 });
 
 test('the year given separately wins over the one in the title', async () => {
-  assert.equal((await pick('Dune (1984)', 2021)).movie.tmdbId, 438631);
+  assert.equal((await pick('Saltmarsh (1984)', 2021)).movie.tmdbId, 438631);
 });
 
 test('a film whose own title ends with a year in brackets is matched as written', async () => {
@@ -77,49 +77,55 @@ test('a year given separately is checked before a film with the literal title bl
 
 test('the example in the reply does not repeat a year from the title', async () => {
   const films = [
-    { title: 'Heat', year: 1995, tmdbId: 949 },
-    { title: 'Heat', year: 1995, tmdbId: 950 },
-    { title: 'Heat', year: 1986, tmdbId: 951 },
+    { title: 'Copper Sky', year: 1995, tmdbId: 949 },
+    { title: 'Copper Sky', year: 1995, tmdbId: 950 },
+    { title: 'Copper Sky', year: 1986, tmdbId: 951 },
   ];
-  // Without a film of its own name, "Heat (1986)" would simply be picked; two
+  // Without a film of its own name, "Copper Sky (1986)" would simply be picked; two
   // films from 1986 make it ambiguous again.
   const reply = (
-    await pick('Heat (1995)', null, [
+    await pick('Copper Sky (1995)', null, [
       ...films,
-      { title: 'Heat (1995)', year: 1972, tmdbId: 952 },
-      { title: 'Heat (1995)', year: 1987, tmdbId: 953 },
+      { title: 'Copper Sky (1995)', year: 1972, tmdbId: 952 },
+      { title: 'Copper Sky (1995)', year: 1987, tmdbId: 953 },
     ])
   ).reply;
-  assert.equal(reply, 'Several films match "Heat (1995)" (1972, 1987). Add the year, for example "Heat (1995) 1972".');
+  assert.equal(
+    reply,
+    'Several films match "Copper Sky (1995)" (1972, 1987). Add the year, for example "Copper Sky (1995) 1972".',
+  );
 });
 
 test('a year is suggested only when it belongs to one film alone', async () => {
   const films = [
-    { title: 'Heat', year: 1995, tmdbId: 949 },
-    { title: 'Heat', year: 1995, tmdbId: 950 },
-    { title: 'Heat', year: 1986, tmdbId: 951 },
+    { title: 'Copper Sky', year: 1995, tmdbId: 949 },
+    { title: 'Copper Sky', year: 1995, tmdbId: 950 },
+    { title: 'Copper Sky', year: 1986, tmdbId: 951 },
   ];
   assert.equal(
-    (await pick('Heat', null, films)).reply,
-    'Several films match "Heat" (1995, 1995, 1986). Add the year, for example "Heat 1986".',
+    (await pick('Copper Sky', null, films)).reply,
+    'Several films match "Copper Sky" (1995, 1995, 1986). Add the year, for example "Copper Sky 1986".',
   );
 });
 
 test('films that share title and year: the reply does not suggest a retry that fails again', async () => {
   const films = [
-    { title: 'Heat', year: 1995, tmdbId: 949 },
-    { title: 'Heat', year: 1995, tmdbId: 950 },
+    { title: 'Copper Sky', year: 1995, tmdbId: 949 },
+    { title: 'Copper Sky', year: 1995, tmdbId: 950 },
   ];
   const expected = (asked) =>
     `Several films match "${asked}" (1995, 1995), and the year does not tell them apart. Add the one you want in Radarr.`;
-  assert.equal((await pick('Heat', null, films)).reply, expected('Heat'));
-  assert.equal((await pick('Heat', 1995, films)).reply, expected('Heat (1995)'));
-  assert.equal((await pick('Heat (1995)', null, films)).reply, expected('Heat (1995)'));
+  assert.equal((await pick('Copper Sky', null, films)).reply, expected('Copper Sky'));
+  assert.equal((await pick('Copper Sky', 1995, films)).reply, expected('Copper Sky (1995)'));
+  assert.equal((await pick('Copper Sky (1995)', null, films)).reply, expected('Copper Sky (1995)'));
 });
 
 test('no film with the title: the closest results are named', async () => {
-  const out = await pick('Dunes', null);
-  assert.equal(out.reply, 'No exact match for "Dunes". Closest: Dune (2021), Dune (1984), Dune: Part Two (2024).');
+  const out = await pick('Saltmarshs', null);
+  assert.equal(
+    out.reply,
+    'No exact match for "Saltmarshs". Closest: Saltmarsh (2021), Saltmarsh (1984), Saltmarsh: Part Two (2024).',
+  );
 });
 
 test('an empty lookup result means nothing was found', async () => {
@@ -127,27 +133,31 @@ test('an empty lookup result means nothing was found', async () => {
 });
 
 test('a film Radarr already has is not added again', async () => {
-  const have = (extra) => [{ title: 'Heat', year: 1995, tmdbId: 949, id: 12, ...extra }];
-  assert.equal((await pick('Heat', null, have({ hasFile: true }))).reply, 'Heat (1995) is already in the library.');
+  const have = (extra) => [{ title: 'Copper Sky', year: 1995, tmdbId: 949, id: 12, ...extra }];
   assert.equal(
-    (await pick('Heat', null, have({ hasFile: false, monitored: true }))).reply,
-    'Heat (1995) was already requested. Radarr is still looking for it.',
+    (await pick('Copper Sky', null, have({ hasFile: true }))).reply,
+    'Copper Sky (1995) is already in the library.',
+  );
+  assert.equal(
+    (await pick('Copper Sky', null, have({ hasFile: false, monitored: true }))).reply,
+    'Copper Sky (1995) was already requested. Radarr is still looking for it.',
   );
   assert.match(
-    (await pick('Heat', null, have({ hasFile: false, monitored: false }))).reply,
+    (await pick('Copper Sky', null, have({ hasFile: false, monitored: false }))).reply,
     /in Radarr but not monitored/,
   );
 });
 
-const build = async (resolution, profiles) => {
+const build = async (resolution, profiles, { request = {}, tag } = {}) => {
   const [out] = await runNode(BUILD, {
     input: profiles,
     nodes: {
       Settings: [
         { profile_default: 'Couchcall-1080p', profile_4k: 'Couchcall-2160p', movies_root: '/data/Media/Films' },
       ],
-      'Check request': [{ request: { resolution } }],
-      'Pick the match': [{ movie: { title: 'Heat', year: 1995, tmdbId: 949 }, name: 'Heat (1995)' }],
+      'Check request': [{ request: { resolution, ...request } }],
+      'Pick the match': [{ movie: { title: 'Copper Sky', year: 1995, tmdbId: 949 }, name: 'Copper Sky (1995)' }],
+      ...(tag === undefined ? {} : { "Get Radarr's no-subtitles tag": [tag] }),
     },
   });
   return out;
@@ -161,24 +171,57 @@ test('the add request uses the default profile and the films folder', async () =
   const out = await build('1080p', PROFILES);
   assert.equal(out.ok, true);
   assert.equal(out.app, 'Radarr');
-  assert.equal(out.name, 'Heat (1995)');
+  assert.equal(out.name, 'Copper Sky (1995)');
   assert.equal(out.lock_key, 'couchcall:req:movie:949');
   assert.deepEqual(out.body, {
-    title: 'Heat',
+    title: 'Copper Sky',
     year: 1995,
     tmdbId: 949,
     rootFolderPath: '/data/Media/Films',
     qualityProfileId: 4,
     monitored: true,
     minimumAvailability: 'released',
+    tags: [],
     addOptions: { searchForMovie: true },
   });
+  assert.equal(out.note, '');
+});
+
+const TAG = { id: 3, label: 'no-subs' };
+
+test('a film without subtitles is added with the tag that turns them off', async () => {
+  const out = await build('1080p', PROFILES, { request: { subtitles: false, translate: false }, tag: TAG });
+  assert.equal(out.ok, true);
+  assert.deepEqual(out.body.tags, [3]);
+  assert.equal(out.note, ', without subtitles');
+});
+
+test('subtitles that were asked for or not mentioned add no tag', async () => {
+  for (const subtitles of [true, null]) {
+    const out = await build('1080p', PROFILES, { request: { subtitles }, tag: TAG });
+    assert.deepEqual(out.body.tags, []);
+    assert.equal(out.note, '');
+  }
+});
+
+test('a declined translation is named in the reply', async () => {
+  const out = await build('1080p', PROFILES, { request: { subtitles: null, translate: false } });
+  assert.deepEqual(out.body.tags, []);
+  assert.equal(out.note, ', without AI translation');
+});
+
+test('without subtitles, an answer from Radarr without a tag id stops the request', async () => {
+  for (const tag of [{}, { id: '3' }, { message: 'error' }]) {
+    const out = await build('1080p', PROFILES, { request: { subtitles: false }, tag });
+    assert.equal(out.ok, false);
+    assert.match(out.reply, /Radarr did not return the tag that turns subtitles off/);
+  }
 });
 
 test('a 4K request uses the 4K profile and says so', async () => {
   const out = await build('2160p', PROFILES);
   assert.equal(out.body.qualityProfileId, 5);
-  assert.equal(out.name, 'Heat (1995), up to 4K');
+  assert.equal(out.name, 'Copper Sky (1995), up to 4K');
 });
 
 test('a profile that Radarr does not have is reported by name', async () => {

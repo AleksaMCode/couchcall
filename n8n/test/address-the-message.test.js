@@ -14,10 +14,10 @@ const address = ({ who = [[]], allowed = '100,200' } = {}) =>
     input: who.map((chats) => (chats === undefined ? {} : { who: chats })),
     nodes: {
       Settings: [{ allowed_chat_ids: allowed }],
-      'Read the event': [{ kind: 'grab', text: 'Downloading The Matrix (1999)' }],
+      'Read the event': [{ kind: 'grab', text: 'Downloading Glass Meridian (1999)' }],
     },
   });
-const TEXT = 'Downloading The Matrix (1999)';
+const TEXT = 'Downloading Glass Meridian (1999)';
 
 test('the chat that asked is told', async () => {
   assert.deepEqual(await address({ who: [['555']] }), [{ send: true, chat_id: 555, text: TEXT }]);

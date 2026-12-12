@@ -12,13 +12,13 @@ const build = async (text) => {
 };
 
 test('the request names the model and sends the message as the user turn', async () => {
-  const body = await build('get me Dune Part Two');
+  const body = await build('get me Saltmarsh Part Two');
   assert.equal(body.model, 'anthropic/claude-haiku-5.5');
   assert.deepEqual(
     body.messages.map((message) => message.role),
     ['system', 'user'],
   );
-  assert.equal(body.messages[1].content, 'get me Dune Part Two');
+  assert.equal(body.messages[1].content, 'get me Saltmarsh Part Two');
 });
 
 test('the message is never mixed into the instructions', async () => {
@@ -76,5 +76,15 @@ test('the instructions put "unsupported" before the rule for a show without a se
     'Otherwise, a message that asks for one show and names no season and no episode is still "download"',
   );
   assert.ok(unsupportedFirst > 0 && noSeason > unsupportedFirst);
-  assert.match(instructions, /whether or not it names a season \("episodes 3 and 4 of Severance"\)/);
+  assert.match(instructions, /whether or not it names a season \("episodes 3 and 4 of Lantern Keeper"\)/);
+});
+
+test('subtitles and translation are true, false, or null when the message does not say', async () => {
+  const { schema } = (await build('x')).response_format.json_schema;
+  assert.deepEqual(schema.properties.subtitles, { type: ['boolean', 'null'] });
+  assert.deepEqual(schema.properties.translate, { type: ['boolean', 'null'] });
+  const instructions = (await build('x')).messages[0].content;
+  // In Serbian, "prevod" is usually the subtitles, not a translation.
+  assert.match(instructions, /"bez prevoda" is also subtitles false/);
+  assert.match(instructions, /translate: whether a missing subtitle may be translated by AI/);
 });

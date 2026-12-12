@@ -25,7 +25,7 @@ const whole = (value, min, max) => (Number.isInteger(value) && value >= min && v
 const reason = text(answer.reason);
 if (answer.intent === 'not_a_request') {
   return fail(
-    reason ?? 'That doesn\'t look like a download request. Send me a film title, for example "get me Dune Part Two".',
+    reason ?? 'That doesn\'t look like a download request. Send me a film title, for example "get me Metropolis".',
   );
 }
 if (answer.intent === 'unsupported') {
@@ -51,13 +51,23 @@ if (mediaType === 'tv') {
   }
   if (season === null) {
     return fail(
-      'TV requests need a season, for example "Severance season 2" or "Severance S02E03". Downloading a whole show is not supported yet.',
+      'TV requests need a season, for example "Lantern Keeper season 2" or "Lantern Keeper S02E03". Downloading a whole show is not supported yet.',
     );
   }
   if (episode === null && stated(answer.episode)) {
     return fail(`Episode${shown(answer.episode)} is not a valid episode number. Use a number from 1 to 10000.`);
   }
 }
+
+// Subtitles and their translation by AI: true or false only when the message
+// says so, otherwise null. Null is kept, not turned into true here, because
+// the steps that follow treat "asked for" and "not mentioned" differently: a
+// show that has its subtitles turned off keeps that until a request asks for
+// them again. Anything but false still means subtitles and a translation.
+// Without subtitles there is nothing to translate.
+const choice = (value) => (value === true || value === false ? value : null);
+const subtitles = choice(answer.subtitles);
+const translate = subtitles === false ? false : choice(answer.translate);
 
 return [
   {
@@ -72,6 +82,8 @@ return [
         // No resolution in the message means 1080p.
         resolution: answer.resolution === '2160p' ? '2160p' : '1080p',
         language: answer.language === 'sr' ? 'sr' : 'en',
+        subtitles,
+        translate,
       },
     },
   },

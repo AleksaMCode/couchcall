@@ -62,6 +62,11 @@ services:
       # the chat, and after how many minutes a stalled download is reported.
       DOWNLOAD_PROGRESS: ${DOWNLOAD_PROGRESS:-true}
       DOWNLOAD_STALLED_MINUTES: ${DOWNLOAD_STALLED_MINUTES:-15}
+      # Tags that a request puts on a film or show to turn Bazarr's subtitles
+      # off, or back on for a show. Bazarr is set up to act on them; see
+      # docs/setup.md, step 13.
+      SUBTITLES_OFF_TAG: ${SUBTITLES_OFF_TAG:-no-subs}
+      SUBTITLES_ON_TAG: ${SUBTITLES_ON_TAG:-subs}
       # Translation of subtitles by a model. It is off while
       # SUBTITLE_TRANSLATE_TO is empty. Each setting is explained in
       # .env.example.

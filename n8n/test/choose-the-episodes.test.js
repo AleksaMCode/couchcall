@@ -35,11 +35,15 @@ const choose = async ({
   label,
   body = null,
   runIndex = 0,
+  prepared = {},
+  request = {},
 } = {}) => {
   const nodes = {
-    'Check request': [{ request: { season: 2, episode } }],
-    'Pick the show': [{ show: { tvdbId: 371980 }, name: 'Severance (2022)' }],
-    'Prepare the show': [{ label: label ?? `Severance (2022) ${episode ? `S02E0${episode}` : 'season 2'}`, body }],
+    'Check request': [{ request: { season: 2, episode, ...request } }],
+    'Pick the show': [{ show: { tvdbId: 371980 }, name: 'Lantern Keeper (2022)' }],
+    'Prepare the show': [
+      { label: label ?? `Lantern Keeper (2022) ${episode ? `S02E0${episode}` : 'season 2'}`, body, ...prepared },
+    ],
     'Show id': [{ series_id: 7 }],
     'Get the show': [{ id: 7, qualityProfileId: 4, ...show }],
     "Get Sonarr's quality profiles": PROFILES,
@@ -61,10 +65,10 @@ test('waits while Sonarr is still setting the show up, even with episodes listed
 test('gives up waiting on the last try, with the reason', async () => {
   const empty = await choose({ episodes: [{}], runIndex: 19 });
   assert.equal(empty.state, 'fail');
-  assert.match(empty.reply, /has no episodes for Severance \(2022\) season 2 yet/);
+  assert.match(empty.reply, /has no episodes for Lantern Keeper \(2022\) season 2 yet/);
   const settingUp = await choose({ show: { addOptions: {} }, runIndex: 19 });
   assert.equal(settingUp.state, 'fail');
-  assert.match(settingUp.reply, /still setting up Severance \(2022\)/);
+  assert.match(settingUp.reply, /still setting up Lantern Keeper \(2022\)/);
   assert.equal((await choose({ episodes: [{}], runIndex: 18 })).state, 'wait');
 });
 
@@ -81,12 +85,12 @@ test('one episode: monitors the show and that episode', async () => {
 
 test('one episode that already has a file is not requested again', async () => {
   const out = await choose({ episode: 3, episodes: season({ files: [3] }) });
-  assert.deepEqual(out, { state: 'fail', reply: 'Severance (2022) S02E03 is already in the library.' });
+  assert.deepEqual(out, { state: 'fail', reply: 'Lantern Keeper (2022) S02E03 is already in the library.' });
 });
 
 test('a season the set-up show does not have is refused instead of waited for', async () => {
   const show = { seasons: [{ seasonNumber: 0 }, { seasonNumber: 1 }] };
-  const reply = 'Severance (2022) has no season 2.';
+  const reply = 'Lantern Keeper (2022) has no season 2.';
   assert.deepEqual(await choose({ episodes: [{}], show }), { state: 'fail', reply });
   assert.deepEqual(await choose({ episodes: [{}], show, route: 'added' }), { state: 'fail', reply: `${reply}${KEPT}` });
   assert.deepEqual(await choose({ episodes: [{}], show, route: 'reused' }), { state: 'fail', reply });
@@ -106,18 +110,18 @@ test('the season list is not trusted while Sonarr is still setting the show up',
 
 test('an episode that does not exist: a show that was already there is left alone', async () => {
   const out = await choose({ episode: 9 });
-  assert.deepEqual(out, { state: 'fail', reply: 'Severance (2022) season 2 has no episode 9.' });
+  assert.deepEqual(out, { state: 'fail', reply: 'Lantern Keeper (2022) season 2 has no episode 9.' });
 });
 
 test('an episode that does not exist: a show this request added is kept, and the reply says so', async () => {
   const out = await choose({ episode: 9, route: 'added' });
-  assert.deepEqual(out, { state: 'fail', reply: `Severance (2022) season 2 has no episode 9.${KEPT}` });
+  assert.deepEqual(out, { state: 'fail', reply: `Lantern Keeper (2022) season 2 has no episode 9.${KEPT}` });
 });
 
 test('an episode that does not exist: a show another request added is left alone', async () => {
   assert.deepEqual(await choose({ episode: 9, route: 'reused' }), {
     state: 'fail',
-    reply: 'Severance (2022) season 2 has no episode 9.',
+    reply: 'Lantern Keeper (2022) season 2 has no episode 9.',
   });
 });
 
@@ -141,7 +145,7 @@ test('a partly downloaded season: only the missing episodes are chosen', async (
 
 test('a fully downloaded season is not requested again', async () => {
   const out = await choose({ episodes: season({ files: [1, 2, 3, 4, 5] }) });
-  assert.deepEqual(out, { state: 'fail', reply: 'Severance (2022) season 2 is already in the library.' });
+  assert.deepEqual(out, { state: 'fail', reply: 'Lantern Keeper (2022) season 2 is already in the library.' });
 });
 
 test('episodes of other seasons in the list are ignored', async () => {
@@ -153,21 +157,21 @@ test('episodes of other seasons in the list are ignored', async () => {
 test('a reused show with another profile: the reply names the profile it has', async () => {
   const out = await choose({
     route: 'reused',
-    label: 'Severance (2022) season 2, up to 4K',
+    label: 'Lantern Keeper (2022) season 2, up to 4K',
     body: { qualityProfileId: 5 },
     show: { qualityProfileId: 4 },
   });
-  assert.equal(out.name, 'Severance (2022) season 2, with the show\'s existing profile "Couchcall-1080p"');
+  assert.equal(out.name, 'Lantern Keeper (2022) season 2, with the show\'s existing profile "Couchcall-1080p"');
 });
 
 test('a reused show with the same profile keeps the reply as it was', async () => {
   const out = await choose({
     route: 'reused',
-    label: 'Severance (2022) season 2, up to 4K',
+    label: 'Lantern Keeper (2022) season 2, up to 4K',
     body: { qualityProfileId: 5 },
     show: { qualityProfileId: 5 },
   });
-  assert.equal(out.name, 'Severance (2022) season 2, up to 4K');
+  assert.equal(out.name, 'Lantern Keeper (2022) season 2, up to 4K');
 });
 
 test('no step of the workflow removes a show from Sonarr', () => {
@@ -180,4 +184,52 @@ test('no step of the workflow removes a show from Sonarr', () => {
     workflow.connections['Episodes ready?'].main.map((output) => output.map((to) => to.node)),
     [['Lock the request'], ['Wait a moment'], ['Send reply']],
   );
+});
+
+// --- Subtitle tags ----------------------------------------------------------
+
+test('only the tags this request changes are sent, as "remove" and "add"', async () => {
+  const out = await choose({ show: { tags: [1, 4] }, prepared: { note: ', note', tags_add: [3], tags_remove: [4] } });
+  assert.equal(out.state, 'ok');
+  assert.equal(out.note, ', note');
+  // Tag 1 belongs to someone else and is not in either list, so a change that
+  // another request makes to the show meanwhile is kept.
+  assert.deepEqual(out.tag_changes, {
+    remove: { seriesIds: [7], tags: [4], applyTags: 'remove' },
+    add: { seriesIds: [7], tags: [3], applyTags: 'add' },
+  });
+});
+
+test('a tag the show already has, or does not have, is left out', async () => {
+  const out = await choose({ show: { tags: [3] }, prepared: { tags_add: [3, 5], tags_remove: [4] } });
+  assert.deepEqual(out.tag_changes.remove.tags, []);
+  assert.deepEqual(out.tag_changes.add.tags, [5]);
+});
+
+test("nothing is sent when the show's tags stay as they are", async () => {
+  // A show added a moment ago already has its tags.
+  assert.equal((await choose({ show: { tags: [3] }, prepared: { tags_add: [3], tags_remove: [] } })).tag_changes, null);
+  assert.equal((await choose({ show: { tags: [1] }, prepared: { tags_add: [], tags_remove: [4] } })).tag_changes, null);
+  const plain = await choose();
+  assert.equal(plain.tag_changes, null);
+  assert.equal(plain.note, '');
+});
+
+test("a request that says nothing about subtitles reads the show's setting from the fresh tags", async () => {
+  // Another request turned subtitles off after the lookup, when the note was still empty.
+  const now = await choose({ show: { tags: [1, 3] }, prepared: { note: '', off_tag: 3 } });
+  assert.equal(now.note, ', without subtitles, as set for the show before');
+  // And the other way round: subtitles were turned on again meanwhile.
+  const back = await choose({
+    show: { tags: [1] },
+    prepared: { note: ', without subtitles, as set for the show before', off_tag: 3 },
+    request: { subtitles: null, translate: false },
+  });
+  assert.equal(back.note, ', without AI translation');
+});
+
+test('a stated subtitle choice keeps the note "Prepare the show" wrote', async () => {
+  const note = ', with subtitles again for the whole show, without AI translation';
+  const out = await choose({ show: { tags: [3] }, prepared: { note, off_tag: 3 }, request: { subtitles: true } });
+  assert.equal(out.note, note);
 });

@@ -1,7 +1,7 @@
 # <img src="./resources/icon.svg" alt="couchcall logo" width="150" align="right"> couchcall
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Go 1.27.4](https://img.shields.io/badge/go-1.27.4-00ADD8.svg?logo=go)](https://go.dev/dl/)
+[![Go 1.27.5](https://img.shields.io/badge/go-1.27.5-00ADD8.svg?logo=go)](https://go.dev/dl/)
 [![Code style (go): golangci-lint](<https://img.shields.io/badge/code%20style%20(go)-golangci--lint-00ADD8.svg>)](https://golangci-lint.run/)
 [![Node.js 22.5+](https://img.shields.io/badge/node.js-%E2%89%A522.5-5FA04E.svg?logo=nodedotjs)](https://nodejs.org/)
 [![Code style (js): Prettier](https://img.shields.io/badge/code%20style%20(js)-prettier-ff69b4.svg?logo=prettier)](https://prettier.io/)
@@ -10,7 +10,7 @@
 [![Code coverage](https://codecov.io/gh/AleksaMCode/couchcall/graph/badge.svg)](https://codecov.io/gh/AleksaMCode/couchcall)
 ![Latest release](https://img.shields.io/github/v/release/AleksaMCode/couchcall)
 
-**Couchcall** is a self-hosted Telegram bot that turns a message like "get me Dune Part Two" into a film or TV episode in your media server's library. It runs on a home server with nothing exposed to the internet.
+**Couchcall** is a self-hosted Telegram bot that turns a message like "get me Metropolis" into a film or TV episode in your media server's library. It runs on a home server with nothing exposed to the internet.
 
 > [!NOTE]
 > See [docs/setup.md](docs/setup.md) for how to set the stack up on the server.
@@ -18,7 +18,7 @@
 ![Architecture overview: how Telegram, the relay, n8n, Radarr, Sonarr, Prowlarr, qBittorrent, Bazarr and the media server talk to each other](./resources/architecture.svg)
 
 > [!TIP]
-> Couchcall never talks to the media server; it only places finished files in your library folders. Any media server that watches those folders and updates its library when files are added, changed or removed will work, for example [Jellyfin](https://jellyfin.org/).
+> Couchcall never talks to the media server; it only places finished files in your library folders. Any media server that watches those folders and updates its library when files are added, changed or removed will work, for example [Plex](https://www.plex.tv/) or [Jellyfin](https://jellyfin.org/).
 
 ## Quick start
 
@@ -43,3 +43,16 @@
 The workflow that handles a message, node by node, as it is laid out in n8n. Click the image to open it at full size.
 
 [![The request workflow: every n8n node and connection, from the relay's message to the reply in the chat](./resources/workflow-request.svg)](./resources/workflow-request.svg)
+
+## Disclaimer
+
+> [!IMPORTANT]
+> Couchcall is a tool for organising media you are allowed to have. It contains no films, shows or subtitles, points to no source of them, and does not condone downloading or sharing copyrighted material without permission, or any other illegal use.
+>
+> If you run Couchcall, you are responsible for how you use it:
+>
+> - Make sure you have the right to download, keep and watch every file it fetches for you, and every subtitle Bazarr or the translation workflow saves.
+> - Check the laws of your country on downloading and sharing media and on torrenting. They differ from country to country, and a torrent client also uploads what it downloads.
+> - Follow the terms of the services you connect to it, such as indexers, OpenSubtitles.com and OpenRouter.
+>
+> The software is provided as it is, without warranty, under the [MIT License](LICENSE). Nothing in this repository is legal advice.

@@ -30,12 +30,15 @@ func TestHandleForwardsAllowedMessage(t *testing.T) {
 	fwd := &fakeForwarder{}
 	h, _ := newHandler(fwd)
 
-	reply := h.Handle(context.Background(), Incoming{ChatID: 100, MessageID: 7, Text: "  get me Dune  ", From: "AM"})
+	reply := h.Handle(
+		context.Background(),
+		Incoming{ChatID: 100, MessageID: 7, Text: "  get me Saltmarsh  ", From: "AM"},
+	)
 
 	if reply != ReplyAccepted {
 		t.Errorf("reply = %q, want %q", reply, ReplyAccepted)
 	}
-	want := forward.Message{ChatID: 100, MessageID: 7, Text: "get me Dune", From: "AM"}
+	want := forward.Message{ChatID: 100, MessageID: 7, Text: "get me Saltmarsh", From: "AM"}
 	if len(fwd.got) != 1 || fwd.got[0] != want {
 		t.Errorf("forwarded %+v, want one message %+v", fwd.got, want)
 	}
@@ -45,7 +48,7 @@ func TestHandleIgnoresOtherChatsAndLogsTheID(t *testing.T) {
 	fwd := &fakeForwarder{}
 	h, logs := newHandler(fwd)
 
-	reply := h.Handle(context.Background(), Incoming{ChatID: 999, MessageID: 1, Text: "get me Dune"})
+	reply := h.Handle(context.Background(), Incoming{ChatID: 999, MessageID: 1, Text: "get me Saltmarsh"})
 
 	if reply != "" {
 		t.Errorf("reply = %q, want silence", reply)
@@ -73,7 +76,10 @@ func TestHandleWithEmptyAllowlistIgnoresEveryone(t *testing.T) {
 func TestHandleReportsWhenForwardingFails(t *testing.T) {
 	h, _ := newHandler(&fakeForwarder{err: errors.New("n8n is down")})
 
-	if reply := h.Handle(context.Background(), Incoming{ChatID: 100, Text: "get me Dune"}); reply != ReplyUnavailable {
+	if reply := h.Handle(
+		context.Background(),
+		Incoming{ChatID: 100, Text: "get me Saltmarsh"},
+	); reply != ReplyUnavailable {
 		t.Errorf("reply = %q, want %q", reply, ReplyUnavailable)
 	}
 }
@@ -136,13 +142,13 @@ func TestParseCommand(t *testing.T) {
 		wantArgs string
 		wantOK   bool
 	}{
-		{"get me Dune", "", "", false},
-		{"Dune / Part Two", "", "", false},
+		{"get me Saltmarsh", "", "", false},
+		{"Saltmarsh / Part Two", "", "", false},
 		{"/help", CommandHelp, "", true},
 		{"/Start", CommandStart, "", true},
 		{"/help@couchcall_bot", CommandHelp, "", true},
-		{"/status  Dune Part Two ", "/status", "Dune Part Two", true},
-		{"/status@couchcall_bot\nDune", "/status", "Dune", true},
+		{"/status  Saltmarsh Part Two ", "/status", "Saltmarsh Part Two", true},
+		{"/status@couchcall_bot\nSaltmarsh", "/status", "Saltmarsh", true},
 	}
 	for _, tt := range tests {
 		cmd, args, ok := parseCommand(tt.text)

@@ -12,12 +12,12 @@ const SETTINGS = [{ chat_id: 100 }];
 
 const FILM = {
   app: 'Radarr',
-  name: 'The Matrix (1999)',
+  name: 'Glass Meridian (1999)',
   movie_id: 12,
 };
 const SHOW = {
   app: 'Sonarr',
-  name: 'Severance (2022) season 2',
+  name: 'Lantern Keeper (2022) season 2',
   series_id: 7,
   season: 2,
   episode_ids: [202, 203],
@@ -33,7 +33,12 @@ const who = async (app, request, nodes) => {
 
 test('who asked for a film is noted under its TMDB id', async () => {
   const out = await who('Radarr', { media_type: 'movie' }, { 'Pick the match': [{ movie: { tmdbId: 603 } }] });
-  assert.deepEqual(out, { who_key: 'couchcall:who:movie:603', who_value: '100' });
+  assert.deepEqual(out, {
+    who_key: 'couchcall:who:movie:603',
+    who_value: '100',
+    translate_key: 'couchcall:translate:movie:603',
+    translate_value: 'on',
+  });
 });
 
 test('who asked for TV is noted under the season or the episode, not under the whole show', async () => {
@@ -41,10 +46,45 @@ test('who asked for TV is noted under the season or the episode, not under the w
   const one = await who('Sonarr', { season: 1 }, show);
   const two = await who('Sonarr', { season: 2 }, show);
   // Two chats that ask for different seasons do not replace each other.
-  assert.deepEqual(one, { who_key: 'couchcall:who:tv:371980:s1', who_value: '100' });
+  assert.deepEqual(one, {
+    who_key: 'couchcall:who:tv:371980:s1',
+    who_value: '100',
+    translate_key: 'couchcall:translate:tv:371980:s1',
+    translate_value: 'on',
+  });
   assert.equal(two.who_key, 'couchcall:who:tv:371980:s2');
   const episode = await who('Sonarr', { season: 2, episode: 3 }, show);
   assert.equal(episode.who_key, 'couchcall:who:tv:371980:s2:e3');
+});
+
+test('a declined translation is noted as "off"; anything else as "on"', async () => {
+  const film = { 'Pick the match': [{ movie: { tmdbId: 603 } }] };
+  assert.equal((await who('Radarr', { translate: false }, film)).translate_value, 'off');
+  for (const translate of [true, null, undefined]) {
+    assert.equal((await who('Radarr', { translate }, film)).translate_value, 'on');
+  }
+  const show = { 'Pick the show': [{ show: { tvdbId: 371980 } }] };
+  const episode = await who('Sonarr', { season: 2, episode: 3, translate: false }, show);
+  assert.equal(episode.translate_key, 'couchcall:translate:tv:371980:s2:e3');
+  assert.equal(episode.translate_value, 'off');
+});
+
+test('the translation choice is kept as long as the note, and a failed write stops the request', () => {
+  const workflow = JSON.parse(
+    require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'workflows', 'request.json'), 'utf8'),
+  );
+  const write = workflow.nodes.find((node) => node.name === 'Remember the translation choice');
+  const note = workflow.nodes.find((node) => node.name === 'Remember who asked');
+  assert.equal(write.parameters.keyType, 'string');
+  assert.equal(write.parameters.ttl, note.parameters.ttl);
+  // Without the stored choice a declined translation would run, and an
+  // earlier "off" would outlive a request that allows it. So the request ends
+  // before anything is added or searched for, and its lock is released.
+  assert.equal(write.onError, 'continueErrorOutput');
+  assert.deepEqual(
+    workflow.connections['Remember the translation choice'].main[1].map((to) => to.node),
+    ['Release the lock'],
+  );
 });
 
 test('the note is a set of chats, so a second chat is added and does not replace the first', () => {
@@ -62,7 +102,7 @@ test('the note is a set of chats, so a second chat is added and does not replace
 test('a film request is noted with the id Radarr gave it', async () => {
   const [out] = await runNode(NOTE, {
     nodes: {
-      'Lock the request': [{ app: 'Radarr', name: 'The Matrix (1999)' }],
+      'Lock the request': [{ app: 'Radarr', name: 'Glass Meridian (1999)' }],
       'Add the film': [{ id: 12, tmdbId: 603 }],
     },
   });
@@ -72,7 +112,7 @@ test('a film request is noted with the id Radarr gave it', async () => {
 test('a TV request is noted with the episodes that were asked for', async () => {
   const [out] = await runNode(NOTE, {
     nodes: {
-      'Lock the request': [{ app: 'Sonarr', name: 'Severance (2022) season 2' }],
+      'Lock the request': [{ app: 'Sonarr', name: 'Lantern Keeper (2022) season 2' }],
       'Choose the episodes': [{ state: 'wait' }, { state: 'ok', series_id: 7, season: 2 }],
       'Check the episodes again': [{ recheck: 'ok', episode_ids: [202, 203] }],
     },
@@ -95,7 +135,8 @@ const SEASON = [201, 202, 203].map((id) => ({ id, hasFile: false }));
 test('a film that is neither queued nor imported: nothing was found yet', async () => {
   assert.deepEqual(await film({ id: 12, hasFile: false }), {
     found: false,
-    reply: "Nothing found yet for The Matrix (1999). Radarr keeps looking, and I'll tell you when a download starts.",
+    reply:
+      "Nothing found yet for Glass Meridian (1999). Radarr keeps looking, and I'll tell you when a download starts.",
   });
   // Another film in the queue does not count.
   assert.equal((await film({ id: 12, hasFile: false }, [{ id: 5, movieId: 99 }])).found, false);
@@ -110,7 +151,7 @@ test('a season with none of the wanted episodes queued or imported: nothing was 
   assert.deepEqual(await show(SEASON), {
     found: false,
     reply:
-      "Nothing found yet for Severance (2022) season 2. Sonarr keeps looking, and I'll tell you when a download starts.",
+      "Nothing found yet for Lantern Keeper (2022) season 2. Sonarr keeps looking, and I'll tell you when a download starts.",
   });
   // An episode that was not asked for does not count, queued or imported.
   const other = [{ id: 201, hasFile: true }, ...SEASON.slice(1)];
@@ -142,7 +183,8 @@ test('who asked is saved before the film is added or the search is started', () 
   // fetch, so the note has to exist by then.
   assert.deepEqual(next('Not requested recently?'), ['Note who asked']);
   assert.deepEqual(next('Note who asked'), ['Remember who asked']);
-  assert.deepEqual(next('Remember who asked'), ['Radarr or Sonarr?']);
+  assert.deepEqual(next('Remember who asked'), ['Remember the translation choice']);
+  assert.deepEqual(next('Remember the translation choice'), ['Radarr or Sonarr?']);
   assert.ok(reaches('Radarr or Sonarr?', 'Add the film'));
   assert.ok(reaches('Radarr or Sonarr?', 'Start the search'));
 });

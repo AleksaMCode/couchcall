@@ -354,7 +354,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Decides whether the subtitle is translated.\n//\n// By now Bazarr has had time to look for the other languages. If the film or\n// episode has a subtitle in the language to translate to, or in one of the\n// languages named in the settings, nothing is done. Otherwise the translation\n// starts, and the chat is told.\n// Output: { action: 'stop' }, or one item { action: 'translate' | 'fail',\n// name, from_name, to_name, text, who_key } for each place to look for who\n// asked. who_key is where the request workflow noted the chats that asked:\n// one key for a film, and for an episode the key of its season and its own.\n\nconst message = $('Read the message').first().json;\nconst title = $('Ask Bazarr what the title has').first().json.data?.[0];\n\nconst languageName = (code) => {\n  try {\n    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code;\n  } catch {\n    return code;\n  }\n};\nconst from_name = languageName(message.from);\nconst to_name = languageName(message.to);\n\nconst result = (action, name, keys, text) =>\n  (keys.length > 0 ? keys : [null]).map((who_key) => ({\n    json: { action, name, from_name, to_name, text, who_key },\n  }));\n\nif (!title) {\n  return result('fail', null, [], 'AI-powered translation failed: Bazarr does not list the title of the subtitle.');\n}\n\n// What the title has, inside the video file or next to it. A forced subtitle\n// does not count: it only covers the parts spoken in another language.\nconst has = new Set(\n  (title.subtitles ?? [])\n    .filter((subtitle) => !subtitle.forced)\n    .map((subtitle) => String(subtitle.code2 ?? '').toLowerCase()),\n);\nif (message.stop.some((language) => has.has(language))) return [{ json: { action: 'stop' } }];\n\nconst withYear = (name, year) => (year && !new RegExp(`\\\\(${year}\\\\)\\\\s*$`).test(name) ? `${name} (${year})` : name);\nconst pad = (number) => String(number).padStart(2, '0');\n\nlet name;\nlet keys;\nif (message.media === 'episode') {\n  const show = $('Get the show').first().json.data?.[0] ?? {};\n  name = `${withYear(show.title ?? 'an episode', show.year)} S${pad(title.season)}E${pad(title.episode)}`;\n  const season = `couchcall:who:tv:${show.tvdbId}:s${title.season}`;\n  keys = show.tvdbId ? [season, `${season}:e${title.episode}`] : [];\n} else {\n  const film = $('Get the film').first().json;\n  name = withYear(film.title ?? title.title ?? 'a film', film.year ?? title.year);\n  keys = film.tmdbId ? [`couchcall:who:movie:${film.tmdbId}`] : [];\n}\n\nif (!message.entries.some((entry) => entry.text !== '')) {\n  return result(\n    'fail',\n    name,\n    keys,\n    `AI-powered translation failed for ${name}: the ${from_name} subtitle file could not be read.`,\n  );\n}\n\nreturn result(\n  'translate',\n  name,\n  keys,\n  `Starting AI-powered translation of the subtitles for ${name}, from ${from_name} to ${to_name}.`,\n);\n"
+        "jsCode": "// Decides whether the subtitle is translated.\n//\n// By now Bazarr has had time to look for the other languages. If the film or\n// episode has a subtitle in the language to translate to, or in one of the\n// languages named in the settings, nothing is done. Otherwise the translation\n// starts, and the chat is told.\n// Output: { action: 'stop' }, or one item { action: 'translate' | 'fail',\n// name, from_name, to_name, text, who_key } for each place to look for who\n// asked. who_key is where the request workflow noted the chats that asked:\n// one key for a film, and for an episode the key of its season and its own.\n// translate_key is where it noted, for the same film, season or episode,\n// whether the request allowed a translation by AI.\n\nconst message = $('Read the message').first().json;\nconst title = $('Ask Bazarr what the title has').first().json.data?.[0];\n\nconst languageName = (code) => {\n  try {\n    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code;\n  } catch {\n    return code;\n  }\n};\nconst from_name = languageName(message.from);\nconst to_name = languageName(message.to);\n\nconst result = (action, name, keys, text) =>\n  (keys.length > 0 ? keys : [null]).map((who_key) => ({\n    json: {\n      action,\n      name,\n      from_name,\n      to_name,\n      text,\n      who_key,\n      translate_key: who_key === null ? null : who_key.replace(/^couchcall:who:/, 'couchcall:translate:'),\n    },\n  }));\n\nif (!title) {\n  return result('fail', null, [], 'AI-powered translation failed: Bazarr does not list the title of the subtitle.');\n}\n\n// What the title has, inside the video file or next to it. A forced subtitle\n// does not count: it only covers the parts spoken in another language.\nconst has = new Set(\n  (title.subtitles ?? [])\n    .filter((subtitle) => !subtitle.forced)\n    .map((subtitle) => String(subtitle.code2 ?? '').toLowerCase()),\n);\nif (message.stop.some((language) => has.has(language))) return [{ json: { action: 'stop' } }];\n\nconst withYear = (name, year) => (year && !new RegExp(`\\\\(${year}\\\\)\\\\s*$`).test(name) ? `${name} (${year})` : name);\nconst pad = (number) => String(number).padStart(2, '0');\n\nlet name;\nlet keys;\nif (message.media === 'episode') {\n  const show = $('Get the show').first().json.data?.[0] ?? {};\n  name = `${withYear(show.title ?? 'an episode', show.year)} S${pad(title.season)}E${pad(title.episode)}`;\n  const season = `couchcall:who:tv:${show.tvdbId}:s${title.season}`;\n  keys = show.tvdbId ? [season, `${season}:e${title.episode}`] : [];\n} else {\n  const film = $('Get the film').first().json;\n  name = withYear(film.title ?? title.title ?? 'a film', film.year ?? title.year);\n  keys = film.tmdbId ? [`couchcall:who:movie:${film.tmdbId}`] : [];\n}\n\nif (!message.entries.some((entry) => entry.text !== '')) {\n  return result(\n    'fail',\n    name,\n    keys,\n    `AI-powered translation failed for ${name}: the ${from_name} subtitle file could not be read.`,\n  );\n}\n\nreturn result(\n  'translate',\n  name,\n  keys,\n  `Starting AI-powered translation of the subtitles for ${name}, from ${from_name} to ${to_name}.`,\n);\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -825,7 +825,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Lets the run go on only for a film or episode that was asked for in the chat.\n//\n// Bazarr reports every subtitle it saves, also for films and shows that were\n// in the library before, were added in Radarr or Sonarr by hand, or were\n// searched for in Bazarr itself. The request workflow notes the chats that\n// asked for a film, season or episode, and keeps the note for 30 days. With\n// no note there was no request, and nothing is translated and nothing said.\n// The setting turns this off, so that every subtitle is considered.\n// Output: what \"Who asked?\" read, or nothing to end the run here.\n\nconst settings = $('Settings').first().json;\nconst notes = $input.all();\n\nconst off = ['false', '0', 'no', 'off'].includes(\n  String(settings.only_requested ?? '')\n    .trim()\n    .toLowerCase(),\n);\nconst requested = notes.some((item) => Array.isArray(item.json.who) && item.json.who.length > 0);\n\nreturn off || requested ? notes : [];\n"
+        "jsCode": "// Lets the run go on only for a film or episode that was asked for in the chat.\n//\n// Bazarr reports every subtitle it saves, also for films and shows that were\n// in the library before, were added in Radarr or Sonarr by hand, or were\n// searched for in Bazarr itself. The request workflow notes the chats that\n// asked for a film, season or episode, and keeps the note for 30 days. With\n// no note there was no request, and nothing is translated and nothing said.\n// The setting turns this off, so that every subtitle is considered.\n//\n// A request can also decline the translation. \"Translation allowed?\" read\n// what the request noted for each key: \"off\", \"on\", or nothing. For an\n// episode the keys are its season's and its own, in that order, and the one\n// that was noted last in that order decides: a request for the episode\n// itself says more than one for its whole season. \"off\" ends the run here\n// whatever the setting, and nothing is said.\n// Output: what \"Who asked?\" read, or nothing to end the run here.\n\nconst settings = $('Settings').first().json;\nconst notes = $('Who asked?').all();\nconst choices = $input\n  .all()\n  .map((item) => item.json.translate)\n  .filter((choice) => choice === 'on' || choice === 'off');\nif (choices.length > 0 && choices[choices.length - 1] === 'off') return [];\n\nconst off = ['false', '0', 'no', 'off'].includes(\n  String(settings.only_requested ?? '')\n    .trim()\n    .toLowerCase(),\n);\nconst requested = notes.some((item) => Array.isArray(item.json.who) && item.json.who.length > 0);\n\nreturn off || requested ? notes : [];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -910,6 +910,30 @@
       ],
       "id": "e5275c99-f15d-4905-9df4-e5daa238bcdd",
       "name": "Still needed?"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "propertyName": "translate",
+        "key": "={{ $('Decide what to do').all()[$itemIndex].json.translate_key || 'couchcall:translate:none' }}",
+        "keyType": "string",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        2310,
+        160
+      ],
+      "id": "5d4ed487-b770-450a-89d4-5eea4f925ee4",
+      "name": "Translation allowed?",
+      "credentials": {
+        "redis": {
+          "id": "couchcallValkey",
+          "name": "Valkey"
+        }
+      },
+      "alwaysOutputData": true
     }
   ],
   "connections": {
@@ -1068,7 +1092,7 @@
       "main": [
         [
           {
-            "node": "Only if it was requested",
+            "node": "Translation allowed?",
             "type": "main",
             "index": 0
           }
@@ -1348,6 +1372,17 @@
         [
           {
             "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Translation allowed?": {
+      "main": [
+        [
+          {
+            "node": "Only if it was requested",
             "type": "main",
             "index": 0
           }

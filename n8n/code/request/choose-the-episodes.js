@@ -11,9 +11,15 @@
 // episodes again" therefore chooses the episodes again from a fresh list, and
 // the search; this step's result decides whether the request is made at all,
 // and what it is called.
+//
+// The subtitle tags that "Prepare the show" chose are compared with the show's
+// tags as Sonarr has them now, read in "Get the show". A show added a moment
+// ago already has them; tag_changes is then null, and nothing is sent.
 // Output: { state: 'wait' }, { state: 'fail', reply }, or
-// { state: 'ok', app, name, lock_key, series_id, season, whole_season, episode_ids,
-//   season_pass }.
+// { state: 'ok', app, name, note, lock_key, series_id, season, whole_season,
+//   episode_ids, season_pass, tag_changes }. tag_changes is null when the
+// show's tags stay as they are, or { remove, add }: the bodies that take this
+// request's tags off the show and put them on.
 
 const MAX_TRIES = 20;
 
@@ -83,12 +89,40 @@ if (request.episode) {
   if (wanted.length === 0) return fail(`${label} is already in the library.`);
 }
 
+// A request that does not say what it wants for subtitles inherits the show's
+// setting. Whether that is "off" is read again here from the fresh tags:
+// another request may have turned subtitles off since the show was looked up,
+// and the reply has to say so. The rest of the note is kept as "Prepare the
+// show" wrote it: a declined translation, or the setting a request asked for.
+const tagsNow = Array.isArray(current.tags) ? current.tags : [];
+let note = prepared.note ?? '';
+if (request.subtitles !== true && request.subtitles !== false && Number.isInteger(prepared.off_tag)) {
+  if (tagsNow.includes(prepared.off_tag)) note = ', without subtitles, as set for the show before';
+  else note = request.translate === false ? ', without AI translation' : '';
+}
+
+// Only the tags this request adds or removes are sent, as "remove" and "add"
+// operations that Sonarr applies to the show's tags as it has them at that
+// moment. Sending the whole list instead would undo a change that another
+// request for the same show, say for another season, made in between: the
+// show lock does not cover this step.
+const toRemove = (prepared.tags_remove ?? []).filter((tag) => tagsNow.includes(tag));
+const toAdd = (prepared.tags_add ?? []).filter((tag) => !tagsNow.includes(tag));
+const tagChanges =
+  toRemove.length > 0 || toAdd.length > 0
+    ? {
+        remove: { seriesIds: [seriesId], tags: toRemove, applyTags: 'remove' },
+        add: { seriesIds: [seriesId], tags: toAdd, applyTags: 'add' },
+      }
+    : null;
+
 return [
   {
     json: {
       state: 'ok',
       app: 'Sonarr',
       name: label,
+      note,
       lock_key: `couchcall:req:tv:${show.tvdbId}:s${request.season}:e${request.episode ?? 'all'}`,
       series_id: seriesId,
       season: request.season,
@@ -108,6 +142,7 @@ return [
           },
         ],
       },
+      tag_changes: tagChanges,
     },
   },
 ];

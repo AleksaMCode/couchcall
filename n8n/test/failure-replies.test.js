@@ -98,3 +98,84 @@ test('a failed read of the episodes after the show lock releases both locks and 
     /!\$\('Check the episodes again'\)\.isExecuted \? 'list the episodes of'/,
   );
 });
+
+test('the subtitle tags are asked for before the quality profiles, and a failed call names the app', () => {
+  assert.deepEqual(targets('Match found?', 0), ["Get Radarr's no-subtitles tag"]);
+  assert.deepEqual(targets("Get Radarr's no-subtitles tag", 0), ['Get quality profiles']);
+  assert.deepEqual(targets("Get Radarr's no-subtitles tag", 1), ['Reply: Radarr failed']);
+  assert.deepEqual(targets('Show found?', 0), ["Get Sonarr's no-subtitles tag"]);
+  assert.deepEqual(targets("Get Sonarr's no-subtitles tag", 0), ["Get Sonarr's subtitles tag"]);
+  assert.deepEqual(targets("Get Sonarr's no-subtitles tag", 1), ['Reply: Sonarr failed']);
+  assert.deepEqual(targets("Get Sonarr's subtitles tag", 0), ["Get Sonarr's quality profiles"]);
+  assert.deepEqual(targets("Get Sonarr's subtitles tag", 1), ['Reply: Sonarr failed']);
+  for (const name of ['Get quality profiles', "Get Sonarr's quality profiles"])
+    assert.equal(node(name).executeOnce, true);
+});
+
+test('a subtitle tag is created when missing: Radarr and Sonarr return the one that exists', () => {
+  // They delete tags that nothing uses, so a tag created once by hand would not last.
+  const tags = {
+    "Get Radarr's no-subtitles tag": ['subtitles_off_tag', 'no-subs'],
+    "Get Sonarr's no-subtitles tag": ['subtitles_off_tag', 'no-subs'],
+    "Get Sonarr's subtitles tag": ['subtitles_on_tag', 'subs'],
+  };
+  for (const [name, [setting, fallback]] of Object.entries(tags)) {
+    const { parameters } = node(name);
+    assert.equal(parameters.method, 'POST');
+    assert.match(parameters.url, /\/api\/v3\/tag$/);
+    assert.ok(parameters.jsonBody.includes(`json.${setting} || '${fallback}'`), name);
+    assert.equal(node(name).executeOnce, true);
+  }
+});
+
+test("a show's tags are changed before the show lock, only when they change", () => {
+  assert.deepEqual(targets('Radarr or Sonarr?', 1), ["Change the show's tags?"]);
+  assert.match(condition("Change the show's tags?"), /tag_changes !== null/);
+  assert.deepEqual(targets("Change the show's tags?", 0), ['Take tags off the show']);
+  assert.deepEqual(targets("Change the show's tags?", 1), ['Lock the show']);
+  assert.deepEqual(targets('Take tags off the show', 0), ['Put tags on the show']);
+  assert.deepEqual(targets('Put tags on the show', 0), ['Lock the show']);
+});
+
+test("the tag change sends only this request's tags, never the whole list", () => {
+  // "replace" would undo what a request for another season of the show changed meanwhile.
+  for (const [name, change] of [
+    ['Take tags off the show', 'remove'],
+    ['Put tags on the show', 'add'],
+  ]) {
+    const { parameters } = node(name);
+    assert.equal(parameters.method, 'PUT');
+    assert.match(parameters.url, /\/api\/v3\/series\/editor$/);
+    assert.ok(parameters.jsonBody.includes(`.json.tag_changes.${change})`), name);
+    assert.equal(node(name).executeOnce, true);
+  }
+  assert.equal(JSON.stringify(workflow).includes("'replace'"), false);
+  // Sonarr answers with the show, so the show lock goes on with one item.
+  assert.equal(node('Lock the show').executeOnce, true);
+});
+
+test('a failed tag change releases the lock, searches for nothing, and says so', () => {
+  assert.deepEqual(targets('Take tags off the show', 1), ['Release the lock']);
+  assert.deepEqual(targets('Put tags on the show', 1), ['Release the lock']);
+  assert.match(
+    reply('Reply: add failed'),
+    /\$\('Take tags off the show'\)\.isExecuted && !\$\('Lock the show'\)\.isExecuted/,
+  );
+  assert.match(reply('Reply: add failed'), /could not change the subtitle setting of/);
+});
+
+test('the "Added" reply carries what the request said about subtitles', () => {
+  assert.match(reply('Reply: added'), /\$\('Lock the request'\)\.first\(\)\.json\.note \?\? ''/);
+});
+
+test('a translation choice that could not be saved is named in the reply, with or without the lock', () => {
+  // Every other way to "Release the lock" passes "Radarr or Sonarr?" first.
+  for (const name of ['Reply: add failed', 'Reply: lock not released']) {
+    const text = reply(name);
+    assert.match(
+      text,
+      /^=\{\{ !\$\('Radarr or Sonarr\?'\)\.isExecuted \? 'I could not save the choice about the AI translation for '/,
+    );
+    assert.match(text, /so nothing was searched for/);
+  }
+});

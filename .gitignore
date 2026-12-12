@@ -37,3 +37,8 @@ go.work.sum
 docs/DESIGN.md
 # Local build output
 relay/bin/
+
+resources/couchcall.gif
+resources/couchcall.webp
+resources/couchcall.mp4
+resources/animation
