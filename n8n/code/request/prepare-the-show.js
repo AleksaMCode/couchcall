@@ -8,8 +8,9 @@
 // Subtitles are turned off for the whole show, as a tag on it: Bazarr is set
 // up to take the language profile away from a show with that tag. A request
 // without subtitles puts the tag on the show, and one that explicitly asks
-// for subtitles takes it off again and puts the tag for subtitles on. A request that says nothing leaves the show as it is. A new
-// show is added with its tags; for a show Sonarr has, "Choose the episodes"
+// for subtitles takes it off again and puts the tag for subtitles on. A
+// request that says nothing leaves the show as it is. A new show is added
+// with its tags; for a show Sonarr has, "Choose the episodes"
 // works out the change from its current tags, and the change is made just
 // before the episodes are searched for. The two tags were asked for just
 // before: Sonarr creates a tag that does not exist yet, and returns the one
@@ -49,7 +50,7 @@ const isOff = current.includes(offTag);
 
 let tags_add = [];
 let tags_remove = [];
-let note = request.translate === false ? ', without AI translation' : '';
+let note = '';
 // A choice the message states always names both tags, whatever the show had
 // when it was looked up: another request may change its tags before "Get the
 // show" reads them again. "Choose the episodes" compares the two lists with
@@ -69,6 +70,11 @@ if (request.subtitles === false) {
 } else if (isOff) {
   note = ', without subtitles, as set for the show before';
 }
+// A declined translation is named after the subtitles, but only when the show
+// will have subtitles: without them there is nothing to translate, and the
+// reply already says so.
+const subtitlesOff = request.subtitles === false || (request.subtitles === null && isOff);
+if (request.translate === false && !subtitlesOff) note += ', without AI translation';
 
 if (show.id) {
   const currentProfile = profiles.find((profile) => profile.id === show.qualityProfileId);
