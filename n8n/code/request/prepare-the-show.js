@@ -50,17 +50,22 @@ const isOff = current.includes(offTag);
 let tags_add = [];
 let tags_remove = [];
 let note = request.translate === false ? ', without AI translation' : '';
+// A choice the message states always names both tags, whatever the show had
+// when it was looked up: another request may change its tags before "Get the
+// show" reads them again. "Choose the episodes" compares the two lists with
+// those fresh tags and sends only what differs, so a show that already has
+// the choice gets no update.
 if (request.subtitles === false) {
   // The tag for subtitles would give the show its profile back.
   tags_add = [offTag];
-  tags_remove = current.includes(onTag) ? [onTag] : [];
+  tags_remove = [onTag];
   note = ', without subtitles for the whole show';
-} else if (request.subtitles === true && isOff) {
+} else if (request.subtitles === true) {
   // Taking the tag off alone leaves the show without a profile in Bazarr.
   // The tag for subtitles is matched to the profile there and brings it back.
   tags_remove = [offTag];
   tags_add = [onTag];
-  note = ', with subtitles again for the whole show';
+  if (isOff) note = ', with subtitles again for the whole show';
 } else if (isOff) {
   note = ', without subtitles, as set for the show before';
 }

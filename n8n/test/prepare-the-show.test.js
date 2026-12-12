@@ -114,9 +114,19 @@ test('a request that says nothing leaves the show as it is, and says when its su
   const off = await prepare({ show: { id: 7, tags: [3] } });
   assert.deepEqual([off.tags_add, off.tags_remove], [[], []]);
   assert.equal(off.note, ', without subtitles, as set for the show before');
-  // Subtitles asked for on a show that has them changes nothing either.
+});
+
+test('a stated choice always names both tags, even when the show seemed to have it', async () => {
+  // Another request may change the show's tags before they are read again;
+  // "Choose the episodes" sends only what differs from that fresh read.
   const on = await prepare({ show: { id: 7, tags: [1] }, subtitles: true });
-  assert.deepEqual([on.tags_add, on.tags_remove, on.note], [[], [], '']);
+  assert.deepEqual([on.tags_add, on.tags_remove], [[4], [3]]);
+  // The reply speaks of subtitles "again" only when they were off.
+  assert.equal(on.note, '');
+  const off = await prepare({ show: { id: 7, tags: [1, 3] }, subtitles: false });
+  assert.deepEqual([off.tags_add, off.tags_remove], [[3], [4]]);
+  // A new show asked for with subtitles gets the tag for them when it is added.
+  assert.deepEqual((await prepare({ subtitles: true })).body.tags, [4]);
 });
 
 test('a declined translation is named in the reply', async () => {
