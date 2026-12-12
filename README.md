@@ -10,7 +10,7 @@
 [![Code coverage](https://codecov.io/gh/AleksaMCode/couchcall/graph/badge.svg)](https://codecov.io/gh/AleksaMCode/couchcall)
 ![Latest release](https://img.shields.io/github/v/release/AleksaMCode/couchcall)
 
-**Couchcall** is a self-hosted Telegram bot that turns a message like "get me Dune Part Two" into a film or TV episode in your media server's library. It runs on a home server with nothing exposed to the internet.
+**Couchcall** is a self-hosted Telegram bot that turns a message like "get me Metropolis" into a film or TV episode in your media server's library. It runs on a home server with nothing exposed to the internet.
 
 > [!NOTE]
 > See [docs/setup.md](docs/setup.md) for how to set the stack up on the server.

@@ -12,12 +12,12 @@ const SETTINGS = [{ chat_id: 100 }];
 
 const FILM = {
   app: 'Radarr',
-  name: 'The Matrix (1999)',
+  name: 'Glass Meridian (1999)',
   movie_id: 12,
 };
 const SHOW = {
   app: 'Sonarr',
-  name: 'Severance (2022) season 2',
+  name: 'Lantern Keeper (2022) season 2',
   series_id: 7,
   season: 2,
   episode_ids: [202, 203],
@@ -95,7 +95,7 @@ test('the note is a set of chats, so a second chat is added and does not replace
 test('a film request is noted with the id Radarr gave it', async () => {
   const [out] = await runNode(NOTE, {
     nodes: {
-      'Lock the request': [{ app: 'Radarr', name: 'The Matrix (1999)' }],
+      'Lock the request': [{ app: 'Radarr', name: 'Glass Meridian (1999)' }],
       'Add the film': [{ id: 12, tmdbId: 603 }],
     },
   });
@@ -105,7 +105,7 @@ test('a film request is noted with the id Radarr gave it', async () => {
 test('a TV request is noted with the episodes that were asked for', async () => {
   const [out] = await runNode(NOTE, {
     nodes: {
-      'Lock the request': [{ app: 'Sonarr', name: 'Severance (2022) season 2' }],
+      'Lock the request': [{ app: 'Sonarr', name: 'Lantern Keeper (2022) season 2' }],
       'Choose the episodes': [{ state: 'wait' }, { state: 'ok', series_id: 7, season: 2 }],
       'Check the episodes again': [{ recheck: 'ok', episode_ids: [202, 203] }],
     },
@@ -128,7 +128,8 @@ const SEASON = [201, 202, 203].map((id) => ({ id, hasFile: false }));
 test('a film that is neither queued nor imported: nothing was found yet', async () => {
   assert.deepEqual(await film({ id: 12, hasFile: false }), {
     found: false,
-    reply: "Nothing found yet for The Matrix (1999). Radarr keeps looking, and I'll tell you when a download starts.",
+    reply:
+      "Nothing found yet for Glass Meridian (1999). Radarr keeps looking, and I'll tell you when a download starts.",
   });
   // Another film in the queue does not count.
   assert.equal((await film({ id: 12, hasFile: false }, [{ id: 5, movieId: 99 }])).found, false);
@@ -143,7 +144,7 @@ test('a season with none of the wanted episodes queued or imported: nothing was 
   assert.deepEqual(await show(SEASON), {
     found: false,
     reply:
-      "Nothing found yet for Severance (2022) season 2. Sonarr keeps looking, and I'll tell you when a download starts.",
+      "Nothing found yet for Lantern Keeper (2022) season 2. Sonarr keeps looking, and I'll tell you when a download starts.",
   });
   // An episode that was not asked for does not count, queued or imported.
   const other = [{ id: 201, hasFile: true }, ...SEASON.slice(1)];

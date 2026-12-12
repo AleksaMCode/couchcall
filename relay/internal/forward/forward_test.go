@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-var sample = Message{ChatID: 123, MessageID: 42, Text: "get me Dune Part Two", From: "AM"}
+var sample = Message{ChatID: 123, MessageID: 42, Text: "get me Saltmarsh Part Two", From: "AM"}
 
 // newClient returns a client for srv that does not wait between attempts.
 func newClient(srv *httptest.Server) *Client {

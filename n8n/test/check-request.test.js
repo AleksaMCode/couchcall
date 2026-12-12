@@ -12,8 +12,8 @@ const check = async (content) => {
   const [out] = await runNode(FILE, { input: [{ choices: [{ message: { content: text } }] }] });
   return out;
 };
-const tv = (extra) => ({ intent: 'download', media_type: 'tv', title: 'Severance', ...extra });
-const film = (extra) => ({ intent: 'download', media_type: 'movie', title: 'Dune', ...extra });
+const tv = (extra) => ({ intent: 'download', media_type: 'tv', title: 'Lantern Keeper', ...extra });
+const film = (extra) => ({ intent: 'download', media_type: 'movie', title: 'Saltmarsh', ...extra });
 
 test('a film request is accepted with defaults', async () => {
   const out = await check(film({ year: 2021 }));
@@ -21,7 +21,7 @@ test('a film request is accepted with defaults', async () => {
     ok: true,
     request: {
       media_type: 'movie',
-      title: 'Dune',
+      title: 'Saltmarsh',
       year: 2021,
       season: null,
       episode: null,
@@ -86,7 +86,7 @@ test('"not a request" and "unsupported" use the model\'s reason', async () => {
 
 test('a request without a title or a known media type is refused', async () => {
   assert.equal((await check({ intent: 'download', media_type: 'movie', title: ' ' })).ok, false);
-  assert.equal((await check({ intent: 'download', media_type: 'book', title: 'Dune' })).ok, false);
+  assert.equal((await check({ intent: 'download', media_type: 'book', title: 'Saltmarsh' })).ok, false);
 });
 
 test('a TV request needs a season', async () => {

@@ -25,7 +25,7 @@ const whole = (value, min, max) => (Number.isInteger(value) && value >= min && v
 const reason = text(answer.reason);
 if (answer.intent === 'not_a_request') {
   return fail(
-    reason ?? 'That doesn\'t look like a download request. Send me a film title, for example "get me Dune Part Two".',
+    reason ?? 'That doesn\'t look like a download request. Send me a film title, for example "get me Metropolis".',
   );
 }
 if (answer.intent === 'unsupported') {
@@ -51,7 +51,7 @@ if (mediaType === 'tv') {
   }
   if (season === null) {
     return fail(
-      'TV requests need a season, for example "Severance season 2" or "Severance S02E03". Downloading a whole show is not supported yet.',
+      'TV requests need a season, for example "Lantern Keeper season 2" or "Lantern Keeper S02E03". Downloading a whole show is not supported yet.',
     );
   }
   if (episode === null && stated(answer.episode)) {

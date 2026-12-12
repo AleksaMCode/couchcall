@@ -17,12 +17,12 @@ const season = (files = []) =>
 
 // What "Choose the episodes" decided before the request waited for the show.
 const recheck = async ({ episode = null, episodes = season() } = {}) => {
-  const name = `Severance (2022) ${episode ? `S02E0${episode}` : 'season 2'}`;
+  const name = `Lantern Keeper (2022) ${episode ? `S02E0${episode}` : 'season 2'}`;
   const [out] = await runNode(FILE, {
     input: episodes,
     nodes: {
       'Check request': [{ request: { season: 2, episode } }],
-      'Pick the show': [{ name: 'Severance (2022)' }],
+      'Pick the show': [{ name: 'Lantern Keeper (2022)' }],
       'Choose the episodes': [{ state: 'ok', name, series_id: 7, season: 2, whole_season: !episode }],
     },
   });
@@ -48,7 +48,7 @@ test('an episode imported while waiting is not monitored again', async () => {
 test('a season that is complete by now leaves nothing to fetch', async () => {
   assert.deepEqual(await recheck({ episodes: season([1, 2, 3, 4, 5]) }), {
     recheck: 'done',
-    reply: 'Severance (2022) season 2 is already in the library.',
+    reply: 'Lantern Keeper (2022) season 2 is already in the library.',
   });
 });
 
@@ -63,18 +63,18 @@ test('one episode: still missing, it is searched for', async () => {
 test('one episode: imported while waiting, nothing is left to fetch', async () => {
   assert.deepEqual(await recheck({ episode: 3, episodes: season([3]) }), {
     recheck: 'done',
-    reply: 'Severance (2022) S02E03 is already in the library.',
+    reply: 'Lantern Keeper (2022) S02E03 is already in the library.',
   });
 });
 
 test('what was chosen is no longer listed: the request stops, and the reply says why', async () => {
   assert.deepEqual(await recheck({ episodes: [{}] }), {
     recheck: 'fail',
-    reply: 'Sonarr no longer lists any episode of Severance (2022) season 2. Ask again to retry.',
+    reply: 'Sonarr no longer lists any episode of Lantern Keeper (2022) season 2. Ask again to retry.',
   });
   assert.deepEqual(await recheck({ episode: 9 }), {
     recheck: 'fail',
-    reply: 'Sonarr no longer lists episode 9 of Severance (2022) season 2. Ask again to retry.',
+    reply: 'Sonarr no longer lists episode 9 of Lantern Keeper (2022) season 2. Ask again to retry.',
   });
 });
 

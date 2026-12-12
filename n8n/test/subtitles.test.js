@@ -142,12 +142,17 @@ const ENTRIES = [
 const MESSAGE = { media: 'movie', id: 12, from: 'en', to: 'sr', stop: ['sr', 'hr', 'bs'], entries: ENTRIES };
 const sub = (code2, more = {}) => ({ code2, path: `/data/x.${code2}.srt`, forced: false, ...more });
 
-const decide = ({ message = {}, title = { title: 'Dune', year: '2021', subtitles: [sub('en')] }, film, show } = {}) =>
+const decide = ({
+  message = {},
+  title = { title: 'Saltmarsh', year: '2021', subtitles: [sub('en')] },
+  film,
+  show,
+} = {}) =>
   runNode('subtitles/decide-what-to-do.js', {
     nodes: {
       'Read the message': [{ ...MESSAGE, ...message }],
       'Ask Bazarr what the title has': [{ data: title === null ? [] : [title] }],
-      ...(show === undefined ? { 'Get the film': [film ?? { title: 'Dune', year: 2021, tmdbId: 438631 }] } : {}),
+      ...(show === undefined ? { 'Get the film': [film ?? { title: 'Saltmarsh', year: 2021, tmdbId: 438631 }] } : {}),
       ...(show === undefined ? {} : { 'Get the show': [{ data: show === null ? [] : [show] }] }),
     },
   });
@@ -156,10 +161,10 @@ test('a film with only English is translated, and the chat that asked for it is 
   assert.deepEqual(await decide(), [
     {
       action: 'translate',
-      name: 'Dune (2021)',
+      name: 'Saltmarsh (2021)',
       from_name: 'English',
       to_name: 'Serbian',
-      text: 'Starting AI-powered translation of the subtitles for Dune (2021), from English to Serbian.',
+      text: 'Starting AI-powered translation of the subtitles for Saltmarsh (2021), from English to Serbian.',
       who_key: 'couchcall:who:movie:438631',
       translate_key: 'couchcall:translate:movie:438631',
     },
@@ -170,38 +175,41 @@ test('an episode is named with its show, and looked up under its season and itse
   const out = await decide({
     message: { media: 'episode', id: 77, series_id: 5 },
     title: { season: 2, episode: 3, subtitles: [sub('en')] },
-    show: { title: 'Severance', year: '2022', tvdbId: 371980 },
+    show: { title: 'Lantern Keeper', year: '2022', tvdbId: 371980 },
   });
   assert.deepEqual(
     out.map((item) => item.who_key),
     ['couchcall:who:tv:371980:s2', 'couchcall:who:tv:371980:s2:e3'],
   );
-  assert.ok(out.every((item) => item.action === 'translate' && item.name === 'Severance (2022) S02E03'));
+  assert.ok(out.every((item) => item.action === 'translate' && item.name === 'Lantern Keeper (2022) S02E03'));
 });
 
 test('a wanted language that is already there stops the translation', async () => {
   for (const code2 of ['hr', 'bs', 'sr', 'HR']) {
-    assert.deepEqual(await decide({ title: { title: 'Dune', subtitles: [sub('en'), sub(code2)] } }), [
+    assert.deepEqual(await decide({ title: { title: 'Saltmarsh', subtitles: [sub('en'), sub(code2)] } }), [
       { action: 'stop' },
     ]);
   }
   // Also when it is inside the video file, which Bazarr lists without a path.
-  assert.deepEqual(await decide({ title: { title: 'Dune', subtitles: [sub('hr', { path: null })] } }), [
+  assert.deepEqual(await decide({ title: { title: 'Saltmarsh', subtitles: [sub('hr', { path: null })] } }), [
     { action: 'stop' },
   ]);
 });
 
 test('a forced subtitle and other languages do not stop it', async () => {
   const subtitles = [sub('en'), sub('hr', { forced: true }), sub('fr'), { path: '/data/x.srt' }];
-  assert.equal((await decide({ title: { title: 'Dune', year: '2021', subtitles } }))[0].action, 'translate');
-  assert.equal((await decide({ title: { title: 'Dune', year: '2021' } }))[0].action, 'translate');
+  assert.equal((await decide({ title: { title: 'Saltmarsh', year: '2021', subtitles } }))[0].action, 'translate');
+  assert.equal((await decide({ title: { title: 'Saltmarsh', year: '2021' } }))[0].action, 'translate');
 });
 
 test('the year is not written twice, and a missing detail does not break the name', async () => {
-  assert.equal((await decide({ film: { title: 'Dune (2021)', year: 2021, tmdbId: 1 } }))[0].name, 'Dune (2021)');
+  assert.equal(
+    (await decide({ film: { title: 'Saltmarsh (2021)', year: 2021, tmdbId: 1 } }))[0].name,
+    'Saltmarsh (2021)',
+  );
   // Radarr answered with nothing usable: the title Bazarr knows is used, and no chat is looked up.
   const [out] = await decide({ film: {} });
-  assert.deepEqual([out.name, out.who_key], ['Dune (2021)', null]);
+  assert.deepEqual([out.name, out.who_key], ['Saltmarsh (2021)', null]);
   const [episode] = await decide({
     message: { media: 'episode' },
     title: { season: 1, episode: 10, subtitles: [] },
@@ -216,10 +224,10 @@ test('a file with no text is reported, to the chat that asked', async () => {
     assert.deepEqual(await decide({ message: { entries: list } }), [
       {
         action: 'fail',
-        name: 'Dune (2021)',
+        name: 'Saltmarsh (2021)',
         from_name: 'English',
         to_name: 'Serbian',
-        text: 'AI-powered translation failed for Dune (2021): the English subtitle file could not be read.',
+        text: 'AI-powered translation failed for Saltmarsh (2021): the English subtitle file could not be read.',
         who_key: 'couchcall:who:movie:438631',
         translate_key: 'couchcall:translate:movie:438631',
       },
@@ -241,7 +249,7 @@ test('a language code without a known name is written as it is', async () => {
 
 // --- Choose the chats -------------------------------------------------------
 
-const DECIDED = { name: 'Dune (2021)', from_name: 'English', to_name: 'Serbian', text: 'Starting…' };
+const DECIDED = { name: 'Saltmarsh (2021)', from_name: 'English', to_name: 'Serbian', text: 'Starting…' };
 
 const choose = ({ input = [{}], who, allowed = '100,200', decided = DECIDED } = {}) =>
   runNode('subtitles/choose-the-chats.js', {
@@ -450,10 +458,13 @@ test('the second attempt fills in what the first left out', async () => {
 test('lines still missing after the second attempt fail the translation', async () => {
   const first = [answer([{ id: 1, text: 'Zdravo.' }]), FIRST[1]];
   assert.deepEqual(await check({ first, again: [answer([{ id: 1, text: 'Zdravo.' }])] }), [
-    { state: 'failed', text: 'AI-powered translation failed for Dune (2021): the model did not return every line.' },
+    {
+      state: 'failed',
+      text: 'AI-powered translation failed for Saltmarsh (2021): the model did not return every line.',
+    },
   ]);
   assert.deepEqual(await check({ first, again: [{ error: { message: 'timeout' } }] }), [
-    { state: 'failed', text: 'AI-powered translation failed for Dune (2021): could not reach the model.' },
+    { state: 'failed', text: 'AI-powered translation failed for Saltmarsh (2021): could not reach the model.' },
   ]);
 });
 
@@ -469,7 +480,7 @@ const saved = (answered, runIndex = 0) =>
 test('the chat is told once Bazarr lists a subtitle file in the new language', async () => {
   assert.deepEqual(await saved({ data: [{ subtitles: [sub('en'), sub('SR')] }] }, 3), {
     state: 'saved',
-    text: 'AI-translated Serbian subtitles added for Dune (2021).',
+    text: 'AI-translated Serbian subtitles added for Saltmarsh (2021).',
   });
 });
 
@@ -491,11 +502,11 @@ test('until then Bazarr is asked again', async () => {
 test('after ten minutes it is given up, with the reason', async () => {
   assert.deepEqual(await saved({ data: [{ subtitles: [sub('en')] }] }, 19), {
     state: 'failed',
-    text: "AI-powered translation failed for Dune (2021): Bazarr did not save the file. Look at Bazarr's log.",
+    text: "AI-powered translation failed for Saltmarsh (2021): Bazarr did not save the file. Look at Bazarr's log.",
   });
   assert.deepEqual(await saved({ error: { message: 'ECONNREFUSED' } }, 19), {
     state: 'failed',
-    text: 'AI-powered translation failed for Dune (2021): could not reach Bazarr.',
+    text: 'AI-powered translation failed for Saltmarsh (2021): could not reach Bazarr.',
   });
 });
 
@@ -570,7 +581,7 @@ test('a wanted language that arrived while the model worked drops the translatio
   for (const code2 of ['sr', 'SR', 'hr', 'bs']) {
     assert.deepEqual(await stillNeeded({ data: [{ subtitles: [sub('en'), sub(code2)] }] }), {
       needed: false,
-      text: 'A subtitle for Dune (2021) was found in the meantime. The AI translation was not saved.',
+      text: 'A subtitle for Saltmarsh (2021) was found in the meantime. The AI translation was not saved.',
     });
   }
 });

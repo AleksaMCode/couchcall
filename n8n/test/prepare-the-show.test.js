@@ -35,7 +35,7 @@ const prepare = async ({
       "Get Sonarr's no-subtitles tag": [off],
       "Get Sonarr's subtitles tag": [on],
       'Check request': [{ request: { season, episode, resolution, subtitles, translate } }],
-      'Pick the show': [{ show: { title: 'Severance', tvdbId: 371980, ...show }, name: 'Severance (2022)' }],
+      'Pick the show': [{ show: { title: 'Lantern Keeper', tvdbId: 371980, ...show }, name: 'Lantern Keeper (2022)' }],
     },
   });
   return out;
@@ -45,9 +45,9 @@ test('a new show is added with nothing monitored and no search', async () => {
   const out = await prepare();
   assert.equal(out.ok, true);
   assert.equal(out.series_id, 0);
-  assert.equal(out.label, 'Severance (2022) season 2');
+  assert.equal(out.label, 'Lantern Keeper (2022) season 2');
   assert.deepEqual(out.body, {
-    title: 'Severance',
+    title: 'Lantern Keeper',
     tvdbId: 371980,
     tags: [],
     rootFolderPath: '/data/Media/TV Shows/Shows',
@@ -60,14 +60,14 @@ test('a new show is added with nothing monitored and no search', async () => {
 });
 
 test('an episode is named as S02E03', async () => {
-  assert.equal((await prepare({ episode: 3 })).label, 'Severance (2022) S02E03');
-  assert.equal((await prepare({ season: 12, episode: 10 })).label, 'Severance (2022) S12E10');
+  assert.equal((await prepare({ episode: 3 })).label, 'Lantern Keeper (2022) S02E03');
+  assert.equal((await prepare({ season: 12, episode: 10 })).label, 'Lantern Keeper (2022) S12E10');
 });
 
 test('a 4K request for a new show uses the 4K profile and says so', async () => {
   const out = await prepare({ resolution: '2160p' });
   assert.equal(out.body.qualityProfileId, 5);
-  assert.equal(out.label, 'Severance (2022) season 2, up to 4K');
+  assert.equal(out.label, 'Lantern Keeper (2022) season 2, up to 4K');
 });
 
 test('a profile that Sonarr does not have is reported by name', async () => {
@@ -81,7 +81,7 @@ test('a show already in Sonarr is not added again', async () => {
   assert.deepEqual(out, {
     ok: true,
     series_id: 7,
-    label: 'Severance (2022) season 2',
+    label: 'Lantern Keeper (2022) season 2',
     note: '',
     tags_add: [],
     tags_remove: [],

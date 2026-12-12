@@ -3,7 +3,7 @@
 Follow these steps once on the server, in order. At the end:
 
 - a film and a season added by hand in Radarr and Sonarr download and appear in your media server;
-- a message such as "get me Dune Part Two" sent to your Telegram bot adds the film to Radarr, which downloads it.
+- a message such as "get me Metropolis" sent to your Telegram bot adds the film to Radarr, which downloads it.
 
 Replace `<server>` with the server's address on your network. Menu names can differ slightly between app versions.
 
@@ -201,7 +201,7 @@ n8n runs two workflows. The first handles each message. The relay posts every ac
 {
   "chat_id": 123456789,
   "message_id": 42,
-  "text": "get me Dune Part Two",
+  "text": "get me Metropolis",
   "from": "AM"
 }
 ```
@@ -292,22 +292,22 @@ The relay ignores every chat that is not listed in `ALLOWED_CHAT_IDS`, without r
    docker compose up -d relay
    ```
 
-4. Send the bot these messages. Every accepted message is first answered with "Got it, looking…"; the table shows the reply that follows.
+4. Send the bot these messages. Every accepted message is first answered with "Got it, looking…"; the table shows the reply that follows. The films in the examples are old enough to be in the public domain; "Lantern Keeper" is a made-up show, so use a real one in its place.
 
    | Message | Expected reply |
    | --- | --- |
    | "get me" and a film you do not have | "Added <title> (<year>). Searching for a release." The film appears in Radarr and starts downloading |
    | The same film again | "<title> (<year>) was already requested. Radarr is still looking for it." Once the film has been downloaded, the reply is the "already in the library" one below |
-   | A film in Serbian, for example "skini mi Kuma" | "Added The Godfather (1972). Searching for a release." |
+   | A film in Serbian, for example "skini mi Poteru za zlatom" | "Added The Gold Rush (1925). Searching for a release." |
    | A film already in the library | "<title> (<year>) is already in the library." |
-   | A title shared by several films, for example "get me Dune" | "Several films match…", asking for the year |
+   | A title shared by several films, for example "get me Nosferatu" | "Several films match…", asking for the year |
    | The same with the year and "in 4K" | "Added <title> (<year>), up to 4K. Searching for a release." |
-   | A season, for example "get me Severance season 2" | "Added Severance (2022) season 2. Searching for a release." The show appears in Sonarr with only that season monitored |
-   | The same season again | "Severance (2022) season 2 was already requested a short while ago." |
-   | A film without subtitles, for example "get me Heat, no subs" | "Added Heat (1995), without subtitles. Searching for a release." See step 13 |
-   | A film whose subtitles are enough in English, for example "get me Heat, no AI translation" | "Added Heat (1995), without AI translation. Searching for a release." See step 14 |
-   | One episode, for example "get me Slow Horses S01E01" | "Added Slow Horses (2022) S01E01. Searching for a release." Only that episode is monitored |
-   | A show without a season, for example "get me Severance" | A reply asking for the season |
+   | A season, for example "get me Lantern Keeper season 2" | "Added Lantern Keeper (2022) season 2. Searching for a release." The show appears in Sonarr with only that season monitored |
+   | The same season again | "Lantern Keeper (2022) season 2 was already requested a short while ago." |
+   | A film without subtitles, for example "get me The General, no subs" | "Added The General (1926), without subtitles. Searching for a release." See step 13 |
+   | A film whose subtitles are enough in English, for example "get me The General, no AI translation" | "Added The General (1926), without AI translation. Searching for a release." See step 14 |
+   | One episode, for example "get me Lantern Keeper S01E01" | "Added Lantern Keeper (2022) S01E01. Searching for a release." Only that episode is monitored |
+   | A show without a season, for example "get me Lantern Keeper" | A reply asking for the season |
    | A season the show does not have | "<show> (<year>) has no season <number>." |
    | "thanks" | A short reason why this is not a request |
    | A message from another Telegram account | No reply, and its chat ID in the relay log |
@@ -370,7 +370,7 @@ The messages go to the chat that asked. The bot remembers this for each film, ea
 While a download runs, its "Downloading" message is kept up to date. Every minute the progress workflow asks Radarr and Sonarr how far their downloads are and adds a second line to the message:
 
 ```
-Downloading Dune (2021): Dune.2021.1080p.BluRay.x264 (8.2 GB)
+Downloading Metropolis (1927): Metropolis.1927.1080p.BluRay.x264 (8.2 GB)
 43%, about 12 min left
 ```
 
@@ -389,7 +389,7 @@ If something goes wrong:
 
 ## 13. Subtitles
 
-Bazarr downloads subtitles for the films and episodes that Radarr and Sonarr hold. It saves each one next to its video file, named after it with the language code added, for example `Dune (2021).fr.srt`. Your media server picks such a file up by itself.
+Bazarr downloads subtitles for the films and episodes that Radarr and Sonarr hold. It saves each one next to its video file, named after it with the language code added, for example `Metropolis (1927).fr.srt`. Your media server picks such a file up by itself.
 
 It needs the finished file, so it starts when Radarr or Sonarr has imported a download. If no subtitle exists yet, it looks again later. The bot is not involved and says nothing about subtitles. Step 14 adds a translation by a model for when your language is missing, and that one is reported in the chat.
 
@@ -432,7 +432,7 @@ The steps describe Bazarr 1.6.2, the version this stack runs.
 
 ### Requests without subtitles
 
-A free OpenSubtitles.com account runs out of downloads quickly. A message can therefore ask for no subtitles: "get me Heat, no subs", or in Serbian "skini mi Kuma bez titlova" or "bez prevoda" ("prevod" is read as the subtitles). The bot then puts a tag on the film in Radarr, and Bazarr, set up as below, gives a film with that tag no language profile, so it never searches for a subtitle for it. A message that says nothing about subtitles gets them as before.
+A free OpenSubtitles.com account runs out of downloads quickly. A message can therefore ask for no subtitles: "get me The General, no subs", or in Serbian "skini mi Poteru za zlatom bez titlova" or "bez prevoda" ("prevod" is read as the subtitles). The bot then puts a tag on the film in Radarr, and Bazarr, set up as below, gives a film with that tag no language profile, so it never searches for a subtitle for it. A message that says nothing about subtitles gets them as before.
 
 For TV the tag goes on the whole show, not on one season: Bazarr sets languages per show. It stays there for later requests of the show that say nothing about subtitles, and the reply mentions it. A request that asks for subtitles again ("with subtitles", "sa titlovima") swaps it for a second tag, which Bazarr matches to the `Couchcall` profile. A film is always new to Radarr when it is requested, so it never needs the second tag.
 
@@ -522,18 +522,18 @@ A translation costs money on each use: a film is about 1,000 to 2,000 subtitle e
 
    Bazarr fills in each `{{...}}` only where it stands as a word of its own, which is why they are at the end and the command refers to them as `$1` to `$4`. Keep their order.
 6. If Bazarr itself sends notifications to the chat, turn on its option not to notify for manual actions (**Settings > Notifications**). Bazarr counts the translated file as uploaded by hand and would announce it a second time.
-7. Test it: ask the bot for a film that is not in the library yet and has no subtitle in your language. When the download is imported, Bazarr fetches the English subtitle. After the wait, the chat gets the first message below, and some minutes later the second. The file appears next to the video, for example `Dune (2021).fr.srt`.
+7. Test it: ask the bot for a film that is not in the library yet and has no subtitle in your language. When the download is imported, Bazarr fetches the English subtitle. After the wait, the chat gets the first message below, and some minutes later the second. The file appears next to the video, for example `Metropolis (1927).fr.srt`.
 
-A request can decline the translation and keep the subtitles Bazarr finds: "get me Heat, English subtitles are enough", "no AI translation", or "samo engleski titl". Nothing is translated for that film, season or episode then, and nothing is said about it. The latest request for it decides, whichever chat sent it. A request without subtitles (step 13) has nothing to translate either.
+A request can decline the translation and keep the subtitles Bazarr finds: "get me The General, English subtitles are enough", "no AI translation", or "samo engleski titl". Nothing is translated for that film, season or episode then, and nothing is said about it. The latest request for it decides, whichever chat sent it. A request without subtitles (step 13) has nothing to translate either.
 
 The chat that asked for the film or episode is told. With `SUBTITLE_TRANSLATE_ONLY_REQUESTED=false`, a translation for something nobody asked the bot for is reported to the first chat in `ALLOWED_CHAT_IDS`.
 
 | When | Message |
 | --- | --- |
-| The translation starts | Starting AI-powered translation of the subtitles for Dune (2021), from English to French. |
-| Bazarr has saved the file | AI-translated French subtitles added for Dune (2021). |
-| It could not be done | AI-powered translation failed for Dune (2021): could not reach the model. |
-| A subtitle in a wanted language arrived while the model was working | A subtitle for Dune (2021) was found in the meantime. The AI translation was not saved. |
+| The translation starts | Starting AI-powered translation of the subtitles for Metropolis (1927), from English to French. |
+| Bazarr has saved the file | AI-translated French subtitles added for Metropolis (1927). |
+| It could not be done | AI-powered translation failed for Metropolis (1927): could not reach the model. |
+| A subtitle in a wanted language arrived while the model was working | A subtitle for Metropolis (1927) was found in the meantime. The AI translation was not saved. |
 
 Nothing is said when no translation is needed.
 

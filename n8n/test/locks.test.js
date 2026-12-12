@@ -42,7 +42,7 @@ const SETTINGS = [{ valkey_host: 'valkey', valkey_port: 6379, lock_ttl: 3600 }];
 
 const lockRequest = (net) =>
   runNode(REQUEST, {
-    input: [{ app: 'Radarr', name: 'Heat (1995)', lock_key: 'couchcall:req:movie:949', body: {} }],
+    input: [{ app: 'Radarr', name: 'Copper Sky (1995)', lock_key: 'couchcall:req:movie:949', body: {} }],
     nodes: { Settings: SETTINGS },
     modules: { net },
   });
@@ -53,7 +53,7 @@ test('request lock: taken when Valkey creates the key', async () => {
   assert.deepEqual(out, {
     acquired: true,
     app: 'Radarr',
-    name: 'Heat (1995)',
+    name: 'Copper Sky (1995)',
     note: '',
     lock_key: 'couchcall:req:movie:949',
   });

@@ -39,9 +39,9 @@ const choose = async ({
 } = {}) => {
   const nodes = {
     'Check request': [{ request: { season: 2, episode } }],
-    'Pick the show': [{ show: { tvdbId: 371980 }, name: 'Severance (2022)' }],
+    'Pick the show': [{ show: { tvdbId: 371980 }, name: 'Lantern Keeper (2022)' }],
     'Prepare the show': [
-      { label: label ?? `Severance (2022) ${episode ? `S02E0${episode}` : 'season 2'}`, body, ...prepared },
+      { label: label ?? `Lantern Keeper (2022) ${episode ? `S02E0${episode}` : 'season 2'}`, body, ...prepared },
     ],
     'Show id': [{ series_id: 7 }],
     'Get the show': [{ id: 7, qualityProfileId: 4, ...show }],
@@ -64,10 +64,10 @@ test('waits while Sonarr is still setting the show up, even with episodes listed
 test('gives up waiting on the last try, with the reason', async () => {
   const empty = await choose({ episodes: [{}], runIndex: 19 });
   assert.equal(empty.state, 'fail');
-  assert.match(empty.reply, /has no episodes for Severance \(2022\) season 2 yet/);
+  assert.match(empty.reply, /has no episodes for Lantern Keeper \(2022\) season 2 yet/);
   const settingUp = await choose({ show: { addOptions: {} }, runIndex: 19 });
   assert.equal(settingUp.state, 'fail');
-  assert.match(settingUp.reply, /still setting up Severance \(2022\)/);
+  assert.match(settingUp.reply, /still setting up Lantern Keeper \(2022\)/);
   assert.equal((await choose({ episodes: [{}], runIndex: 18 })).state, 'wait');
 });
 
@@ -84,12 +84,12 @@ test('one episode: monitors the show and that episode', async () => {
 
 test('one episode that already has a file is not requested again', async () => {
   const out = await choose({ episode: 3, episodes: season({ files: [3] }) });
-  assert.deepEqual(out, { state: 'fail', reply: 'Severance (2022) S02E03 is already in the library.' });
+  assert.deepEqual(out, { state: 'fail', reply: 'Lantern Keeper (2022) S02E03 is already in the library.' });
 });
 
 test('a season the set-up show does not have is refused instead of waited for', async () => {
   const show = { seasons: [{ seasonNumber: 0 }, { seasonNumber: 1 }] };
-  const reply = 'Severance (2022) has no season 2.';
+  const reply = 'Lantern Keeper (2022) has no season 2.';
   assert.deepEqual(await choose({ episodes: [{}], show }), { state: 'fail', reply });
   assert.deepEqual(await choose({ episodes: [{}], show, route: 'added' }), { state: 'fail', reply: `${reply}${KEPT}` });
   assert.deepEqual(await choose({ episodes: [{}], show, route: 'reused' }), { state: 'fail', reply });
@@ -109,18 +109,18 @@ test('the season list is not trusted while Sonarr is still setting the show up',
 
 test('an episode that does not exist: a show that was already there is left alone', async () => {
   const out = await choose({ episode: 9 });
-  assert.deepEqual(out, { state: 'fail', reply: 'Severance (2022) season 2 has no episode 9.' });
+  assert.deepEqual(out, { state: 'fail', reply: 'Lantern Keeper (2022) season 2 has no episode 9.' });
 });
 
 test('an episode that does not exist: a show this request added is kept, and the reply says so', async () => {
   const out = await choose({ episode: 9, route: 'added' });
-  assert.deepEqual(out, { state: 'fail', reply: `Severance (2022) season 2 has no episode 9.${KEPT}` });
+  assert.deepEqual(out, { state: 'fail', reply: `Lantern Keeper (2022) season 2 has no episode 9.${KEPT}` });
 });
 
 test('an episode that does not exist: a show another request added is left alone', async () => {
   assert.deepEqual(await choose({ episode: 9, route: 'reused' }), {
     state: 'fail',
-    reply: 'Severance (2022) season 2 has no episode 9.',
+    reply: 'Lantern Keeper (2022) season 2 has no episode 9.',
   });
 });
 
@@ -144,7 +144,7 @@ test('a partly downloaded season: only the missing episodes are chosen', async (
 
 test('a fully downloaded season is not requested again', async () => {
   const out = await choose({ episodes: season({ files: [1, 2, 3, 4, 5] }) });
-  assert.deepEqual(out, { state: 'fail', reply: 'Severance (2022) season 2 is already in the library.' });
+  assert.deepEqual(out, { state: 'fail', reply: 'Lantern Keeper (2022) season 2 is already in the library.' });
 });
 
 test('episodes of other seasons in the list are ignored', async () => {
@@ -156,21 +156,21 @@ test('episodes of other seasons in the list are ignored', async () => {
 test('a reused show with another profile: the reply names the profile it has', async () => {
   const out = await choose({
     route: 'reused',
-    label: 'Severance (2022) season 2, up to 4K',
+    label: 'Lantern Keeper (2022) season 2, up to 4K',
     body: { qualityProfileId: 5 },
     show: { qualityProfileId: 4 },
   });
-  assert.equal(out.name, 'Severance (2022) season 2, with the show\'s existing profile "Couchcall-1080p"');
+  assert.equal(out.name, 'Lantern Keeper (2022) season 2, with the show\'s existing profile "Couchcall-1080p"');
 });
 
 test('a reused show with the same profile keeps the reply as it was', async () => {
   const out = await choose({
     route: 'reused',
-    label: 'Severance (2022) season 2, up to 4K',
+    label: 'Lantern Keeper (2022) season 2, up to 4K',
     body: { qualityProfileId: 5 },
     show: { qualityProfileId: 5 },
   });
-  assert.equal(out.name, 'Severance (2022) season 2, up to 4K');
+  assert.equal(out.name, 'Lantern Keeper (2022) season 2, up to 4K');
 });
 
 test('no step of the workflow removes a show from Sonarr', () => {

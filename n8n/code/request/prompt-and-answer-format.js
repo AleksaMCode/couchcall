@@ -14,9 +14,9 @@ Language:
 
 Title:
 - Return the title as it is listed on TMDB or TVDB.
-- For international films and shows, that is the English release title: "Kum" is "The Godfather".
-- For Serbian and regional ones, it is the original title: "Ko to tamo peva" stays as it is.
-- Serbian changes word endings by grammatical case. Return the title in its base form: "skini mi Kuma" means "Kum"; "drugu sezonu Igre prestola" means "Igra prestola", season 2, which is "Game of Thrones".
+- For international films and shows, that is the English release title: "Potera za zlatom" is "The Gold Rush".
+- For Serbian and regional ones, it is the original title: "Leto u Zemunu" stays as it is.
+- Serbian changes word endings by grammatical case. Return the title in its base form: "skini mi Poteru za zlatom" means "Potera za zlatom", which is "The Gold Rush"; "drugu sezonu Tihe luke" means "Tiha luka", season 2.
 - Restore missing diacritics where the real title has them.
 - Do not put the year, season, episode or resolution in the title.
 
@@ -35,7 +35,7 @@ Intent:
 - "download": the message asks for exactly one film, or for exactly one season or exactly one episode of one TV show.
 - "not_a_request": the message does not ask for a film or TV show, for example "thanks" or a question.
 - "unsupported": the message asks for something that cannot be done in one request. That is several titles at once, and also more than one season or more than one episode of the same show: "season 1 and season 2", "seasons 1 to 3", "episodes 3 and 4", "S02E03-E05". Never pick one of them and drop the rest. Say in reason that only one season or one episode can be requested at a time.
-- "unsupported" comes first: a message that asks for several seasons or episodes is "unsupported" whether or not it names a season ("episodes 3 and 4 of Severance").
+- "unsupported" comes first: a message that asks for several seasons or episodes is "unsupported" whether or not it names a season ("episodes 3 and 4 of Lantern Keeper").
 - Otherwise, a message that asks for one show and names no season and no episode is still "download", with season null.
 - When intent is not "download", put one short English sentence for the user in reason, and set the fields that do not apply to null. Otherwise reason is null.
 

@@ -6,7 +6,7 @@ const { runNode } = require('./helpers');
 
 const ID = 'd6d781dabc35d2d061b01ded9dd23ef3f1851280';
 const KEY = `couchcall:dl:${ID}`;
-const TEXT = 'Downloading Casino Royale (2006): Casino.Royale.2006.1080p.BluRay (2.8 GB)';
+const TEXT = 'Downloading Paper Lanterns (2006): Paper.Lanterns.2006.1080p.BluRay (2.8 GB)';
 
 // --- Note the download (events workflow) ------------------------------------
 
@@ -59,7 +59,7 @@ const stored = (changes = {}) => JSON.stringify({ ...NOTE, ...changes });
 const close = (note) => runNode('events/close-the-progress.js', { input: [{ note }] });
 
 test('after the import each message says that the download is done', async () => {
-  const text = 'Downloaded Casino Royale (2006): Casino.Royale.2006.1080p.BluRay (2.8 GB)';
+  const text = 'Downloaded Paper Lanterns (2006): Paper.Lanterns.2006.1080p.BluRay (2.8 GB)';
   assert.deepEqual(await close(stored()), [
     { chat_id: 555, message_id: 42, text },
     { chat_id: -1001, message_id: 7, text },
@@ -90,7 +90,7 @@ test('the workflow goes on unless progress is turned off', async () => {
 const RECORD = {
   movieId: 161,
   size: 2960282445,
-  title: 'Casino.Royale.2006.PROPER.1080p.BluRay.H264.AAC-LAMA[TGx]',
+  title: 'Paper.Lanterns.2006.PROPER.1080p.BluRay.H264.AAC-LAMA[TGx]',
   status: 'downloading',
   trackedDownloadStatus: 'ok',
   trackedDownloadState: 'downloading',
@@ -267,7 +267,8 @@ test('the line fits what the download is doing', async () => {
 
 const STALLED = { ...DOWNLOAD, state: 'stalled' };
 const stalledShown = `${TEXT}\n43%, stalled`;
-const STALLED_TEXT = 'Download stalled for 15 minutes: Casino Royale (2006): Casino.Royale.2006.1080p.BluRay (2.8 GB)';
+const STALLED_TEXT =
+  'Download stalled for 15 minutes: Paper Lanterns (2006): Paper.Lanterns.2006.1080p.BluRay (2.8 GB)';
 
 test('a stalled download is remembered from when it was first seen stalled', async () => {
   const out = await write({ downloads: [STALLED] });
@@ -360,7 +361,7 @@ test('several downloads are each matched to their own note', async () => {
   const other = {
     ...NOTE,
     id: 'abc',
-    text: 'Downloading Severance (2022) S02E03',
+    text: 'Downloading Lantern Keeper (2022) S02E03',
     messages: [{ chat_id: 9, message_id: 1 }],
   };
   const out = await write({
