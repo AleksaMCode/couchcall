@@ -30,7 +30,10 @@ func TestHandleForwardsAllowedMessage(t *testing.T) {
 	fwd := &fakeForwarder{}
 	h, _ := newHandler(fwd)
 
-	reply := h.Handle(context.Background(), Incoming{ChatID: 100, MessageID: 7, Text: "  get me Saltmarsh  ", From: "AM"})
+	reply := h.Handle(
+		context.Background(),
+		Incoming{ChatID: 100, MessageID: 7, Text: "  get me Saltmarsh  ", From: "AM"},
+	)
 
 	if reply != ReplyAccepted {
 		t.Errorf("reply = %q, want %q", reply, ReplyAccepted)
@@ -73,7 +76,10 @@ func TestHandleWithEmptyAllowlistIgnoresEveryone(t *testing.T) {
 func TestHandleReportsWhenForwardingFails(t *testing.T) {
 	h, _ := newHandler(&fakeForwarder{err: errors.New("n8n is down")})
 
-	if reply := h.Handle(context.Background(), Incoming{ChatID: 100, Text: "get me Saltmarsh"}); reply != ReplyUnavailable {
+	if reply := h.Handle(
+		context.Background(),
+		Incoming{ChatID: 100, Text: "get me Saltmarsh"},
+	); reply != ReplyUnavailable {
 		t.Errorf("reply = %q, want %q", reply, ReplyUnavailable)
 	}
 }
