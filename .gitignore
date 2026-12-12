@@ -42,3 +42,5 @@ resources/couchcall.gif
 resources/couchcall.webp
 resources/couchcall.mp4
 resources/animation
+# Draws resources/workflow-request.svg from the request workflow
+resources/workflow-generator/
