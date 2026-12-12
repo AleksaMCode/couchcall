@@ -9,6 +9,9 @@ Replace `<server>` with the server's address on your network. Menu names can dif
 
 ## 1. Prepare the drive
 
+> [!NOTE]
+> `/media/rpi5` is where the media drive is mounted on my server, and this guide uses it throughout. Your drive can be mounted anywhere, under any name: use your own mount point wherever `/media/rpi5` appears in the commands below, and set `DATA_ROOT` in `.env` to it. The stack itself reads the path only from `DATA_ROOT`.
+
 The media drive is mounted at `/media/rpi5` and already has the `Media` folder. The download folders go next to it, on the same drive, so Radarr and Sonarr can hardlink finished files into the library instead of copying them.
 
 `/media/rpi5` is an ordinary empty folder on the SSD whenever the drive is not mounted. Anything created there at that moment lands on the SSD, and Docker cannot tell the difference. So the drive is checked before the folders are created and before Docker is allowed to start.
