@@ -187,18 +187,29 @@ test('no step of the workflow removes a show from Sonarr', () => {
 
 // --- Subtitle tags ----------------------------------------------------------
 
-test("the subtitle tags are applied to the show's tags as Sonarr has them now", async () => {
+test('only the tags this request changes are sent, as "remove" and "add"', async () => {
   const out = await choose({ show: { tags: [1, 4] }, prepared: { note: ', note', tags_add: [3], tags_remove: [4] } });
   assert.equal(out.state, 'ok');
   assert.equal(out.note, ', note');
-  assert.deepEqual(out.series_tags, { seriesIds: [7], tags: [1, 3], applyTags: 'replace' });
+  // Tag 1 belongs to someone else and is not in either list, so a change that
+  // another request makes to the show meanwhile is kept.
+  assert.deepEqual(out.tag_changes, {
+    remove: { seriesIds: [7], tags: [4], applyTags: 'remove' },
+    add: { seriesIds: [7], tags: [3], applyTags: 'add' },
+  });
+});
+
+test('a tag the show already has, or does not have, is left out', async () => {
+  const out = await choose({ show: { tags: [3] }, prepared: { tags_add: [3, 5], tags_remove: [4] } });
+  assert.deepEqual(out.tag_changes.remove.tags, []);
+  assert.deepEqual(out.tag_changes.add.tags, [5]);
 });
 
 test("nothing is sent when the show's tags stay as they are", async () => {
   // A show added a moment ago already has its tags.
-  assert.equal((await choose({ show: { tags: [3] }, prepared: { tags_add: [3], tags_remove: [] } })).series_tags, null);
-  assert.equal((await choose({ show: { tags: [1] }, prepared: { tags_add: [], tags_remove: [4] } })).series_tags, null);
+  assert.equal((await choose({ show: { tags: [3] }, prepared: { tags_add: [3], tags_remove: [] } })).tag_changes, null);
+  assert.equal((await choose({ show: { tags: [1] }, prepared: { tags_add: [], tags_remove: [4] } })).tag_changes, null);
   const plain = await choose();
-  assert.equal(plain.series_tags, null);
+  assert.equal(plain.tag_changes, null);
   assert.equal(plain.note, '');
 });

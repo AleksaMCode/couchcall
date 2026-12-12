@@ -1075,7 +1075,7 @@
             {
               "id": "ed3ca638-2d45-5eda-b17e-df014be31cc6",
               "name": "reply",
-              "value": "={{ $('Tag the show').isExecuted && !$('Lock the show').isExecuted ? 'Sonarr could not change the subtitle setting of ' + $('Lock the request').first().json.name + ', so nothing was searched for. Try again; if it keeps failing, check the log of Sonarr.' : $('Lock the request').first().json.app === 'Radarr' ? 'Radarr could not add ' + $('Lock the request').first().json.name + '. Check its log, then try again.' : 'I could not finish the request for ' + $('Lock the request').first().json.name + ': a step failed before anything was searched for. Try again; if it keeps failing, check the logs of Sonarr and n8n.' }}",
+              "value": "={{ $('Take tags off the show').isExecuted && !$('Lock the show').isExecuted ? 'Sonarr could not change the subtitle setting of ' + $('Lock the request').first().json.name + ', so nothing was searched for. Try again; if it keeps failing, check the log of Sonarr.' : $('Lock the request').first().json.app === 'Radarr' ? 'Radarr could not add ' + $('Lock the request').first().json.name + '. Check its log, then try again.' : 'I could not finish the request for ' + $('Lock the request').first().json.name + ': a step failed before anything was searched for. Try again; if it keeps failing, check the logs of Sonarr and n8n.' }}",
               "type": "string"
             }
           ]
@@ -1489,7 +1489,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Decides which episodes to fetch, from the season's episode list in Sonarr.\n//\n// After a show is added, Sonarr loads its episode list and then applies the\n// \"monitor nothing\" option of the add, a moment later. Monitoring set before\n// that moment would be overwritten. The show carries \"addOptions\" until Sonarr\n// is done, so while it does, or while the list is empty, this step answers\n// \"wait\" and the workflow asks again a few seconds later, up to a limit.\n//\n// What this step chooses can be out of date by the time the show's turn comes\n// (\"Lock the show\"): Sonarr may have imported an episode meanwhile. \"Check the\n// episodes again\" therefore chooses the episodes again from a fresh list, and\n// the search; this step's result decides whether the request is made at all,\n// and what it is called.\n//\n// The subtitle tags that \"Prepare the show\" chose are applied to the show's\n// tags as Sonarr has them now, read in \"Get the show\". A show added a moment\n// ago already has them; series_tags is then null, and nothing is sent.\n// Output: { state: 'wait' }, { state: 'fail', reply }, or\n// { state: 'ok', app, name, note, lock_key, series_id, season, whole_season,\n//   episode_ids, season_pass, series_tags }. series_tags is the body that\n// sets the show's tags in Sonarr, or null when they stay as they are.\n\nconst MAX_TRIES = 20;\n\nconst request = $('Check request').first().json.request;\nconst { show, name } = $('Pick the show').first().json;\nconst prepared = $('Prepare the show').first().json;\nlet label = prepared.label;\n// When another request added the show a moment before this one, the show has\n// the profile that request chose. The reply then names it, as it does for any\n// show that was already in Sonarr.\nif ($('Find the show').isExecuted) {\n  const current = $('Get the show').last().json;\n  if (prepared.body && current.qualityProfileId !== prepared.body.qualityProfileId) {\n    const profile = $(\"Get Sonarr's quality profiles\")\n      .all()\n      .map((item) => item.json)\n      .find((candidate) => candidate.id === current.qualityProfileId);\n    label = `${label.replace(/, up to 4K$/, '')}, with the show's existing profile \"${profile ? profile.name : 'unknown'}\"`;\n  }\n}\nconst seriesId = $('Show id').first().json.series_id;\nconst fail = (reply) => [{ json: { state: 'fail', reply } }];\n\nconst episodes = $input\n  .all()\n  .map((item) => item.json)\n  .filter((episode) => episode && episode.id && episode.seasonNumber === request.season);\n\n// Sonarr only lists a show's seasons and episodes in full once the show is\n// added, so a new show is added before they can be checked. When the season or\n// the episode then turns out not to exist, the show stays in Sonarr, with\n// nothing monitored, and the reply says so. It is not removed: another request\n// may have started to use it in the meantime, and removing it would discard\n// what that request set up. \"Find the show\" runs only when this request's own\n// add was refused, so then the show was added by another request.\nconst addedHere = $('Add the show').isExecuted && !$('Find the show').isExecuted;\nconst kept = addedHere ? ' The show was added to Sonarr with nothing monitored.' : '';\nconst missing = (reply) => fail(`${reply}${kept}`);\n\nconst current = $('Get the show').last().json;\nconst settingUp = Boolean(current.addOptions);\nif (episodes.length === 0 && !settingUp) {\n  // The lookup listed the season, but the show as Sonarr has set it up does\n  // not have it: waiting would not bring it. A season that the show does list\n  // can still be waiting for its episodes.\n  const seasons = (current.seasons ?? []).map((season) => season.seasonNumber);\n  if (seasons.length > 0 && !seasons.includes(request.season)) {\n    return missing(`${name} has no season ${request.season}.`);\n  }\n}\nif (episodes.length === 0 || settingUp) {\n  if ($runIndex < MAX_TRIES - 1) return [{ json: { state: 'wait' } }];\n  if (settingUp) return fail(`Sonarr is still setting up ${name}. Try again in a minute.`);\n  return fail(`Sonarr has no episodes for ${name} season ${request.season} yet. Try again in a minute.`);\n}\n\nlet wanted;\nif (request.episode) {\n  const episode = episodes.find((candidate) => candidate.episodeNumber === request.episode);\n  if (!episode) return missing(`${name} season ${request.season} has no episode ${request.episode}.`);\n  if (episode.hasFile) return fail(`${label} is already in the library.`);\n  wanted = [episode];\n} else {\n  // Episodes that have not aired yet are included: they stay monitored, so\n  // Sonarr fetches each one when it is released.\n  wanted = episodes.filter((episode) => !episode.hasFile);\n  if (wanted.length === 0) return fail(`${label} is already in the library.`);\n}\n\n// The show's tags after the change. The whole list is sent (\"replace\"), so\n// the result does not depend on the order of the ids.\nconst tagsNow = Array.isArray(current.tags) ? current.tags : [];\nconst tagsAfter = [\n  ...new Set([...tagsNow.filter((tag) => !(prepared.tags_remove ?? []).includes(tag)), ...(prepared.tags_add ?? [])]),\n];\nconst tagsChange =\n  tagsAfter.length !== tagsNow.length || tagsAfter.some((tag) => !tagsNow.includes(tag))\n    ? { seriesIds: [seriesId], tags: tagsAfter, applyTags: 'replace' }\n    : null;\n\nreturn [\n  {\n    json: {\n      state: 'ok',\n      app: 'Sonarr',\n      name: label,\n      note: prepared.note ?? '',\n      lock_key: `couchcall:req:tv:${show.tvdbId}:s${request.season}:e${request.episode ?? 'all'}`,\n      series_id: seriesId,\n      season: request.season,\n      whole_season: !request.episode,\n      episode_ids: wanted.map((episode) => episode.id),\n      // What \"Monitor the show\" sends: the show itself and, for a season\n      // request, that season. Monitoring the season is what makes Sonarr fetch\n      // episodes that are added to it later. Episodes are not changed by this\n      // call, so the ones that already have a file stay as they are; the\n      // wanted ones are monitored by the step after it.\n      season_pass: {\n        series: [\n          {\n            id: seriesId,\n            monitored: true,\n            ...(request.episode ? {} : { seasons: [{ seasonNumber: request.season, monitored: true }] }),\n          },\n        ],\n      },\n      series_tags: tagsChange,\n    },\n  },\n];\n"
+        "jsCode": "// Decides which episodes to fetch, from the season's episode list in Sonarr.\n//\n// After a show is added, Sonarr loads its episode list and then applies the\n// \"monitor nothing\" option of the add, a moment later. Monitoring set before\n// that moment would be overwritten. The show carries \"addOptions\" until Sonarr\n// is done, so while it does, or while the list is empty, this step answers\n// \"wait\" and the workflow asks again a few seconds later, up to a limit.\n//\n// What this step chooses can be out of date by the time the show's turn comes\n// (\"Lock the show\"): Sonarr may have imported an episode meanwhile. \"Check the\n// episodes again\" therefore chooses the episodes again from a fresh list, and\n// the search; this step's result decides whether the request is made at all,\n// and what it is called.\n//\n// The subtitle tags that \"Prepare the show\" chose are compared with the show's\n// tags as Sonarr has them now, read in \"Get the show\". A show added a moment\n// ago already has them; tag_changes is then null, and nothing is sent.\n// Output: { state: 'wait' }, { state: 'fail', reply }, or\n// { state: 'ok', app, name, note, lock_key, series_id, season, whole_season,\n//   episode_ids, season_pass, tag_changes }. tag_changes is null when the\n// show's tags stay as they are, or { remove, add }: the bodies that take this\n// request's tags off the show and put them on.\n\nconst MAX_TRIES = 20;\n\nconst request = $('Check request').first().json.request;\nconst { show, name } = $('Pick the show').first().json;\nconst prepared = $('Prepare the show').first().json;\nlet label = prepared.label;\n// When another request added the show a moment before this one, the show has\n// the profile that request chose. The reply then names it, as it does for any\n// show that was already in Sonarr.\nif ($('Find the show').isExecuted) {\n  const current = $('Get the show').last().json;\n  if (prepared.body && current.qualityProfileId !== prepared.body.qualityProfileId) {\n    const profile = $(\"Get Sonarr's quality profiles\")\n      .all()\n      .map((item) => item.json)\n      .find((candidate) => candidate.id === current.qualityProfileId);\n    label = `${label.replace(/, up to 4K$/, '')}, with the show's existing profile \"${profile ? profile.name : 'unknown'}\"`;\n  }\n}\nconst seriesId = $('Show id').first().json.series_id;\nconst fail = (reply) => [{ json: { state: 'fail', reply } }];\n\nconst episodes = $input\n  .all()\n  .map((item) => item.json)\n  .filter((episode) => episode && episode.id && episode.seasonNumber === request.season);\n\n// Sonarr only lists a show's seasons and episodes in full once the show is\n// added, so a new show is added before they can be checked. When the season or\n// the episode then turns out not to exist, the show stays in Sonarr, with\n// nothing monitored, and the reply says so. It is not removed: another request\n// may have started to use it in the meantime, and removing it would discard\n// what that request set up. \"Find the show\" runs only when this request's own\n// add was refused, so then the show was added by another request.\nconst addedHere = $('Add the show').isExecuted && !$('Find the show').isExecuted;\nconst kept = addedHere ? ' The show was added to Sonarr with nothing monitored.' : '';\nconst missing = (reply) => fail(`${reply}${kept}`);\n\nconst current = $('Get the show').last().json;\nconst settingUp = Boolean(current.addOptions);\nif (episodes.length === 0 && !settingUp) {\n  // The lookup listed the season, but the show as Sonarr has set it up does\n  // not have it: waiting would not bring it. A season that the show does list\n  // can still be waiting for its episodes.\n  const seasons = (current.seasons ?? []).map((season) => season.seasonNumber);\n  if (seasons.length > 0 && !seasons.includes(request.season)) {\n    return missing(`${name} has no season ${request.season}.`);\n  }\n}\nif (episodes.length === 0 || settingUp) {\n  if ($runIndex < MAX_TRIES - 1) return [{ json: { state: 'wait' } }];\n  if (settingUp) return fail(`Sonarr is still setting up ${name}. Try again in a minute.`);\n  return fail(`Sonarr has no episodes for ${name} season ${request.season} yet. Try again in a minute.`);\n}\n\nlet wanted;\nif (request.episode) {\n  const episode = episodes.find((candidate) => candidate.episodeNumber === request.episode);\n  if (!episode) return missing(`${name} season ${request.season} has no episode ${request.episode}.`);\n  if (episode.hasFile) return fail(`${label} is already in the library.`);\n  wanted = [episode];\n} else {\n  // Episodes that have not aired yet are included: they stay monitored, so\n  // Sonarr fetches each one when it is released.\n  wanted = episodes.filter((episode) => !episode.hasFile);\n  if (wanted.length === 0) return fail(`${label} is already in the library.`);\n}\n\n// Only the tags this request adds or removes are sent, as \"remove\" and \"add\"\n// operations that Sonarr applies to the show's tags as it has them at that\n// moment. Sending the whole list instead would undo a change that another\n// request for the same show, say for another season, made in between: the\n// show lock does not cover this step.\nconst tagsNow = Array.isArray(current.tags) ? current.tags : [];\nconst toRemove = (prepared.tags_remove ?? []).filter((tag) => tagsNow.includes(tag));\nconst toAdd = (prepared.tags_add ?? []).filter((tag) => !tagsNow.includes(tag));\nconst tagChanges =\n  toRemove.length > 0 || toAdd.length > 0\n    ? {\n        remove: { seriesIds: [seriesId], tags: toRemove, applyTags: 'remove' },\n        add: { seriesIds: [seriesId], tags: toAdd, applyTags: 'add' },\n      }\n    : null;\n\nreturn [\n  {\n    json: {\n      state: 'ok',\n      app: 'Sonarr',\n      name: label,\n      note: prepared.note ?? '',\n      lock_key: `couchcall:req:tv:${show.tvdbId}:s${request.season}:e${request.episode ?? 'all'}`,\n      series_id: seriesId,\n      season: request.season,\n      whole_season: !request.episode,\n      episode_ids: wanted.map((episode) => episode.id),\n      // What \"Monitor the show\" sends: the show itself and, for a season\n      // request, that season. Monitoring the season is what makes Sonarr fetch\n      // episodes that are added to it later. Episodes are not changed by this\n      // call, so the ones that already have a file stay as they are; the\n      // wanted ones are monitored by the step after it.\n      season_pass: {\n        series: [\n          {\n            id: seriesId,\n            monitored: true,\n            ...(request.episode ? {} : { seasons: [{ seasonNumber: request.season, monitored: true }] }),\n          },\n        ],\n      },\n      tag_changes: tagChanges,\n    },\n  },\n];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1681,7 +1681,8 @@
       ],
       "id": "bf4535e5-05b7-5171-8cb1-15043b4b49e6",
       "name": "Lock the show",
-      "onError": "continueErrorOutput"
+      "onError": "continueErrorOutput",
+      "executeOnce": true
     },
     {
       "parameters": {
@@ -2425,7 +2426,7 @@
           "conditions": [
             {
               "id": "4226081a-f7ec-4c7f-b917-2fba06a26934",
-              "leftValue": "={{ $('Choose the episodes').last().json.series_tags !== null }}",
+              "leftValue": "={{ $('Choose the episodes').last().json.tag_changes !== null }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -2458,7 +2459,7 @@
         "method": "PUT",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($('Choose the episodes').last().json.series_tags) }}"
+        "jsonBody": "={{ JSON.stringify($('Choose the episodes').last().json.tag_changes.remove) }}"
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
@@ -2467,14 +2468,15 @@
         -440
       ],
       "id": "f83ae7de-6243-4166-93ea-f69c41142064",
-      "name": "Tag the show",
+      "name": "Take tags off the show",
       "credentials": {
         "httpHeaderAuth": {
           "id": "couchcallSonarr",
           "name": "Sonarr API key"
         }
       },
-      "onError": "continueErrorOutput"
+      "onError": "continueErrorOutput",
+      "executeOnce": true
     },
     {
       "parameters": {
@@ -2522,6 +2524,36 @@
       ],
       "id": "c8925e58-8a80-4acc-a67e-c0e9c387fa4a",
       "name": "Get Sonarr's subtitles tag",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallSonarr",
+          "name": "Sonarr API key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/series/editor",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 10000
+        },
+        "method": "PUT",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Choose the episodes').last().json.tag_changes.add) }}"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        6280,
+        -440
+      ],
+      "id": "c3b71b6f-f225-4280-bb4d-6db62c6904ab",
+      "name": "Put tags on the show",
       "credentials": {
         "httpHeaderAuth": {
           "id": "couchcallSonarr",
@@ -3676,7 +3708,7 @@
       "main": [
         [
           {
-            "node": "Tag the show",
+            "node": "Take tags off the show",
             "type": "main",
             "index": 0
           }
@@ -3684,24 +3716,6 @@
         [
           {
             "node": "Lock the show",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Tag the show": {
-      "main": [
-        [
-          {
-            "node": "Lock the show",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Release the lock",
             "type": "main",
             "index": 0
           }
@@ -3767,6 +3781,42 @@
         [
           {
             "node": "Reply: Sonarr failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Take tags off the show": {
+      "main": [
+        [
+          {
+            "node": "Put tags on the show",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Release the lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Put tags on the show": {
+      "main": [
+        [
+          {
+            "node": "Lock the show",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Release the lock",
             "type": "main",
             "index": 0
           }

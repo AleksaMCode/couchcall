@@ -12,13 +12,14 @@
 // the search; this step's result decides whether the request is made at all,
 // and what it is called.
 //
-// The subtitle tags that "Prepare the show" chose are applied to the show's
+// The subtitle tags that "Prepare the show" chose are compared with the show's
 // tags as Sonarr has them now, read in "Get the show". A show added a moment
-// ago already has them; series_tags is then null, and nothing is sent.
+// ago already has them; tag_changes is then null, and nothing is sent.
 // Output: { state: 'wait' }, { state: 'fail', reply }, or
 // { state: 'ok', app, name, note, lock_key, series_id, season, whole_season,
-//   episode_ids, season_pass, series_tags }. series_tags is the body that
-// sets the show's tags in Sonarr, or null when they stay as they are.
+//   episode_ids, season_pass, tag_changes }. tag_changes is null when the
+// show's tags stay as they are, or { remove, add }: the bodies that take this
+// request's tags off the show and put them on.
 
 const MAX_TRIES = 20;
 
@@ -88,15 +89,20 @@ if (request.episode) {
   if (wanted.length === 0) return fail(`${label} is already in the library.`);
 }
 
-// The show's tags after the change. The whole list is sent ("replace"), so
-// the result does not depend on the order of the ids.
+// Only the tags this request adds or removes are sent, as "remove" and "add"
+// operations that Sonarr applies to the show's tags as it has them at that
+// moment. Sending the whole list instead would undo a change that another
+// request for the same show, say for another season, made in between: the
+// show lock does not cover this step.
 const tagsNow = Array.isArray(current.tags) ? current.tags : [];
-const tagsAfter = [
-  ...new Set([...tagsNow.filter((tag) => !(prepared.tags_remove ?? []).includes(tag)), ...(prepared.tags_add ?? [])]),
-];
-const tagsChange =
-  tagsAfter.length !== tagsNow.length || tagsAfter.some((tag) => !tagsNow.includes(tag))
-    ? { seriesIds: [seriesId], tags: tagsAfter, applyTags: 'replace' }
+const toRemove = (prepared.tags_remove ?? []).filter((tag) => tagsNow.includes(tag));
+const toAdd = (prepared.tags_add ?? []).filter((tag) => !tagsNow.includes(tag));
+const tagChanges =
+  toRemove.length > 0 || toAdd.length > 0
+    ? {
+        remove: { seriesIds: [seriesId], tags: toRemove, applyTags: 'remove' },
+        add: { seriesIds: [seriesId], tags: toAdd, applyTags: 'add' },
+      }
     : null;
 
 return [
@@ -125,7 +131,7 @@ return [
           },
         ],
       },
-      series_tags: tagsChange,
+      tag_changes: tagChanges,
     },
   },
 ];

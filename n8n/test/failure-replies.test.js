@@ -130,17 +130,37 @@ test('a subtitle tag is created when missing: Radarr and Sonarr return the one t
 
 test("a show's tags are changed before the show lock, only when they change", () => {
   assert.deepEqual(targets('Radarr or Sonarr?', 1), ["Change the show's tags?"]);
-  assert.match(condition("Change the show's tags?"), /series_tags !== null/);
-  assert.deepEqual(targets("Change the show's tags?", 0), ['Tag the show']);
+  assert.match(condition("Change the show's tags?"), /tag_changes !== null/);
+  assert.deepEqual(targets("Change the show's tags?", 0), ['Take tags off the show']);
   assert.deepEqual(targets("Change the show's tags?", 1), ['Lock the show']);
-  assert.deepEqual(targets('Tag the show', 0), ['Lock the show']);
-  assert.equal(node('Tag the show').parameters.method, 'PUT');
-  assert.match(node('Tag the show').parameters.url, /\/api\/v3\/series\/editor$/);
+  assert.deepEqual(targets('Take tags off the show', 0), ['Put tags on the show']);
+  assert.deepEqual(targets('Put tags on the show', 0), ['Lock the show']);
+});
+
+test("the tag change sends only this request's tags, never the whole list", () => {
+  // "replace" would undo what a request for another season of the show changed meanwhile.
+  for (const [name, change] of [
+    ['Take tags off the show', 'remove'],
+    ['Put tags on the show', 'add'],
+  ]) {
+    const { parameters } = node(name);
+    assert.equal(parameters.method, 'PUT');
+    assert.match(parameters.url, /\/api\/v3\/series\/editor$/);
+    assert.ok(parameters.jsonBody.includes(`.json.tag_changes.${change})`), name);
+    assert.equal(node(name).executeOnce, true);
+  }
+  assert.equal(JSON.stringify(workflow).includes("'replace'"), false);
+  // Sonarr answers with the show, so the show lock goes on with one item.
+  assert.equal(node('Lock the show').executeOnce, true);
 });
 
 test('a failed tag change releases the lock, searches for nothing, and says so', () => {
-  assert.deepEqual(targets('Tag the show', 1), ['Release the lock']);
-  assert.match(reply('Reply: add failed'), /\$\('Tag the show'\)\.isExecuted && !\$\('Lock the show'\)\.isExecuted/);
+  assert.deepEqual(targets('Take tags off the show', 1), ['Release the lock']);
+  assert.deepEqual(targets('Put tags on the show', 1), ['Release the lock']);
+  assert.match(
+    reply('Reply: add failed'),
+    /\$\('Take tags off the show'\)\.isExecuted && !\$\('Lock the show'\)\.isExecuted/,
+  );
   assert.match(reply('Reply: add failed'), /could not change the subtitle setting of/);
 });
 
