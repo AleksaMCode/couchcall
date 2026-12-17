@@ -51,6 +51,10 @@ services:
       TV_ROOT: ${TV_ROOT:-/data/Media/TV Shows/Shows}
       PROFILE_DEFAULT: ${PROFILE_DEFAULT:-Couchcall-1080p}
       PROFILE_4K: ${PROFILE_4K:-Couchcall-2160p}
+      # Free space, in GB, that the drive must have before a film or a show is
+      # requested. With less, the request is refused. 0 turns a check off.
+      MIN_FREE_GB_FILM: ${MIN_FREE_GB_FILM:-30}
+      MIN_FREE_GB_SHOW: ${MIN_FREE_GB_SHOW:-60}
       LOCK_TTL_SECONDS: ${LOCK_TTL_SECONDS:-3600}
       # Minutes after a request before the chat is told that nothing was found
       # yet. 0 turns that message off.
