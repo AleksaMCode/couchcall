@@ -258,12 +258,15 @@ The workflows read these settings from `.env`. The defaults fit the setup in thi
 | `MOVIES_ROOT` | Radarr's root folder for films |
 | `TV_ROOT` | Sonarr's root folder for shows |
 | `PROFILE_DEFAULT`, `PROFILE_4K` | Names of the two quality profiles from steps 5 and 6. Radarr and Sonarr must both have them |
+| `MIN_FREE_GB_FILM`, `MIN_FREE_GB_SHOW` | Free space in GB that the drive must have before a film or a show is requested, 30 and 60 unless set. With less, the request is refused and the reply says how much is free. `0` turns a check off |
 | `LOCK_TTL_SECONDS` | How long a second request for the same film, season or episode is refused |
 | `NOTHING_FOUND_MINUTES` | How long after a request the bot looks whether a release was found, and says so if none was. `0` turns this off |
 | `DOWNLOAD_PROGRESS` | `true` unless set: the message about a download is updated every minute with how far it is. `false` turns this off |
 | `DOWNLOAD_STALLED_MINUTES` | How long a download has to stay stalled before the chat gets a message about it. `0` turns the message off |
 | `SUBTITLES_OFF_TAG`, `SUBTITLES_ON_TAG` | The tags a request without subtitles uses, `no-subs` and `subs` unless set. Step 13 sets up Bazarr for them |
 | `ALLOWED_CHAT_IDS` | The same list the relay uses. The first chat on it is told about downloads that no request can be found for |
+
+The two free-space limits work together with the maximum sizes from steps 5 and 6. The bot does not know how large a release will be when a request arrives, so it only checks that the drive has enough room for a large one. Keep each limit above the largest download you allow: with 4K films of 40 GB, for example, raise `MIN_FREE_GB_FILM`. The limit for shows is the same for one episode and for a whole season. Radarr and Sonarr report the free space themselves. Downloads that are still running are not counted, so several requests in a row can still fill the drive.
 
 After changing one, apply it with `docker compose up -d n8n` (and `relay`, for `ALLOWED_CHAT_IDS`).
 
@@ -327,6 +330,9 @@ If something goes wrong:
 - **"Got it, looking…" and nothing after it.** The workflow failed part-way. Open **Executions** in n8n: the failed run shows the node that stopped and its error.
 - **"I couldn't reach the model…"** Check the OpenRouter key, its credit, and the model name in `OPENROUTER_MODEL`.
 - **"I couldn't reach Radarr."** or **"I couldn't reach Sonarr."** Check the `Radarr API key` or `Sonarr API key` credential and that the application is running.
+- **"Not enough free space for…"** The drive has less free space than `MIN_FREE_GB_FILM` or `MIN_FREE_GB_SHOW` asks for. Nothing was requested. Free some space, or lower the limit in `.env`, then send the request again.
+- **"Radarr has no root folder…"** or **"Sonarr has no root folder…"** `MOVIES_ROOT` or `TV_ROOT` does not match a folder under Settings > Media Management > Root Folders in that application.
+- **"…could not tell how much space is free…"** Radarr or Sonarr cannot reach its root folder. Check that the media drive is mounted.
 - **"Sonarr could not add…"** Sonarr refused the show. Check that `TV_ROOT` is a root folder in Sonarr, then read Sonarr's log (System > Logs).
 - **"I could not finish the request for…"** The show is in Sonarr, but a step after that failed before anything was searched for: Sonarr refused the change to what it monitors, or did not answer. Send the request again. If it keeps failing, Sonarr's log (System > Logs) says why. n8n does not mark this execution as failed, because the workflow handled the error and replied. Open **Executions** in n8n, find the run for your message among the successful ones, and look for the node that shows an error: that is the step that failed.
 - **"Sonarr no longer lists…"** The episode or season was there when the request was checked and gone a moment later, for example because the show was removed or refreshed in Sonarr meanwhile. Send the request again.
