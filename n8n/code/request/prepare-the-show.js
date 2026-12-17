@@ -46,16 +46,27 @@ const fail = (reply) => [{ json: { ok: false, reply } }];
 
 // The reason to refuse the request for lack of free space, or an empty text.
 // Sonarr reports the free space of the drive that holds each of its root
-// folders, in bytes. A limit of 0 turns the check off. Space that downloads
-// still in progress will take is not counted.
+// folders, in bytes. A new show goes into the root folder from the settings. A
+// show Sonarr has stays where it is, which can be another root folder on
+// another drive, so the one that holds its path counts. A limit of 0 turns the
+// check off. Space that downloads still in progress will take is not counted.
 const spaceProblem = (title) => {
   const limit = settings.min_free_gb_show;
   if (!(limit > 0)) return '';
   const clean = (path) => String(path ?? '').replace(/\/+$/, '');
-  const folder = $("Get Sonarr's root folders")
+  const folders = $("Get Sonarr's root folders")
     .all()
     .map((item) => item.json)
-    .find((candidate) => candidate && candidate.path && clean(candidate.path) === clean(settings.tv_root));
+    .filter((candidate) => candidate && candidate.path);
+  // One root folder can lie inside another: the longest match is the closest.
+  const folder = show.id
+    ? folders
+        .filter((candidate) => `${clean(show.path)}/`.startsWith(`${clean(candidate.path)}/`))
+        .sort((a, b) => clean(b.path).length - clean(a.path).length)[0]
+    : folders.find((candidate) => clean(candidate.path) === clean(settings.tv_root));
+  if (!folder && show.id) {
+    return `Sonarr has no root folder for ${name}, which is in "${show.path}". Add the folder that holds it in Sonarr.`;
+  }
   if (!folder) {
     return `Sonarr has no root folder "${settings.tv_root}". Add it in Sonarr, or correct TV_ROOT in the settings.`;
   }
