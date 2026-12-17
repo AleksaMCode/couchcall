@@ -89,6 +89,10 @@ if (request.episode) {
   if (wanted.length === 0) return fail(`${label} is already in the library.`);
 }
 
+// Something is left to download, so the free space matters now. Nothing has
+// been changed for a show that Sonarr already had.
+if (prepared.no_space) return fail(prepared.no_space);
+
 // A request that does not say what it wants for subtitles inherits the show's
 // setting. Whether that is "off" is read again here from the fresh tags:
 // another request may have turned subtitles off since the show was looked up,

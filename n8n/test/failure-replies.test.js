@@ -101,12 +101,12 @@ test('a failed read of the episodes after the show lock releases both locks and 
 
 test('the subtitle tags are asked for before the quality profiles, and a failed call names the app', () => {
   assert.deepEqual(targets('Match found?', 0), ["Get Radarr's no-subtitles tag"]);
-  assert.deepEqual(targets("Get Radarr's no-subtitles tag", 0), ['Get quality profiles']);
+  assert.deepEqual(targets("Get Radarr's no-subtitles tag", 0), ["Get Radarr's root folders"]);
   assert.deepEqual(targets("Get Radarr's no-subtitles tag", 1), ['Reply: Radarr failed']);
   assert.deepEqual(targets('Show found?', 0), ["Get Sonarr's no-subtitles tag"]);
   assert.deepEqual(targets("Get Sonarr's no-subtitles tag", 0), ["Get Sonarr's subtitles tag"]);
   assert.deepEqual(targets("Get Sonarr's no-subtitles tag", 1), ['Reply: Sonarr failed']);
-  assert.deepEqual(targets("Get Sonarr's subtitles tag", 0), ["Get Sonarr's quality profiles"]);
+  assert.deepEqual(targets("Get Sonarr's subtitles tag", 0), ["Get Sonarr's root folders"]);
   assert.deepEqual(targets("Get Sonarr's subtitles tag", 1), ['Reply: Sonarr failed']);
   for (const name of ['Get quality profiles', "Get Sonarr's quality profiles"])
     assert.equal(node(name).executeOnce, true);
@@ -177,5 +177,19 @@ test('a translation choice that could not be saved is named in the reply, with o
       /^=\{\{ !\$\('Radarr or Sonarr\?'\)\.isExecuted \? 'I could not save the choice about the AI translation for '/,
     );
     assert.match(text, /so nothing was searched for/);
+  }
+});
+
+test('the free space is read before anything is added, and once per request', () => {
+  for (const [app, before, after] of [
+    ['Radarr', "Get Radarr's no-subtitles tag", 'Get quality profiles'],
+    ['Sonarr', "Get Sonarr's subtitles tag", "Get Sonarr's quality profiles"],
+  ]) {
+    const name = `Get ${app}'s root folders`;
+    assert.deepEqual(targets(before, 0), [name]);
+    assert.deepEqual(targets(name, 0), [after]);
+    assert.deepEqual(targets(name, 1), [`Reply: ${app} failed`]);
+    // It gives one item per root folder; the step after it must not run for each.
+    assert.equal(node(after).executeOnce, true);
   }
 });

@@ -36,9 +36,9 @@
     },
     {
       "parameters": {
-        "content": "## 3. Film\nRadarr looks the title up. Exactly one match is used. A film already in the library is not added again. A request without subtitles adds the film with the tag that makes Bazarr leave it alone.",
+        "content": "## 3. Film\nRadarr looks the title up. Exactly one match is used. A film already in the library is not added again. A request without subtitles adds the film with the tag that makes Bazarr leave it alone. When the drive has less free space than `MIN_FREE_GB_FILM`, the request is refused.",
         "height": 400,
-        "width": 1600,
+        "width": 1820,
         "color": 7
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -52,9 +52,9 @@
     },
     {
       "parameters": {
-        "content": "## 4. TV\nSonarr looks the title up. A show it does not have yet is added without downloading anything. Then the requested season, or the one episode, is chosen from the show's episode list; what is already in the library is left out. A request without subtitles tags the whole show, so that Bazarr leaves it alone; one that asks for them again takes the tag off.",
+        "content": "## 4. TV\nSonarr looks the title up. A show it does not have yet is added without downloading anything. Then the requested season, or the one episode, is chosen from the show's episode list; what is already in the library is left out. A request without subtitles tags the whole show, so that Bazarr leaves it alone; one that asks for them again takes the tag off. When the drive has less free space than `MIN_FREE_GB_SHOW`, the request is refused before anything is added or changed.",
         "height": 700,
-        "width": 3360,
+        "width": 3580,
         "color": 7
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -76,7 +76,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        5760,
+        5980,
         -560
       ],
       "id": "f8ee46ef-526d-5ade-b42b-b557ee31b7a1",
@@ -86,7 +86,7 @@
       "parameters": {
         "content": "## Replies\nEvery path that ends with a message for the chat arrives at **Send reply**.",
         "height": 600,
-        "width": 8700,
+        "width": 8920,
         "color": 5
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -221,6 +221,18 @@
               "name": "subtitles_on_tag",
               "value": "={{ $env.SUBTITLES_ON_TAG }}",
               "type": "string"
+            },
+            {
+              "id": "2b410855-bf3d-4501-807e-37e7b1a27f0c",
+              "name": "min_free_gb_film",
+              "value": "={{ Number($env.MIN_FREE_GB_FILM) }}",
+              "type": "number"
+            },
+            {
+              "id": "edba56cf-4c93-46ba-adfb-e1324f276392",
+              "name": "min_free_gb_show",
+              "value": "={{ Number($env.MIN_FREE_GB_SHOW) }}",
+              "type": "number"
             }
           ]
         },
@@ -532,7 +544,7 @@
     },
     {
       "parameters": {
-        "url": "={{ $('Settings').first().json.radarr_url }}/api/v3/qualityprofile",
+        "url": "={{ $('Settings').first().json.radarr_url }}/api/v3/rootfolder",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -543,6 +555,33 @@
       "typeVersion": 4.5,
       "position": [
         3300,
+        400
+      ],
+      "id": "461d6044-af47-4dab-a4c4-b1c11ee8fb35",
+      "name": "Get Radarr's root folders",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallRadarr",
+          "name": "Radarr API key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.radarr_url }}/api/v3/qualityprofile",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3520,
         400
       ],
       "id": "18a2df64-725f-59ee-b1c9-c4b2a27669ec",
@@ -559,12 +598,12 @@
     },
     {
       "parameters": {
-        "jsCode": "// Finds the quality profile by name and builds what is sent to Radarr.\n// The body is the lookup result itself, which already holds everything that\n// identifies the film, with the fields that say where and how to add it.\n//\n// A request without subtitles adds the film with the tag named in the\n// settings. Bazarr is set up to take the language profile away from a film\n// with that tag, so it never searches for a subtitle for it. The tag is on\n// the film from the moment Radarr has it, before any file can arrive. The\n// film is always new to Radarr here: one it already has is refused earlier.\n// \"Get Radarr's no-subtitles tag\" asked Radarr to create the tag, which\n// returns the tag as it is when it exists already. Radarr deletes tags that\n// nothing uses, so the tag cannot simply be created once by hand.\n// Output: { ok: true, app, name, note, lock_key, body } or { ok: false, reply }.\n// note is added to the reply that the film was added, or empty.\n\nconst settings = $('Settings').first().json;\nconst request = $('Check request').first().json.request;\nconst { movie, name } = $('Pick the match').first().json;\n\nconst fail = (reply) => [{ json: { ok: false, reply } }];\n\nconst wantsUhd = request.resolution === '2160p';\nconst profileName = wantsUhd ? settings.profile_4k : settings.profile_default;\nconst profile = $input\n  .all()\n  .map((item) => item.json)\n  .find((candidate) => candidate && candidate.name === profileName);\n\nif (!profile) {\n  return fail(\n    `Radarr has no quality profile named \"${profileName}\". Create it in Radarr, or correct the profile name in the settings.`,\n  );\n}\n\nlet tags = movie.tags ?? [];\nlet note = request.translate === false ? ', without AI translation' : '';\nif (request.subtitles === false) {\n  const tag = $(\"Get Radarr's no-subtitles tag\").first().json;\n  if (!Number.isInteger(tag?.id)) return fail('Radarr did not return the tag that turns subtitles off. Try again.');\n  tags = [...new Set([...tags, tag.id])];\n  note = ', without subtitles';\n}\n\nreturn [\n  {\n    json: {\n      ok: true,\n      app: 'Radarr',\n      name: wantsUhd ? `${name}, up to 4K` : name,\n      note,\n      lock_key: `couchcall:req:movie:${movie.tmdbId}`,\n      body: {\n        ...movie,\n        rootFolderPath: settings.movies_root,\n        qualityProfileId: profile.id,\n        monitored: true,\n        minimumAvailability: 'released',\n        tags,\n        addOptions: { searchForMovie: true },\n      },\n    },\n  },\n];\n"
+        "jsCode": "// Finds the quality profile by name and builds what is sent to Radarr.\n// The body is the lookup result itself, which already holds everything that\n// identifies the film, with the fields that say where and how to add it.\n//\n// A request without subtitles adds the film with the tag named in the\n// settings. Bazarr is set up to take the language profile away from a film\n// with that tag, so it never searches for a subtitle for it. The tag is on\n// the film from the moment Radarr has it, before any file can arrive. The\n// film is always new to Radarr here: one it already has is refused earlier.\n// \"Get Radarr's no-subtitles tag\" asked Radarr to create the tag, which\n// returns the tag as it is when it exists already. Radarr deletes tags that\n// nothing uses, so the tag cannot simply be created once by hand.\n//\n// The film is refused when the drive has less free space than the settings ask\n// for. Nothing has been added to Radarr at this point.\n// Output: { ok: true, app, name, note, lock_key, body } or { ok: false, reply }.\n// note is added to the reply that the film was added, or empty.\n\nconst settings = $('Settings').first().json;\nconst request = $('Check request').first().json.request;\nconst { movie, name } = $('Pick the match').first().json;\n\nconst fail = (reply) => [{ json: { ok: false, reply } }];\n\n// The reason to refuse the request for lack of free space, or an empty text.\n// Radarr reports the free space of the drive that holds each of its root\n// folders, in bytes. A limit of 0 turns the check off. Space that downloads\n// still in progress will take is not counted.\nconst spaceProblem = (title) => {\n  const limit = settings.min_free_gb_film;\n  if (!(limit > 0)) return '';\n  const clean = (path) => String(path ?? '').replace(/\\/+$/, '');\n  const folder = $(\"Get Radarr's root folders\")\n    .all()\n    .map((item) => item.json)\n    .find((candidate) => candidate && candidate.path && clean(candidate.path) === clean(settings.movies_root));\n  if (!folder) {\n    return `Radarr has no root folder \"${settings.movies_root}\". Add it in Radarr, or correct MOVIES_ROOT in the settings.`;\n  }\n  if (!Number.isFinite(folder.freeSpace)) {\n    return `Radarr could not tell how much space is free in \"${folder.path}\". Check that the drive is mounted, then try again.`;\n  }\n  const free = folder.freeSpace / 1024 ** 3;\n  if (free >= limit) return '';\n  // Rounded down, so that the number shown is never as high as the limit.\n  const shown = (Math.floor(free * 10) / 10).toFixed(1);\n  return `Not enough free space for ${title}: ${shown} GB free, and a film needs at least ${limit} GB.`;\n};\n\nconst wantsUhd = request.resolution === '2160p';\nconst profileName = wantsUhd ? settings.profile_4k : settings.profile_default;\nconst profile = $input\n  .all()\n  .map((item) => item.json)\n  .find((candidate) => candidate && candidate.name === profileName);\n\nif (!profile) {\n  return fail(\n    `Radarr has no quality profile named \"${profileName}\". Create it in Radarr, or correct the profile name in the settings.`,\n  );\n}\n\nconst noSpace = spaceProblem(name);\nif (noSpace) return fail(noSpace);\n\nlet tags = movie.tags ?? [];\nlet note = request.translate === false ? ', without AI translation' : '';\nif (request.subtitles === false) {\n  const tag = $(\"Get Radarr's no-subtitles tag\").first().json;\n  if (!Number.isInteger(tag?.id)) return fail('Radarr did not return the tag that turns subtitles off. Try again.');\n  tags = [...new Set([...tags, tag.id])];\n  note = ', without subtitles';\n}\n\nreturn [\n  {\n    json: {\n      ok: true,\n      app: 'Radarr',\n      name: wantsUhd ? `${name}, up to 4K` : name,\n      note,\n      lock_key: `couchcall:req:movie:${movie.tmdbId}`,\n      body: {\n        ...movie,\n        rootFolderPath: settings.movies_root,\n        qualityProfileId: profile.id,\n        monitored: true,\n        minimumAvailability: 'released',\n        tags,\n        addOptions: { searchForMovie: true },\n      },\n    },\n  },\n];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3520,
+        3740,
         400
       ],
       "id": "fc7629d1-c788-5e2e-be72-47be4919dc98",
@@ -598,7 +637,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        3740,
+        3960,
         400
       ],
       "id": "7160df50-be87-5c50-843a-5c93eb182e2a",
@@ -611,7 +650,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        5840,
+        6060,
         100
       ],
       "id": "c6bcaa67-a751-5505-8bb0-e5c3669d313f",
@@ -646,7 +685,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        6060,
+        6280,
         100
       ],
       "id": "a25bbd9c-d6e7-558f-892a-01cd2641b802",
@@ -668,7 +707,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        7160,
+        7380,
         400
       ],
       "id": "49327c3f-db8e-5798-9a07-54298bb99b36",
@@ -689,7 +728,7 @@
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        8260,
+        8480,
         820
       ],
       "id": "991111ac-9262-5488-a12d-1cd48f023d17",
@@ -765,7 +804,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        3740,
+        3960,
         1020
       ],
       "id": "272a9f9b-df9b-5ecc-aaa1-34d6b8fc77a1",
@@ -788,7 +827,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        4400,
+        4620,
         1020
       ],
       "id": "c409a491-48d9-5e47-84f0-b9b25c7445cc",
@@ -811,7 +850,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        4620,
+        4840,
         820
       ],
       "id": "fe44149e-8f23-5fa5-901c-e3ce87229f2f",
@@ -834,7 +873,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        6060,
+        6280,
         820
       ],
       "id": "d6ffe962-2cbc-5871-a506-9b96f40718a4",
@@ -868,7 +907,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        8480,
+        8700,
         820
       ],
       "id": "d9aa180a-04d0-5d13-a254-90796cfe37ba",
@@ -902,7 +941,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        8700,
+        8920,
         820
       ],
       "id": "09a25fb6-53c2-42cd-a75b-87e5bc64da38",
@@ -925,7 +964,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        8920,
+        9140,
         660
       ],
       "id": "1a5942d3-4a99-4c73-aed0-cb8dbb3f23a5",
@@ -959,7 +998,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        8920,
+        9140,
         820
       ],
       "id": "74dce107-d8cf-40c7-a609-769ab5f94da9",
@@ -993,7 +1032,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        9140,
+        9360,
         820
       ],
       "id": "834fdbd3-24cb-48b0-a643-87c52ed83316",
@@ -1016,7 +1055,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        9140,
+        9360,
         660
       ],
       "id": "6d091519-691d-4fe6-bbb8-fb316171d242",
@@ -1039,7 +1078,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        8700,
+        8920,
         660
       ],
       "id": "389b77bd-823f-527a-b490-88d09b753d21",
@@ -1062,7 +1101,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        8700,
+        8920,
         980
       ],
       "id": "38ff714b-78ba-5129-ae3a-f959eeca5039",
@@ -1085,7 +1124,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        9360,
+        9580,
         820
       ],
       "id": "07817d93-6009-59ea-b500-d2aa794e8a0b",
@@ -1108,7 +1147,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        8700,
+        8920,
         100
       ],
       "id": "78fb873c-6df3-5b8c-8380-6fa98d977be5",
@@ -1198,7 +1237,7 @@
     },
     {
       "parameters": {
-        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/qualityprofile",
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/rootfolder",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -1209,6 +1248,33 @@
       "typeVersion": 4.5,
       "position": [
         3520,
+        -200
+      ],
+      "id": "bac217aa-0de8-41e1-afe1-a33d25baf92b",
+      "name": "Get Sonarr's root folders",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallSonarr",
+          "name": "Sonarr API key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/qualityprofile",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3740,
         -200
       ],
       "id": "5bb9d6f2-3170-5e9c-ba9c-c6ed575b33b4",
@@ -1225,12 +1291,12 @@
     },
     {
       "parameters": {
-        "jsCode": "// Works out how the show gets into Sonarr.\n//\n// A show Sonarr already has keeps the quality profile it was added with: a\n// profile belongs to the whole show, not to one season. A new show gets the\n// profile for the requested resolution, and is added without downloading\n// anything; the season or episode is chosen in a later step.\n//\n// Subtitles are turned off for the whole show, as a tag on it: Bazarr is set\n// up to take the language profile away from a show with that tag. A request\n// without subtitles puts the tag on the show, and one that explicitly asks\n// for subtitles takes it off again and puts the tag for subtitles on. A\n// request that says nothing leaves the show as it is. A new show is added\n// with its tags; for a show Sonarr has, \"Choose the episodes\"\n// works out the change from its current tags, and the change is made just\n// before the episodes are searched for. The two tags were asked for just\n// before: Sonarr creates a tag that does not exist yet, and returns the one\n// that does. Sonarr deletes tags that nothing uses, so they cannot simply be\n// created once by hand.\n// Output: { ok: true, series_id, label, note, off_tag, tags_add, tags_remove,\n// body } or { ok: false, reply }. series_id is 0 and body is set when the show\n// still has to be added. note is added to the reply that the request was\n// added, or empty; off_tag, tags_add and tags_remove are ids of Sonarr's tags.\n\nconst settings = $('Settings').first().json;\nconst request = $('Check request').first().json.request;\nconst { show, name } = $('Pick the show').first().json;\n\nconst two = (number) => String(number).padStart(2, '0');\nconst what = request.episode ? `S${two(request.season)}E${two(request.episode)}` : `season ${request.season}`;\n\nconst profiles = $input\n  .all()\n  .map((item) => item.json)\n  .filter((profile) => profile && profile.id);\nconst wantsUhd = request.resolution === '2160p';\nconst profileName = wantsUhd ? settings.profile_4k : settings.profile_default;\n\nconst fail = (reply) => [{ json: { ok: false, reply } }];\n\nconst tagId = (node) => {\n  const id = $(node).first().json?.id;\n  return Number.isInteger(id) ? id : null;\n};\nconst offTag = tagId(\"Get Sonarr's no-subtitles tag\");\nconst onTag = tagId(\"Get Sonarr's subtitles tag\");\nif (offTag === null || onTag === null) return fail('Sonarr did not return the tags for subtitles. Try again.');\n\nconst current = show.id ? (show.tags ?? []) : [];\nconst isOff = current.includes(offTag);\n\nlet tags_add = [];\nlet tags_remove = [];\nlet note = '';\n// A choice the message states always names both tags, whatever the show had\n// when it was looked up: another request may change its tags before \"Get the\n// show\" reads them again. \"Choose the episodes\" compares the two lists with\n// those fresh tags and sends only what differs, so a show that already has\n// the choice gets no update.\nif (request.subtitles === false) {\n  // The tag for subtitles would give the show its profile back.\n  tags_add = [offTag];\n  tags_remove = [onTag];\n  note = ', without subtitles for the whole show';\n} else if (request.subtitles === true) {\n  // Taking the tag off alone leaves the show without a profile in Bazarr.\n  // The tag for subtitles is matched to the profile there and brings it back.\n  tags_remove = [offTag];\n  tags_add = [onTag];\n  if (isOff) note = ', with subtitles again for the whole show';\n} else if (isOff) {\n  note = ', without subtitles, as set for the show before';\n}\n// A declined translation is named after the subtitles, but only when the show\n// will have subtitles: without them there is nothing to translate, and the\n// reply already says so.\nconst subtitlesOff = request.subtitles === false || (request.subtitles === null && isOff);\nif (request.translate === false && !subtitlesOff) note += ', without AI translation';\n\nif (show.id) {\n  const currentProfile = profiles.find((profile) => profile.id === show.qualityProfileId);\n  const kept =\n    currentProfile && currentProfile.name !== profileName\n      ? `, with the show's existing profile \"${currentProfile.name}\"`\n      : '';\n  return [\n    {\n      json: {\n        ok: true,\n        series_id: show.id,\n        label: `${name} ${what}${kept}`,\n        note,\n        off_tag: offTag,\n        tags_add,\n        tags_remove,\n        body: null,\n      },\n    },\n  ];\n}\n\nconst profile = profiles.find((candidate) => candidate.name === profileName);\nif (!profile) {\n  return fail(\n    `Sonarr has no quality profile named \"${profileName}\". Create it in Sonarr, or correct the profile name in the settings.`,\n  );\n}\n\nreturn [\n  {\n    json: {\n      ok: true,\n      series_id: 0,\n      label: `${name} ${what}${wantsUhd ? ', up to 4K' : ''}`,\n      note,\n      off_tag: offTag,\n      tags_add,\n      tags_remove,\n      body: {\n        ...show,\n        tags: [...new Set([...(show.tags ?? []), ...tags_add])],\n        rootFolderPath: settings.tv_root,\n        qualityProfileId: profile.id,\n        monitored: true,\n        seasonFolder: true,\n        // Seasons that come out later are not monitored by themselves; the\n        // lookup result would otherwise carry Sonarr's default of \"all\".\n        monitorNewItems: 'none',\n        addOptions: { monitor: 'none', searchForMissingEpisodes: false, searchForCutoffUnmetEpisodes: false },\n      },\n    },\n  },\n];\n"
+        "jsCode": "// Works out how the show gets into Sonarr.\n//\n// A show Sonarr already has keeps the quality profile it was added with: a\n// profile belongs to the whole show, not to one season. A new show gets the\n// profile for the requested resolution, and is added without downloading\n// anything; the season or episode is chosen in a later step.\n//\n// Subtitles are turned off for the whole show, as a tag on it: Bazarr is set\n// up to take the language profile away from a show with that tag. A request\n// without subtitles puts the tag on the show, and one that explicitly asks\n// for subtitles takes it off again and puts the tag for subtitles on. A\n// request that says nothing leaves the show as it is. A new show is added\n// with its tags; for a show Sonarr has, \"Choose the episodes\"\n// works out the change from its current tags, and the change is made just\n// before the episodes are searched for. The two tags were asked for just\n// before: Sonarr creates a tag that does not exist yet, and returns the one\n// that does. Sonarr deletes tags that nothing uses, so they cannot simply be\n// created once by hand.\n//\n// A new show is refused here when the drive has less free space than the\n// settings ask for, before it is added. For a show Sonarr has, the refusal is\n// only passed on as no_space: \"Choose the episodes\" uses it once it knows that\n// something is left to download, so that a season that is already in the\n// library is still reported as such.\n// Output: { ok: true, series_id, label, note, off_tag, tags_add, tags_remove,\n// no_space, body } or { ok: false, reply }. series_id is 0 and body is set when\n// the show still has to be added. note is added to the reply that the request\n// was added, or empty; off_tag, tags_add and tags_remove are ids of Sonarr's\n// tags.\n\nconst settings = $('Settings').first().json;\nconst request = $('Check request').first().json.request;\nconst { show, name } = $('Pick the show').first().json;\n\nconst two = (number) => String(number).padStart(2, '0');\nconst what = request.episode ? `S${two(request.season)}E${two(request.episode)}` : `season ${request.season}`;\n\nconst profiles = $input\n  .all()\n  .map((item) => item.json)\n  .filter((profile) => profile && profile.id);\nconst wantsUhd = request.resolution === '2160p';\nconst profileName = wantsUhd ? settings.profile_4k : settings.profile_default;\n\nconst fail = (reply) => [{ json: { ok: false, reply } }];\n\n// The reason to refuse the request for lack of free space, or an empty text.\n// Sonarr reports the free space of the drive that holds each of its root\n// folders, in bytes. A limit of 0 turns the check off. Space that downloads\n// still in progress will take is not counted.\nconst spaceProblem = (title) => {\n  const limit = settings.min_free_gb_show;\n  if (!(limit > 0)) return '';\n  const clean = (path) => String(path ?? '').replace(/\\/+$/, '');\n  const folder = $(\"Get Sonarr's root folders\")\n    .all()\n    .map((item) => item.json)\n    .find((candidate) => candidate && candidate.path && clean(candidate.path) === clean(settings.tv_root));\n  if (!folder) {\n    return `Sonarr has no root folder \"${settings.tv_root}\". Add it in Sonarr, or correct TV_ROOT in the settings.`;\n  }\n  if (!Number.isFinite(folder.freeSpace)) {\n    return `Sonarr could not tell how much space is free in \"${folder.path}\". Check that the drive is mounted, then try again.`;\n  }\n  const free = folder.freeSpace / 1024 ** 3;\n  if (free >= limit) return '';\n  // Rounded down, so that the number shown is never as high as the limit.\n  const shown = (Math.floor(free * 10) / 10).toFixed(1);\n  return `Not enough free space for ${title}: ${shown} GB free, and a show needs at least ${limit} GB.`;\n};\n\nconst tagId = (node) => {\n  const id = $(node).first().json?.id;\n  return Number.isInteger(id) ? id : null;\n};\nconst offTag = tagId(\"Get Sonarr's no-subtitles tag\");\nconst onTag = tagId(\"Get Sonarr's subtitles tag\");\nif (offTag === null || onTag === null) return fail('Sonarr did not return the tags for subtitles. Try again.');\n\nconst current = show.id ? (show.tags ?? []) : [];\nconst isOff = current.includes(offTag);\n\nlet tags_add = [];\nlet tags_remove = [];\nlet note = '';\n// A choice the message states always names both tags, whatever the show had\n// when it was looked up: another request may change its tags before \"Get the\n// show\" reads them again. \"Choose the episodes\" compares the two lists with\n// those fresh tags and sends only what differs, so a show that already has\n// the choice gets no update.\nif (request.subtitles === false) {\n  // The tag for subtitles would give the show its profile back.\n  tags_add = [offTag];\n  tags_remove = [onTag];\n  note = ', without subtitles for the whole show';\n} else if (request.subtitles === true) {\n  // Taking the tag off alone leaves the show without a profile in Bazarr.\n  // The tag for subtitles is matched to the profile there and brings it back.\n  tags_remove = [offTag];\n  tags_add = [onTag];\n  if (isOff) note = ', with subtitles again for the whole show';\n} else if (isOff) {\n  note = ', without subtitles, as set for the show before';\n}\n// A declined translation is named after the subtitles, but only when the show\n// will have subtitles: without them there is nothing to translate, and the\n// reply already says so.\nconst subtitlesOff = request.subtitles === false || (request.subtitles === null && isOff);\nif (request.translate === false && !subtitlesOff) note += ', without AI translation';\n\nconst noSpace = spaceProblem(`${name} ${what}`);\n\nif (show.id) {\n  const currentProfile = profiles.find((profile) => profile.id === show.qualityProfileId);\n  const kept =\n    currentProfile && currentProfile.name !== profileName\n      ? `, with the show's existing profile \"${currentProfile.name}\"`\n      : '';\n  return [\n    {\n      json: {\n        ok: true,\n        series_id: show.id,\n        label: `${name} ${what}${kept}`,\n        note,\n        off_tag: offTag,\n        tags_add,\n        tags_remove,\n        no_space: noSpace,\n        body: null,\n      },\n    },\n  ];\n}\n\nconst profile = profiles.find((candidate) => candidate.name === profileName);\nif (!profile) {\n  return fail(\n    `Sonarr has no quality profile named \"${profileName}\". Create it in Sonarr, or correct the profile name in the settings.`,\n  );\n}\n\nif (noSpace) return fail(noSpace);\n\nreturn [\n  {\n    json: {\n      ok: true,\n      series_id: 0,\n      label: `${name} ${what}${wantsUhd ? ', up to 4K' : ''}`,\n      note,\n      off_tag: offTag,\n      tags_add,\n      tags_remove,\n      no_space: '',\n      body: {\n        ...show,\n        tags: [...new Set([...(show.tags ?? []), ...tags_add])],\n        rootFolderPath: settings.tv_root,\n        qualityProfileId: profile.id,\n        monitored: true,\n        seasonFolder: true,\n        // Seasons that come out later are not monitored by themselves; the\n        // lookup result would otherwise carry Sonarr's default of \"all\".\n        monitorNewItems: 'none',\n        addOptions: { monitor: 'none', searchForMissingEpisodes: false, searchForCutoffUnmetEpisodes: false },\n      },\n    },\n  },\n];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3740,
+        3960,
         -200
       ],
       "id": "c70ad793-e894-59c4-94a1-2624504f024a",
@@ -1264,7 +1330,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        3960,
+        4180,
         -200
       ],
       "id": "1d00d1ea-4b3b-58f7-ae45-efead1be4935",
@@ -1297,7 +1363,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        4180,
+        4400,
         -200
       ],
       "id": "3f7824f0-44f2-5482-ab1d-301f0fd10647",
@@ -1319,7 +1385,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        4400,
+        4620,
         -20
       ],
       "id": "fd02ebfd-67d4-5aa3-8b79-bf57d9df93ff",
@@ -1353,7 +1419,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        4620,
+        4840,
         -20
       ],
       "id": "5e20db41-5818-566b-a69a-2a077cbd1583",
@@ -1394,7 +1460,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        4840,
+        5060,
         -20
       ],
       "id": "14bce39c-3997-5978-af2a-fca7cf70918e",
@@ -1417,7 +1483,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        4620,
+        4840,
         -200
       ],
       "id": "038e7aa4-b6dd-5aed-8d44-93ffb12f9949",
@@ -1435,7 +1501,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        4840,
+        5060,
         -200
       ],
       "id": "1e15c11e-fee9-570c-8464-b441d9bcb7a9",
@@ -1473,7 +1539,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        5060,
+        5280,
         -200
       ],
       "id": "9c2bfc11-8427-54a0-b9ca-277ef3ffabbd",
@@ -1489,12 +1555,12 @@
     },
     {
       "parameters": {
-        "jsCode": "// Decides which episodes to fetch, from the season's episode list in Sonarr.\n//\n// After a show is added, Sonarr loads its episode list and then applies the\n// \"monitor nothing\" option of the add, a moment later. Monitoring set before\n// that moment would be overwritten. The show carries \"addOptions\" until Sonarr\n// is done, so while it does, or while the list is empty, this step answers\n// \"wait\" and the workflow asks again a few seconds later, up to a limit.\n//\n// What this step chooses can be out of date by the time the show's turn comes\n// (\"Lock the show\"): Sonarr may have imported an episode meanwhile. \"Check the\n// episodes again\" therefore chooses the episodes again from a fresh list, and\n// the search; this step's result decides whether the request is made at all,\n// and what it is called.\n//\n// The subtitle tags that \"Prepare the show\" chose are compared with the show's\n// tags as Sonarr has them now, read in \"Get the show\". A show added a moment\n// ago already has them; tag_changes is then null, and nothing is sent.\n// Output: { state: 'wait' }, { state: 'fail', reply }, or\n// { state: 'ok', app, name, note, lock_key, series_id, season, whole_season,\n//   episode_ids, season_pass, tag_changes }. tag_changes is null when the\n// show's tags stay as they are, or { remove, add }: the bodies that take this\n// request's tags off the show and put them on.\n\nconst MAX_TRIES = 20;\n\nconst request = $('Check request').first().json.request;\nconst { show, name } = $('Pick the show').first().json;\nconst prepared = $('Prepare the show').first().json;\nlet label = prepared.label;\n// When another request added the show a moment before this one, the show has\n// the profile that request chose. The reply then names it, as it does for any\n// show that was already in Sonarr.\nif ($('Find the show').isExecuted) {\n  const current = $('Get the show').last().json;\n  if (prepared.body && current.qualityProfileId !== prepared.body.qualityProfileId) {\n    const profile = $(\"Get Sonarr's quality profiles\")\n      .all()\n      .map((item) => item.json)\n      .find((candidate) => candidate.id === current.qualityProfileId);\n    label = `${label.replace(/, up to 4K$/, '')}, with the show's existing profile \"${profile ? profile.name : 'unknown'}\"`;\n  }\n}\nconst seriesId = $('Show id').first().json.series_id;\nconst fail = (reply) => [{ json: { state: 'fail', reply } }];\n\nconst episodes = $input\n  .all()\n  .map((item) => item.json)\n  .filter((episode) => episode && episode.id && episode.seasonNumber === request.season);\n\n// Sonarr only lists a show's seasons and episodes in full once the show is\n// added, so a new show is added before they can be checked. When the season or\n// the episode then turns out not to exist, the show stays in Sonarr, with\n// nothing monitored, and the reply says so. It is not removed: another request\n// may have started to use it in the meantime, and removing it would discard\n// what that request set up. \"Find the show\" runs only when this request's own\n// add was refused, so then the show was added by another request.\nconst addedHere = $('Add the show').isExecuted && !$('Find the show').isExecuted;\nconst kept = addedHere ? ' The show was added to Sonarr with nothing monitored.' : '';\nconst missing = (reply) => fail(`${reply}${kept}`);\n\nconst current = $('Get the show').last().json;\nconst settingUp = Boolean(current.addOptions);\nif (episodes.length === 0 && !settingUp) {\n  // The lookup listed the season, but the show as Sonarr has set it up does\n  // not have it: waiting would not bring it. A season that the show does list\n  // can still be waiting for its episodes.\n  const seasons = (current.seasons ?? []).map((season) => season.seasonNumber);\n  if (seasons.length > 0 && !seasons.includes(request.season)) {\n    return missing(`${name} has no season ${request.season}.`);\n  }\n}\nif (episodes.length === 0 || settingUp) {\n  if ($runIndex < MAX_TRIES - 1) return [{ json: { state: 'wait' } }];\n  if (settingUp) return fail(`Sonarr is still setting up ${name}. Try again in a minute.`);\n  return fail(`Sonarr has no episodes for ${name} season ${request.season} yet. Try again in a minute.`);\n}\n\nlet wanted;\nif (request.episode) {\n  const episode = episodes.find((candidate) => candidate.episodeNumber === request.episode);\n  if (!episode) return missing(`${name} season ${request.season} has no episode ${request.episode}.`);\n  if (episode.hasFile) return fail(`${label} is already in the library.`);\n  wanted = [episode];\n} else {\n  // Episodes that have not aired yet are included: they stay monitored, so\n  // Sonarr fetches each one when it is released.\n  wanted = episodes.filter((episode) => !episode.hasFile);\n  if (wanted.length === 0) return fail(`${label} is already in the library.`);\n}\n\n// A request that does not say what it wants for subtitles inherits the show's\n// setting. Whether that is \"off\" is read again here from the fresh tags:\n// another request may have turned subtitles off since the show was looked up,\n// and the reply has to say so. The rest of the note is kept as \"Prepare the\n// show\" wrote it: a declined translation, or the setting a request asked for.\nconst tagsNow = Array.isArray(current.tags) ? current.tags : [];\nlet note = prepared.note ?? '';\nif (request.subtitles !== true && request.subtitles !== false && Number.isInteger(prepared.off_tag)) {\n  if (tagsNow.includes(prepared.off_tag)) note = ', without subtitles, as set for the show before';\n  else note = request.translate === false ? ', without AI translation' : '';\n}\n\n// Only the tags this request adds or removes are sent, as \"remove\" and \"add\"\n// operations that Sonarr applies to the show's tags as it has them at that\n// moment. Sending the whole list instead would undo a change that another\n// request for the same show, say for another season, made in between: the\n// show lock does not cover this step.\nconst toRemove = (prepared.tags_remove ?? []).filter((tag) => tagsNow.includes(tag));\nconst toAdd = (prepared.tags_add ?? []).filter((tag) => !tagsNow.includes(tag));\nconst tagChanges =\n  toRemove.length > 0 || toAdd.length > 0\n    ? {\n        remove: { seriesIds: [seriesId], tags: toRemove, applyTags: 'remove' },\n        add: { seriesIds: [seriesId], tags: toAdd, applyTags: 'add' },\n      }\n    : null;\n\nreturn [\n  {\n    json: {\n      state: 'ok',\n      app: 'Sonarr',\n      name: label,\n      note,\n      lock_key: `couchcall:req:tv:${show.tvdbId}:s${request.season}:e${request.episode ?? 'all'}`,\n      series_id: seriesId,\n      season: request.season,\n      whole_season: !request.episode,\n      episode_ids: wanted.map((episode) => episode.id),\n      // What \"Monitor the show\" sends: the show itself and, for a season\n      // request, that season. Monitoring the season is what makes Sonarr fetch\n      // episodes that are added to it later. Episodes are not changed by this\n      // call, so the ones that already have a file stay as they are; the\n      // wanted ones are monitored by the step after it.\n      season_pass: {\n        series: [\n          {\n            id: seriesId,\n            monitored: true,\n            ...(request.episode ? {} : { seasons: [{ seasonNumber: request.season, monitored: true }] }),\n          },\n        ],\n      },\n      tag_changes: tagChanges,\n    },\n  },\n];\n"
+        "jsCode": "// Decides which episodes to fetch, from the season's episode list in Sonarr.\n//\n// After a show is added, Sonarr loads its episode list and then applies the\n// \"monitor nothing\" option of the add, a moment later. Monitoring set before\n// that moment would be overwritten. The show carries \"addOptions\" until Sonarr\n// is done, so while it does, or while the list is empty, this step answers\n// \"wait\" and the workflow asks again a few seconds later, up to a limit.\n//\n// What this step chooses can be out of date by the time the show's turn comes\n// (\"Lock the show\"): Sonarr may have imported an episode meanwhile. \"Check the\n// episodes again\" therefore chooses the episodes again from a fresh list, and\n// the search; this step's result decides whether the request is made at all,\n// and what it is called.\n//\n// The subtitle tags that \"Prepare the show\" chose are compared with the show's\n// tags as Sonarr has them now, read in \"Get the show\". A show added a moment\n// ago already has them; tag_changes is then null, and nothing is sent.\n// Output: { state: 'wait' }, { state: 'fail', reply }, or\n// { state: 'ok', app, name, note, lock_key, series_id, season, whole_season,\n//   episode_ids, season_pass, tag_changes }. tag_changes is null when the\n// show's tags stay as they are, or { remove, add }: the bodies that take this\n// request's tags off the show and put them on.\n\nconst MAX_TRIES = 20;\n\nconst request = $('Check request').first().json.request;\nconst { show, name } = $('Pick the show').first().json;\nconst prepared = $('Prepare the show').first().json;\nlet label = prepared.label;\n// When another request added the show a moment before this one, the show has\n// the profile that request chose. The reply then names it, as it does for any\n// show that was already in Sonarr.\nif ($('Find the show').isExecuted) {\n  const current = $('Get the show').last().json;\n  if (prepared.body && current.qualityProfileId !== prepared.body.qualityProfileId) {\n    const profile = $(\"Get Sonarr's quality profiles\")\n      .all()\n      .map((item) => item.json)\n      .find((candidate) => candidate.id === current.qualityProfileId);\n    label = `${label.replace(/, up to 4K$/, '')}, with the show's existing profile \"${profile ? profile.name : 'unknown'}\"`;\n  }\n}\nconst seriesId = $('Show id').first().json.series_id;\nconst fail = (reply) => [{ json: { state: 'fail', reply } }];\n\nconst episodes = $input\n  .all()\n  .map((item) => item.json)\n  .filter((episode) => episode && episode.id && episode.seasonNumber === request.season);\n\n// Sonarr only lists a show's seasons and episodes in full once the show is\n// added, so a new show is added before they can be checked. When the season or\n// the episode then turns out not to exist, the show stays in Sonarr, with\n// nothing monitored, and the reply says so. It is not removed: another request\n// may have started to use it in the meantime, and removing it would discard\n// what that request set up. \"Find the show\" runs only when this request's own\n// add was refused, so then the show was added by another request.\nconst addedHere = $('Add the show').isExecuted && !$('Find the show').isExecuted;\nconst kept = addedHere ? ' The show was added to Sonarr with nothing monitored.' : '';\nconst missing = (reply) => fail(`${reply}${kept}`);\n\nconst current = $('Get the show').last().json;\nconst settingUp = Boolean(current.addOptions);\nif (episodes.length === 0 && !settingUp) {\n  // The lookup listed the season, but the show as Sonarr has set it up does\n  // not have it: waiting would not bring it. A season that the show does list\n  // can still be waiting for its episodes.\n  const seasons = (current.seasons ?? []).map((season) => season.seasonNumber);\n  if (seasons.length > 0 && !seasons.includes(request.season)) {\n    return missing(`${name} has no season ${request.season}.`);\n  }\n}\nif (episodes.length === 0 || settingUp) {\n  if ($runIndex < MAX_TRIES - 1) return [{ json: { state: 'wait' } }];\n  if (settingUp) return fail(`Sonarr is still setting up ${name}. Try again in a minute.`);\n  return fail(`Sonarr has no episodes for ${name} season ${request.season} yet. Try again in a minute.`);\n}\n\nlet wanted;\nif (request.episode) {\n  const episode = episodes.find((candidate) => candidate.episodeNumber === request.episode);\n  if (!episode) return missing(`${name} season ${request.season} has no episode ${request.episode}.`);\n  if (episode.hasFile) return fail(`${label} is already in the library.`);\n  wanted = [episode];\n} else {\n  // Episodes that have not aired yet are included: they stay monitored, so\n  // Sonarr fetches each one when it is released.\n  wanted = episodes.filter((episode) => !episode.hasFile);\n  if (wanted.length === 0) return fail(`${label} is already in the library.`);\n}\n\n// Something is left to download, so the free space matters now. Nothing has\n// been changed for a show that Sonarr already had.\nif (prepared.no_space) return fail(prepared.no_space);\n\n// A request that does not say what it wants for subtitles inherits the show's\n// setting. Whether that is \"off\" is read again here from the fresh tags:\n// another request may have turned subtitles off since the show was looked up,\n// and the reply has to say so. The rest of the note is kept as \"Prepare the\n// show\" wrote it: a declined translation, or the setting a request asked for.\nconst tagsNow = Array.isArray(current.tags) ? current.tags : [];\nlet note = prepared.note ?? '';\nif (request.subtitles !== true && request.subtitles !== false && Number.isInteger(prepared.off_tag)) {\n  if (tagsNow.includes(prepared.off_tag)) note = ', without subtitles, as set for the show before';\n  else note = request.translate === false ? ', without AI translation' : '';\n}\n\n// Only the tags this request adds or removes are sent, as \"remove\" and \"add\"\n// operations that Sonarr applies to the show's tags as it has them at that\n// moment. Sending the whole list instead would undo a change that another\n// request for the same show, say for another season, made in between: the\n// show lock does not cover this step.\nconst toRemove = (prepared.tags_remove ?? []).filter((tag) => tagsNow.includes(tag));\nconst toAdd = (prepared.tags_add ?? []).filter((tag) => !tagsNow.includes(tag));\nconst tagChanges =\n  toRemove.length > 0 || toAdd.length > 0\n    ? {\n        remove: { seriesIds: [seriesId], tags: toRemove, applyTags: 'remove' },\n        add: { seriesIds: [seriesId], tags: toAdd, applyTags: 'add' },\n      }\n    : null;\n\nreturn [\n  {\n    json: {\n      state: 'ok',\n      app: 'Sonarr',\n      name: label,\n      note,\n      lock_key: `couchcall:req:tv:${show.tvdbId}:s${request.season}:e${request.episode ?? 'all'}`,\n      series_id: seriesId,\n      season: request.season,\n      whole_season: !request.episode,\n      episode_ids: wanted.map((episode) => episode.id),\n      // What \"Monitor the show\" sends: the show itself and, for a season\n      // request, that season. Monitoring the season is what makes Sonarr fetch\n      // episodes that are added to it later. Episodes are not changed by this\n      // call, so the ones that already have a file stay as they are; the\n      // wanted ones are monitored by the step after it.\n      season_pass: {\n        series: [\n          {\n            id: seriesId,\n            monitored: true,\n            ...(request.episode ? {} : { seasons: [{ seasonNumber: request.season, monitored: true }] }),\n          },\n        ],\n      },\n      tag_changes: tagChanges,\n    },\n  },\n];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        5280,
+        5500,
         -200
       ],
       "id": "b4556e70-93a2-5eb3-972b-ca067caf42da",
@@ -1583,7 +1649,7 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
       "position": [
-        5500,
+        5720,
         -200
       ],
       "id": "e0fb6a6b-b736-5d38-80b5-512f11d8568d",
@@ -1597,7 +1663,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        5280,
+        5500,
         -420
       ],
       "id": "02edfd2f-8698-5356-aaed-3635c8c3f03a",
@@ -1663,7 +1729,7 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
       "position": [
-        6940,
+        7160,
         100
       ],
       "id": "c3d68817-6020-5e83-a163-733f9b93953b",
@@ -1676,7 +1742,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        7820,
+        8040,
         -200
       ],
       "id": "bf4535e5-05b7-5171-8cb1-15043b4b49e6",
@@ -1709,7 +1775,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        8040,
+        8260,
         -200
       ],
       "id": "9bbfcaa5-092a-4357-b5f6-401a58c9ee65",
@@ -1730,7 +1796,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        8260,
+        8480,
         -200
       ],
       "id": "b3b54895-bcbe-4de3-ae83-bef5e4282f19",
@@ -1765,7 +1831,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        8480,
+        8700,
         -200
       ],
       "id": "5b3c063b-2b82-4e07-9971-16d163d050ca",
@@ -1787,7 +1853,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        8700,
+        8920,
         -200
       ],
       "id": "30033651-2a01-5a7e-8da2-c084ae0ab551",
@@ -1816,7 +1882,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        8920,
+        9140,
         -200
       ],
       "id": "7913350b-8896-5827-b51f-4f6a112ee5d2",
@@ -1836,7 +1902,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        9140,
+        9360,
         -200
       ],
       "id": "6ff5ee1f-0428-54d3-8987-9df9b03b5c23",
@@ -1872,7 +1938,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        9360,
+        9580,
         -200
       ],
       "id": "877cca8c-caad-44fb-88b8-0c01ec924f3b",
@@ -1894,7 +1960,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        9580,
+        9800,
         -200
       ],
       "id": "8b2b7c51-ad53-57f6-bf16-ac8a79fc9c32",
@@ -1921,7 +1987,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        9580,
+        9800,
         1020
       ],
       "id": "84f71392-a379-525b-a9a4-cc2a5f910665",
@@ -1944,7 +2010,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        9780,
+        10000,
         120
       ],
       "id": "08d8b4d3-0558-4826-b310-81b761870360",
@@ -1957,7 +2023,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        10060,
+        10280,
         280
       ],
       "id": "656bfc73-9ceb-4bf4-92ac-cb892fa0ac6b",
@@ -1975,7 +2041,7 @@
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        6500,
+        6720,
         100
       ],
       "id": "9798ec12-e592-44d0-a19f-7144dd2d161d",
@@ -2016,7 +2082,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        10280,
+        10500,
         280
       ],
       "id": "7d6f1028-52c2-4618-a4b0-88ed0fdaec19",
@@ -2030,7 +2096,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        10500,
+        10720,
         280
       ],
       "id": "dab37939-a380-422d-b70e-1e3abe746e17",
@@ -2065,7 +2131,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        10720,
+        10940,
         280
       ],
       "id": "89c980fb-3829-4a8d-8d66-87580cbb14d3",
@@ -2083,7 +2149,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        11160,
+        11380,
         180
       ],
       "id": "c0982ba1-9d11-45de-92ee-0f3cb494b190",
@@ -2121,7 +2187,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        10940,
+        11160,
         180
       ],
       "id": "c5e345de-0e5d-419b-9183-ccba3c0d4394",
@@ -2164,7 +2230,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        11160,
+        11380,
         380
       ],
       "id": "15cf2dc4-a31c-40c2-a1ec-c9aedef12874",
@@ -2203,7 +2269,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        10940,
+        11160,
         380
       ],
       "id": "5e96688c-f719-47b1-8f0d-ed3f4b8597cc",
@@ -2228,7 +2294,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        11380,
+        11600,
         280
       ],
       "id": "4e8707a7-3238-4464-b4a4-9f717a031ddf",
@@ -2262,7 +2328,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        11600,
+        11820,
         280
       ],
       "id": "b26931e1-1a69-45b9-ad36-5458c990ea16",
@@ -2285,7 +2351,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        11820,
+        12040,
         280
       ],
       "id": "45ba0c05-86c3-4026-91b4-5a81fe07408d",
@@ -2298,7 +2364,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        6280,
+        6500,
         100
       ],
       "id": "634e2934-c570-4984-aedd-42709f9b5e7c",
@@ -2318,7 +2384,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        9840,
+        10060,
         280
       ],
       "id": "4fd7e89d-8628-4f40-84b0-84782f9e3575",
@@ -2348,7 +2414,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        11600,
+        11820,
         480
       ],
       "id": "1d73f178-dbe6-4081-a8a3-e664a6bfd5b6",
@@ -2442,7 +2508,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        7160,
+        7380,
         -200
       ],
       "id": "42916401-37ba-444d-9799-324a68f6e9a4",
@@ -2464,7 +2530,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        7380,
+        7600,
         -200
       ],
       "id": "f83ae7de-6243-4166-93ea-f69c41142064",
@@ -2490,7 +2556,7 @@
       "type": "n8n-nodes-base.redis",
       "typeVersion": 1,
       "position": [
-        6720,
+        6940,
         100
       ],
       "id": "0aa0048f-43d3-47ed-bfc8-f6283c61357e",
@@ -2549,7 +2615,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        7600,
+        7820,
         -200
       ],
       "id": "c3b71b6f-f225-4280-bb4d-6db62c6904ab",
@@ -3744,7 +3810,7 @@
       "main": [
         [
           {
-            "node": "Get quality profiles",
+            "node": "Get Radarr's root folders",
             "type": "main",
             "index": 0
           }
@@ -3780,7 +3846,7 @@
       "main": [
         [
           {
-            "node": "Get Sonarr's quality profiles",
+            "node": "Get Sonarr's root folders",
             "type": "main",
             "index": 0
           }
@@ -3824,6 +3890,42 @@
         [
           {
             "node": "Release the lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Radarr's root folders": {
+      "main": [
+        [
+          {
+            "node": "Get quality profiles",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: Radarr failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Sonarr's root folders": {
+      "main": [
+        [
+          {
+            "node": "Get Sonarr's quality profiles",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: Sonarr failed",
             "type": "main",
             "index": 0
           }

@@ -148,15 +148,23 @@ test('a film Radarr already has is not added again', async () => {
   );
 });
 
-const build = async (resolution, profiles, { request = {}, tag } = {}) => {
+const GB = 1024 ** 3;
+
+const build = async (resolution, profiles, { request = {}, tag, limit = 30, folders } = {}) => {
   const [out] = await runNode(BUILD, {
     input: profiles,
     nodes: {
       Settings: [
-        { profile_default: 'Couchcall-1080p', profile_4k: 'Couchcall-2160p', movies_root: '/data/Media/Films' },
+        {
+          profile_default: 'Couchcall-1080p',
+          profile_4k: 'Couchcall-2160p',
+          movies_root: '/data/Media/Films',
+          min_free_gb_film: limit,
+        },
       ],
       'Check request': [{ request: { resolution, ...request } }],
       'Pick the match': [{ movie: { title: 'Copper Sky', year: 1995, tmdbId: 949 }, name: 'Copper Sky (1995)' }],
+      "Get Radarr's root folders": folders ?? [{ path: '/data/Media/Films', freeSpace: 500 * GB }],
       ...(tag === undefined ? {} : { "Get Radarr's no-subtitles tag": [tag] }),
     },
   });
@@ -228,4 +236,40 @@ test('a profile that Radarr does not have is reported by name', async () => {
   const out = await build('2160p', [PROFILES[0]]);
   assert.equal(out.ok, false);
   assert.match(out.reply, /Radarr has no quality profile named "Couchcall-2160p"/);
+});
+
+test('a film is refused when the drive has less free space than the limit', async () => {
+  const folders = [
+    { path: '/other', freeSpace: 900 * GB },
+    { path: '/data/Media/Films/', freeSpace: 29.99 * GB },
+  ];
+  assert.deepEqual(await build('1080p', PROFILES, { folders }), {
+    ok: false,
+    reply: 'Not enough free space for Copper Sky (1995): 29.9 GB free, and a film needs at least 30 GB.',
+  });
+});
+
+test('a film is accepted when the free space is exactly the limit', async () => {
+  const folders = [{ path: '/data/Media/Films', freeSpace: 30 * GB }];
+  assert.equal((await build('1080p', PROFILES, { folders })).ok, true);
+});
+
+test('a full drive is refused as well', async () => {
+  const folders = [{ path: '/data/Media/Films', freeSpace: 0 }];
+  assert.match((await build('1080p', PROFILES, { folders })).reply, /: 0\.0 GB free/);
+});
+
+test('a limit of 0 turns the check of the free space off', async () => {
+  for (const folders of [[{}], [{ path: '/data/Media/Films', freeSpace: 0 }]]) {
+    assert.equal((await build('1080p', PROFILES, { limit: 0, folders })).ok, true);
+  }
+});
+
+test('a film is not added when the free space is not known', async () => {
+  assert.match(
+    (await build('1080p', PROFILES, { folders: [{}] })).reply,
+    /^Radarr has no root folder "\/data\/Media\/Films"/,
+  );
+  const folders = [{ path: '/data/Media/Films', accessible: false, freeSpace: null }];
+  assert.match((await build('1080p', PROFILES, { folders })).reply, /^Radarr could not tell how much space is free/);
 });

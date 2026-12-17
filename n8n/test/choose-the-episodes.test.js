@@ -233,3 +233,12 @@ test('a stated subtitle choice keeps the note "Prepare the show" wrote', async (
   const out = await choose({ show: { tags: [3] }, prepared: { note, off_tag: 3 }, request: { subtitles: true } });
   assert.equal(out.note, note);
 });
+
+test('too little free space refuses a request only when something is left to download', async () => {
+  const no_space = 'Not enough free space for Lantern Keeper (2022) season 2.';
+  for (const episode of [null, 3]) {
+    assert.deepEqual(await choose({ episode, prepared: { no_space } }), { state: 'fail', reply: no_space });
+    const here = await choose({ episode, episodes: season({ files: [1, 2, 3, 4, 5] }), prepared: { no_space } });
+    assert.match(here.reply, /is already in the library/);
+  }
+});

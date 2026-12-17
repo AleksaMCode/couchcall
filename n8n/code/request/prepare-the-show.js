@@ -16,10 +16,17 @@
 // before: Sonarr creates a tag that does not exist yet, and returns the one
 // that does. Sonarr deletes tags that nothing uses, so they cannot simply be
 // created once by hand.
+//
+// A new show is refused here when the drive has less free space than the
+// settings ask for, before it is added. For a show Sonarr has, the refusal is
+// only passed on as no_space: "Choose the episodes" uses it once it knows that
+// something is left to download, so that a season that is already in the
+// library is still reported as such.
 // Output: { ok: true, series_id, label, note, off_tag, tags_add, tags_remove,
-// body } or { ok: false, reply }. series_id is 0 and body is set when the show
-// still has to be added. note is added to the reply that the request was
-// added, or empty; off_tag, tags_add and tags_remove are ids of Sonarr's tags.
+// no_space, body } or { ok: false, reply }. series_id is 0 and body is set when
+// the show still has to be added. note is added to the reply that the request
+// was added, or empty; off_tag, tags_add and tags_remove are ids of Sonarr's
+// tags.
 
 const settings = $('Settings').first().json;
 const request = $('Check request').first().json.request;
@@ -36,6 +43,31 @@ const wantsUhd = request.resolution === '2160p';
 const profileName = wantsUhd ? settings.profile_4k : settings.profile_default;
 
 const fail = (reply) => [{ json: { ok: false, reply } }];
+
+// The reason to refuse the request for lack of free space, or an empty text.
+// Sonarr reports the free space of the drive that holds each of its root
+// folders, in bytes. A limit of 0 turns the check off. Space that downloads
+// still in progress will take is not counted.
+const spaceProblem = (title) => {
+  const limit = settings.min_free_gb_show;
+  if (!(limit > 0)) return '';
+  const clean = (path) => String(path ?? '').replace(/\/+$/, '');
+  const folder = $("Get Sonarr's root folders")
+    .all()
+    .map((item) => item.json)
+    .find((candidate) => candidate && candidate.path && clean(candidate.path) === clean(settings.tv_root));
+  if (!folder) {
+    return `Sonarr has no root folder "${settings.tv_root}". Add it in Sonarr, or correct TV_ROOT in the settings.`;
+  }
+  if (!Number.isFinite(folder.freeSpace)) {
+    return `Sonarr could not tell how much space is free in "${folder.path}". Check that the drive is mounted, then try again.`;
+  }
+  const free = folder.freeSpace / 1024 ** 3;
+  if (free >= limit) return '';
+  // Rounded down, so that the number shown is never as high as the limit.
+  const shown = (Math.floor(free * 10) / 10).toFixed(1);
+  return `Not enough free space for ${title}: ${shown} GB free, and a show needs at least ${limit} GB.`;
+};
 
 const tagId = (node) => {
   const id = $(node).first().json?.id;
@@ -76,6 +108,8 @@ if (request.subtitles === false) {
 const subtitlesOff = request.subtitles === false || (request.subtitles === null && isOff);
 if (request.translate === false && !subtitlesOff) note += ', without AI translation';
 
+const noSpace = spaceProblem(`${name} ${what}`);
+
 if (show.id) {
   const currentProfile = profiles.find((profile) => profile.id === show.qualityProfileId);
   const kept =
@@ -92,6 +126,7 @@ if (show.id) {
         off_tag: offTag,
         tags_add,
         tags_remove,
+        no_space: noSpace,
         body: null,
       },
     },
@@ -105,6 +140,8 @@ if (!profile) {
   );
 }
 
+if (noSpace) return fail(noSpace);
+
 return [
   {
     json: {
@@ -115,6 +152,7 @@ return [
       off_tag: offTag,
       tags_add,
       tags_remove,
+      no_space: '',
       body: {
         ...show,
         tags: [...new Set([...(show.tags ?? []), ...tags_add])],
