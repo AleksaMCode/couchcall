@@ -45,18 +45,7 @@ const prepare = async ({
       "Get Sonarr's no-subtitles tag": [off],
       "Get Sonarr's subtitles tag": [on],
       'Check request': [{ request: { season, episode, resolution, subtitles, translate } }],
-      'Pick the show': [
-        {
-          show: {
-            title: 'Lantern Keeper',
-            tvdbId: 371980,
-            // Sonarr's lookup gives the path only for a show it has.
-            ...(show.id ? { path: '/data/Media/TV Shows/Shows/Lantern Keeper' } : {}),
-            ...show,
-          },
-          name: 'Lantern Keeper (2022)',
-        },
-      ],
+      'Pick the show': [{ show: { title: 'Lantern Keeper', tvdbId: 371980, ...show }, name: 'Lantern Keeper (2022)' }],
     },
   });
   return out;
@@ -107,7 +96,6 @@ test('a show already in Sonarr is not added again', async () => {
     off_tag: 3,
     tags_add: [],
     tags_remove: [],
-    no_space: '',
     body: null,
   });
 });
@@ -189,13 +177,10 @@ test('a new show is refused before it is added when the drive has too little fre
   });
 });
 
-test('for a show already in Sonarr the refusal is passed on', async () => {
-  const out = await prepare({ show: { id: 7, qualityProfileId: 4 }, episode: 3, folders: LOW });
-  assert.equal(out.ok, true);
-  assert.equal(
-    out.no_space,
-    'Not enough free space for Lantern Keeper (2022) S02E03: 42.5 GB free, and a show needs at least 60 GB.',
-  );
+test('a show already in Sonarr is left to "Choose the episodes"', async () => {
+  for (const folders of [LOW, [{}]]) {
+    assert.equal((await prepare({ show: { id: 7, qualityProfileId: 4 }, folders })).ok, true);
+  }
 });
 
 test('a limit of 0 turns the check of the free space off', async () => {
@@ -208,43 +193,11 @@ test('a show is not added when the free space is not known', async () => {
   assert.match((await prepare({ folders })).reply, /^Sonarr could not tell how much space is free/);
 });
 
-// The folder from the settings, and a second one on another drive.
-const twoDrives = (inSettings, other) => [
-  { path: '/data/Media/TV Shows/Shows', freeSpace: inSettings * GB },
-  { path: '/tv2/', freeSpace: other * GB },
-];
-const ELSEWHERE = { id: 7, qualityProfileId: 4, path: '/tv2/Lantern Keeper' };
-
-test('a show already in Sonarr is checked on the drive that holds it', async () => {
-  const roomy = await prepare({ show: ELSEWHERE, folders: twoDrives(5, 500) });
-  assert.equal(roomy.no_space, '');
-  const full = await prepare({ show: ELSEWHERE, folders: twoDrives(500, 5) });
-  assert.match(full.no_space, /: 5\.0 GB free/);
-});
-
 test('a new show is checked on the drive of the folder from the settings', async () => {
-  assert.equal((await prepare({ folders: twoDrives(500, 5) })).ok, true);
-  assert.match((await prepare({ folders: twoDrives(5, 500) })).reply, /: 5\.0 GB free/);
-});
-
-test('the closest root folder counts, and only whole folder names match', async () => {
-  const folders = [
-    { path: '/', freeSpace: 500 * GB },
-    { path: '/tv', freeSpace: 400 * GB },
-    { path: '/tv2', freeSpace: 5 * GB },
+  const folders = (inSettings, other) => [
+    { path: '/tv2', freeSpace: other * GB },
+    { path: '/data/Media/TV Shows/Shows/', freeSpace: inSettings * GB },
   ];
-  assert.match((await prepare({ show: ELSEWHERE, folders })).no_space, /: 5\.0 GB free/);
-  const unrelated = await prepare({ show: ELSEWHERE, folders: [folders[1]] });
-  assert.equal(
-    unrelated.no_space,
-    'Sonarr has no root folder for Lantern Keeper (2022), which is in "/tv2/Lantern Keeper". Add the folder that holds it in Sonarr.',
-  );
-});
-
-test('an unknown free space names the root folder the show uses', async () => {
-  const folders = [twoDrives(500, 0)[0], { path: '/tv2', freeSpace: null }];
-  assert.match(
-    (await prepare({ show: ELSEWHERE, folders })).no_space,
-    /^Sonarr could not tell how much space is free in "\/tv2"/,
-  );
+  assert.equal((await prepare({ folders: folders(500, 5) })).ok, true);
+  assert.match((await prepare({ folders: folders(5, 500) })).reply, /: 5\.0 GB free/);
 });

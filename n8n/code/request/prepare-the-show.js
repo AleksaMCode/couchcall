@@ -18,15 +18,12 @@
 // created once by hand.
 //
 // A new show is refused here when the drive has less free space than the
-// settings ask for, before it is added. For a show Sonarr has, the refusal is
-// only passed on as no_space: "Choose the episodes" uses it once it knows that
-// something is left to download, so that a season that is already in the
-// library is still reported as such.
+// settings ask for, before it is added. A show that is in Sonarr already, or
+// turns out to be when it is added, is checked in "Choose the episodes".
 // Output: { ok: true, series_id, label, note, off_tag, tags_add, tags_remove,
-// no_space, body } or { ok: false, reply }. series_id is 0 and body is set when
-// the show still has to be added. note is added to the reply that the request
-// was added, or empty; off_tag, tags_add and tags_remove are ids of Sonarr's
-// tags.
+// body } or { ok: false, reply }. series_id is 0 and body is set when the show
+// still has to be added. note is added to the reply that the request was
+// added, or empty; off_tag, tags_add and tags_remove are ids of Sonarr's tags.
 
 const settings = $('Settings').first().json;
 const request = $('Check request').first().json.request;
@@ -44,29 +41,19 @@ const profileName = wantsUhd ? settings.profile_4k : settings.profile_default;
 
 const fail = (reply) => [{ json: { ok: false, reply } }];
 
-// The reason to refuse the request for lack of free space, or an empty text.
+// The reason to refuse a new show for lack of free space, or an empty text.
 // Sonarr reports the free space of the drive that holds each of its root
-// folders, in bytes. A new show goes into the root folder from the settings. A
-// show Sonarr has stays where it is, which can be another root folder on
-// another drive, so the one that holds its path counts. A limit of 0 turns the
-// check off. Space that downloads still in progress will take is not counted.
+// folders, in bytes; a new show goes into the one from the settings. A limit of
+// 0 turns the check off. Space that downloads still in progress will take is
+// not counted.
 const spaceProblem = (title) => {
   const limit = settings.min_free_gb_show;
   if (!(limit > 0)) return '';
   const clean = (path) => String(path ?? '').replace(/\/+$/, '');
-  const folders = $("Get Sonarr's root folders")
+  const folder = $("Get Sonarr's root folders")
     .all()
     .map((item) => item.json)
-    .filter((candidate) => candidate && candidate.path);
-  // One root folder can lie inside another: the longest match is the closest.
-  const folder = show.id
-    ? folders
-        .filter((candidate) => `${clean(show.path)}/`.startsWith(`${clean(candidate.path)}/`))
-        .sort((a, b) => clean(b.path).length - clean(a.path).length)[0]
-    : folders.find((candidate) => clean(candidate.path) === clean(settings.tv_root));
-  if (!folder && show.id) {
-    return `Sonarr has no root folder for ${name}, which is in "${show.path}". Add the folder that holds it in Sonarr.`;
-  }
+    .find((candidate) => candidate && candidate.path && clean(candidate.path) === clean(settings.tv_root));
   if (!folder) {
     return `Sonarr has no root folder "${settings.tv_root}". Add it in Sonarr, or correct TV_ROOT in the settings.`;
   }
@@ -119,8 +106,6 @@ if (request.subtitles === false) {
 const subtitlesOff = request.subtitles === false || (request.subtitles === null && isOff);
 if (request.translate === false && !subtitlesOff) note += ', without AI translation';
 
-const noSpace = spaceProblem(`${name} ${what}`);
-
 if (show.id) {
   const currentProfile = profiles.find((profile) => profile.id === show.qualityProfileId);
   const kept =
@@ -137,7 +122,6 @@ if (show.id) {
         off_tag: offTag,
         tags_add,
         tags_remove,
-        no_space: noSpace,
         body: null,
       },
     },
@@ -151,6 +135,7 @@ if (!profile) {
   );
 }
 
+const noSpace = spaceProblem(`${name} ${what}`);
 if (noSpace) return fail(noSpace);
 
 return [
@@ -163,7 +148,6 @@ return [
       off_tag: offTag,
       tags_add,
       tags_remove,
-      no_space: '',
       body: {
         ...show,
         tags: [...new Set([...(show.tags ?? []), ...tags_add])],
