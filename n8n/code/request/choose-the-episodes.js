@@ -89,6 +89,49 @@ if (request.episode) {
   if (wanted.length === 0) return fail(`${label} is already in the library.`);
 }
 
+// The reason to refuse the request for lack of free space, or an empty text.
+// The show stays where Sonarr has it, which can be another root folder than the
+// one from the settings, on another drive. So the root folder that holds its
+// path counts. A limit of 0 turns the check off. Space that downloads still in
+// progress will take is not counted.
+const spaceProblem = (title) => {
+  const settings = $('Settings').first().json;
+  const limit = settings.min_free_gb_show;
+  if (!(limit > 0)) return '';
+  const clean = (path) => String(path ?? '').replace(/\/+$/, '');
+  // One root folder can lie inside another: the longest match is the closest.
+  const [folder] = $("Get Sonarr's root folders")
+    .all()
+    .map((item) => item.json)
+    .filter(
+      (candidate) => candidate && candidate.path && `${clean(current.path)}/`.startsWith(`${clean(candidate.path)}/`),
+    )
+    .sort((a, b) => clean(b.path).length - clean(a.path).length);
+  if (!folder) {
+    return `Sonarr has no root folder for ${name}, which is in "${current.path}". Add the folder that holds it in Sonarr.`;
+  }
+  if (!Number.isFinite(folder.freeSpace)) {
+    return `Sonarr could not tell how much space is free in "${folder.path}". Check that the drive is mounted, then try again.`;
+  }
+  const free = folder.freeSpace / 1024 ** 3;
+  if (free >= limit) return '';
+  // Rounded down, so that the number shown is never as high as the limit.
+  const shown = (Math.floor(free * 10) / 10).toFixed(1);
+  return `Not enough free space for ${title}: ${shown} GB free, and a show needs at least ${limit} GB.`;
+};
+
+// Something is left to download, so the free space matters now. A show that
+// this request added was checked before that, in "Prepare the show". Any other
+// show is checked here, where its path is known: one the lookup found in
+// Sonarr, and one that another request or client added in the meantime.
+// Nothing has been changed for it yet.
+if (!addedHere) {
+  const two = (number) => String(number).padStart(2, '0');
+  const what = request.episode ? `S${two(request.season)}E${two(request.episode)}` : `season ${request.season}`;
+  const noSpace = spaceProblem(`${name} ${what}`);
+  if (noSpace) return fail(noSpace);
+}
+
 // A request that does not say what it wants for subtitles inherits the show's
 // setting. Whether that is "off" is read again here from the fresh tags:
 // another request may have turned subtitles off since the show was looked up,

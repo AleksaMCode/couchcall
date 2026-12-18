@@ -21,6 +21,8 @@ const season = ({ files = [], monitored = [], count = 5 } = {}) =>
     monitored: monitored.includes(index + 1),
   }));
 
+const GB = 1024 ** 3;
+
 const KEPT = ' The show was added to Sonarr with nothing monitored.';
 
 // How the request reached this node:
@@ -37,15 +39,19 @@ const choose = async ({
   runIndex = 0,
   prepared = {},
   request = {},
+  limit = 60,
+  folders = [{ path: '/data/Media/TV Shows/Shows', freeSpace: 500 * GB }],
 } = {}) => {
   const nodes = {
+    Settings: [{ tv_root: '/data/Media/TV Shows/Shows', min_free_gb_show: limit }],
+    "Get Sonarr's root folders": folders,
     'Check request': [{ request: { season: 2, episode, ...request } }],
     'Pick the show': [{ show: { tvdbId: 371980 }, name: 'Lantern Keeper (2022)' }],
     'Prepare the show': [
       { label: label ?? `Lantern Keeper (2022) ${episode ? `S02E0${episode}` : 'season 2'}`, body, ...prepared },
     ],
     'Show id': [{ series_id: 7 }],
-    'Get the show': [{ id: 7, qualityProfileId: 4, ...show }],
+    'Get the show': [{ id: 7, qualityProfileId: 4, path: '/data/Media/TV Shows/Shows/Lantern Keeper', ...show }],
     "Get Sonarr's quality profiles": PROFILES,
   };
   if (route !== 'existing') nodes['Add the show'] = [{}];
@@ -232,4 +238,59 @@ test('a stated subtitle choice keeps the note "Prepare the show" wrote', async (
   const note = ', with subtitles again for the whole show, without AI translation';
   const out = await choose({ show: { tags: [3] }, prepared: { note, off_tag: 3 }, request: { subtitles: true } });
   assert.equal(out.note, note);
+});
+
+// The folder from the settings, and a second one on another drive.
+const twoDrives = (inSettings, other) => [
+  { path: '/data/Media/TV Shows/Shows', freeSpace: inSettings * GB },
+  { path: '/tv2/', freeSpace: other * GB },
+];
+const ELSEWHERE = { path: '/tv2/Lantern Keeper' };
+
+test('a show in Sonarr is checked on the drive that holds it, also when it was found after the add failed', async () => {
+  for (const route of ['existing', 'reused']) {
+    assert.equal((await choose({ route, show: ELSEWHERE, folders: twoDrives(5, 500) })).state, 'ok');
+    assert.deepEqual(await choose({ route, show: ELSEWHERE, folders: twoDrives(500, 42.5) }), {
+      state: 'fail',
+      reply: 'Not enough free space for Lantern Keeper (2022) season 2: 42.5 GB free, and a show needs at least 60 GB.',
+    });
+  }
+  const episode = await choose({ episode: 3, show: ELSEWHERE, folders: twoDrives(500, 42.5) });
+  assert.match(episode.reply, /^Not enough free space for Lantern Keeper \(2022\) S02E03:/);
+});
+
+test('a show this request added is not checked a second time', async () => {
+  assert.equal((await choose({ route: 'added', folders: twoDrives(5, 5) })).state, 'ok');
+});
+
+test('too little free space refuses a request only when something is left to download', async () => {
+  for (const episode of [null, 3]) {
+    const out = await choose({ episode, episodes: season({ files: [1, 2, 3, 4, 5] }), folders: twoDrives(5, 5) });
+    assert.match(out.reply, /is already in the library/);
+  }
+});
+
+test('a limit of 0 turns the check of the free space off', async () => {
+  for (const folders of [[{}], twoDrives(0, 0)]) assert.equal((await choose({ limit: 0, folders })).state, 'ok');
+});
+
+test('the closest root folder counts, and only whole folder names match', async () => {
+  const folders = [
+    { path: '/', freeSpace: 500 * GB },
+    { path: '/tv', freeSpace: 400 * GB },
+    { path: '/tv2', freeSpace: 5 * GB },
+  ];
+  assert.match((await choose({ show: ELSEWHERE, folders })).reply, /: 5\.0 GB free/);
+  assert.equal(
+    (await choose({ show: ELSEWHERE, folders: [folders[1]] })).reply,
+    'Sonarr has no root folder for Lantern Keeper (2022), which is in "/tv2/Lantern Keeper". Add the folder that holds it in Sonarr.',
+  );
+});
+
+test('an unknown free space names the root folder the show uses', async () => {
+  const folders = [twoDrives(500, 0)[0], { path: '/tv2', freeSpace: null }];
+  assert.match(
+    (await choose({ show: ELSEWHERE, folders })).reply,
+    /^Sonarr could not tell how much space is free in "\/tv2"/,
+  );
 });

@@ -15,6 +15,8 @@ const PROFILES = [
 const OFF = { id: 3, label: 'no-subs' };
 const ON = { id: 4, label: 'subs' };
 
+const GB = 1024 ** 3;
+
 const prepare = async ({
   show = {},
   season = 2,
@@ -25,13 +27,21 @@ const prepare = async ({
   translate = null,
   off = OFF,
   on = ON,
+  limit = 60,
+  folders = [{ path: '/data/Media/TV Shows/Shows', freeSpace: 500 * GB }],
 } = {}) => {
   const [out] = await runNode(FILE, {
     input: profiles,
     nodes: {
       Settings: [
-        { profile_default: 'Couchcall-1080p', profile_4k: 'Couchcall-2160p', tv_root: '/data/Media/TV Shows/Shows' },
+        {
+          profile_default: 'Couchcall-1080p',
+          profile_4k: 'Couchcall-2160p',
+          tv_root: '/data/Media/TV Shows/Shows',
+          min_free_gb_show: limit,
+        },
       ],
+      "Get Sonarr's root folders": folders,
       "Get Sonarr's no-subtitles tag": [off],
       "Get Sonarr's subtitles tag": [on],
       'Check request': [{ request: { season, episode, resolution, subtitles, translate } }],
@@ -156,4 +166,38 @@ test('an answer from Sonarr without a tag id stops the request', async () => {
     assert.equal(out.ok, false);
     assert.match(out.reply, /Sonarr did not return the tags for subtitles/);
   }
+});
+
+const LOW = [{ path: '/data/Media/TV Shows/Shows', freeSpace: 42.5 * GB }];
+
+test('a new show is refused before it is added when the drive has too little free space', async () => {
+  assert.deepEqual(await prepare({ folders: LOW }), {
+    ok: false,
+    reply: 'Not enough free space for Lantern Keeper (2022) season 2: 42.5 GB free, and a show needs at least 60 GB.',
+  });
+});
+
+test('a show already in Sonarr is left to "Choose the episodes"', async () => {
+  for (const folders of [LOW, [{}]]) {
+    assert.equal((await prepare({ show: { id: 7, qualityProfileId: 4 }, folders })).ok, true);
+  }
+});
+
+test('a limit of 0 turns the check of the free space off', async () => {
+  for (const folders of [[{}], LOW]) assert.equal((await prepare({ limit: 0, folders })).ok, true);
+});
+
+test('a show is not added when the free space is not known', async () => {
+  assert.match((await prepare({ folders: [{}] })).reply, /^Sonarr has no root folder/);
+  const folders = [{ path: '/data/Media/TV Shows/Shows', freeSpace: null }];
+  assert.match((await prepare({ folders })).reply, /^Sonarr could not tell how much space is free/);
+});
+
+test('a new show is checked on the drive of the folder from the settings', async () => {
+  const folders = (inSettings, other) => [
+    { path: '/tv2', freeSpace: other * GB },
+    { path: '/data/Media/TV Shows/Shows/', freeSpace: inSettings * GB },
+  ];
+  assert.equal((await prepare({ folders: folders(500, 5) })).ok, true);
+  assert.match((await prepare({ folders: folders(5, 500) })).reply, /: 5\.0 GB free/);
 });
