@@ -28,6 +28,7 @@ type Message struct {
 const (
 	ActionAll    = "all"
 	ActionLatest = "latest"
+	ActionCount  = "count"
 	ActionStatus = "status"
 )
 

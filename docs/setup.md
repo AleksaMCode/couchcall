@@ -331,6 +331,7 @@ These commands list what is in the library and what is on its way. They use no m
 | --- | --- |
 | `/films all`, `/tv all` | Everything in the library, A to Z |
 | `/films 20`, `/tv 20` | The 20 latest downloaded films, or the 20 shows with the latest downloaded episode, newest first. Any number works |
+| `/films count`, `/tv count` | How many films or shows are in the library |
 | `/films status`, `/tv status` | What is being downloaded now, how far it is and how long it will take |
 | `/films`, `/tv`, or anything else after them | The forms above |
 

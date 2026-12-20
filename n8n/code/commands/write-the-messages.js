@@ -3,7 +3,8 @@
 // A message holds at most as many lines as LIST_PER_MESSAGE says. Telegram
 // refuses a message of more than 4096 characters, so one that would get longer
 // ends earlier. Each message starts with the heading, and says which part it
-// is when there are several.
+// is when there are several. Each line gets a bullet, except a note, which
+// starts with an empty line.
 // Output: one { text } for each message, in order.
 
 const MAX_LENGTH = 4096;
@@ -20,7 +21,8 @@ const room = MAX_LENGTH - title.length - 20;
 
 const parts = [];
 let length = 0;
-for (const line of lines) {
+for (const item of lines) {
+  const line = item.startsWith('\n') ? item : `• ${item}`;
   // No title is this long. Cutting one is better than losing the whole list.
   const text = line.length > room ? `${line.slice(0, room - 1)}…` : line;
   const part = parts[parts.length - 1];

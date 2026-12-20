@@ -1,9 +1,10 @@
-// Lists the shows in the library, for /tv all and /tv <number>.
+// Lists the shows in the library, for /tv all and /tv <number>, or only says
+// how many there are, for /tv count.
 //
-// Only shows that have an episode file are listed, each with its seasons that
-// do: "S1-S3, S5 (4 of 8)". A season without a number in brackets is complete.
-// The count is of all its episodes, including those that have not aired yet.
-// "all" is sorted by title, the way Sonarr sorts (without "The"). A number
+// Only shows that have an episode file are listed or counted. Each is listed
+// with its seasons that do: "S1-S3, S5 (4 of 8)". A season without a number in
+// brackets is complete. The number is of all its episodes, including those that
+// have not aired yet. "all" is sorted by title, the way Sonarr sorts (without "The"). A number
 // gives the shows with the latest episode first, by the day its file arrived;
 // see "List the films" for what that day is. A show whose files could not be
 // read has no such day. It is not given a place, but named under the list.
@@ -62,9 +63,10 @@ const line = (show) => [name(show), seasons(show)].filter(Boolean).join(': ');
 
 shows.sort(byTitle);
 const none = 'There are no TV shows in the library yet.';
-if (action !== 'latest') {
-  return [{ json: { title: `TV shows in the library: ${shows.length}`, empty: none, lines: shows.map(line) } }];
-}
+const total = `TV shows in the library: ${shows.length}`;
+// No lines, so the number itself is what there is to say.
+if (action === 'count') return [{ json: { title: total, empty: shows.length > 0 ? total : none, lines: [] } }];
+if (action !== 'latest') return [{ json: { title: total, empty: none, lines: shows.map(line) } }];
 
 const unknown = shows.filter((show) => !latest.has(show.id));
 const listed = shows
@@ -72,6 +74,7 @@ const listed = shows
   .sort((a, b) => latest.get(b.id) - latest.get(a.id) || byTitle(a, b))
   .slice(0, count);
 
+// A line that starts with an empty one is a note, and gets no bullet.
 const lines = listed.map(line);
 if (listed.length > 0 && unknown.length > 0) {
   lines.push(

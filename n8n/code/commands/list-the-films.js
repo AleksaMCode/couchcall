@@ -1,7 +1,8 @@
-// Lists the films in the library, for /films all and /films <number>.
+// Lists the films in the library, for /films all and /films <number>, or only
+// says how many there are, for /films count.
 //
-// Only films that have a file are listed, however the file got there. "all" is
-// sorted by title, the way Radarr sorts (without "The"). A number gives the
+// Only films that have a file are listed or counted, however the file got
+// there. "all" is sorted by title, the way Radarr sorts (without "The"). A number gives the
 // latest ones first, by the day their file arrived. A film that was replaced
 // by a better file counts from that day, and an imported library from the day
 // of the import.
@@ -20,17 +21,19 @@ const byTitle = (a, b) =>
   String(a.sortTitle ?? a.title).localeCompare(String(b.sortTitle ?? b.title), 'en', { numeric: true }) ||
   (a.year ?? 0) - (b.year ?? 0);
 
+const none = 'There are no films in the library yet.';
+const total = `Films in the library: ${films.length}`;
+// No lines, so the number itself is what there is to say.
+if (action === 'count') return [{ json: { title: total, empty: films.length > 0 ? total : none, lines: [] } }];
+
 films.sort(action === 'latest' ? (a, b) => time(b) - time(a) || byTitle(a, b) : byTitle);
 const listed = action === 'latest' ? films.slice(0, count) : films;
 
 return [
   {
     json: {
-      title:
-        action === 'latest'
-          ? `Latest films: ${listed.length} of ${films.length}`
-          : `Films in the library: ${films.length}`,
-      empty: 'There are no films in the library yet.',
+      title: action === 'latest' ? `Latest films: ${listed.length} of ${films.length}` : total,
+      empty: none,
       lines: listed.map((film) => (film.year ? `${film.title} (${film.year})` : film.title)),
     },
   },

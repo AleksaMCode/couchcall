@@ -43,12 +43,12 @@ func (h *Handler) commandTable() []commandSpec {
 		{name: CommandHelp, summary: "show this message", run: h.help},
 		{
 			name:    CommandFilms,
-			summary: "list films, as /films all, /films 20 or /films status",
+			summary: "list films, as /films all, /films 20, /films count or /films status",
 			run:     h.library(CommandFilms, "films"),
 		},
 		{
 			name:    CommandTV,
-			summary: "list TV shows, as /tv all, /tv 20 or /tv status",
+			summary: "list TV shows, as /tv all, /tv 20, /tv count or /tv status",
 			run:     h.library(CommandTV, "TV shows"),
 		},
 	}
@@ -109,11 +109,11 @@ func (h *Handler) library(name Command, what string) commandFunc {
 	}
 }
 
-// parseLibraryArgs reads what follows /films or /tv: "all", "status", or how
-// many of the latest items to list. count is 0 unless a number was given.
+// parseLibraryArgs reads what follows /films or /tv: "all", "count", "status", or
+// how many of the latest items to list. count is 0 unless a number was given.
 func parseLibraryArgs(args string) (action string, count int, ok bool) {
 	switch args = strings.ToLower(args); args {
-	case forward.ActionAll, forward.ActionStatus:
+	case forward.ActionAll, forward.ActionCount, forward.ActionStatus:
 		return args, 0, true
 	}
 	n, err := strconv.Atoi(args)
@@ -129,5 +129,6 @@ func libraryUsage(name Command, what string) string {
 	return fmt.Sprintf(`Tell me what to list:
 %[1]s all: all %[2]s in the library, A to Z
 %[1]s 20: the 20 latest downloaded %[2]s (any number works)
+%[1]s count: how many %[2]s are in the library
 %[1]s status: %[2]s that are being downloaded now`, name, what)
 }

@@ -52,6 +52,12 @@ test('a number larger than the library lists everything', async () => {
   assert.equal(out.lines.length, 3);
 });
 
+test('count gives only the number of films with a file', async () => {
+  const { empty, lines } = await films('count');
+  assert.deepEqual({ empty, lines }, { empty: 'Films in the library: 3', lines: [] });
+  assert.equal((await films('count', 0, [{}])).empty, 'There are no films in the library yet.');
+});
+
 test('a library without films gives no lines', async () => {
   assert.deepEqual((await films('all', 0, [{}])).lines, []);
 });
@@ -119,6 +125,12 @@ test('when no files could be read, the reply says so and does not call the libra
   const out = await shows('latest', { count: 5, files: [{ error: 'timeout' }, { error: 'timeout' }] });
   assert.deepEqual(out.lines, []);
   assert.match(out.empty, /^Sonarr did not say when/);
+});
+
+test('count gives only the number of shows with a file', async () => {
+  const { empty, lines } = await shows('count');
+  assert.deepEqual({ empty, lines }, { empty: 'TV shows in the library: 2', lines: [] });
+  assert.equal((await shows('count', { list: [{}] })).empty, 'There are no TV shows in the library yet.');
 });
 
 test('a library without shows gives no lines', async () => {
@@ -211,16 +223,20 @@ const write = async (lines, per_message = 50, title = 'Films in the library: 3')
 const numbered = (count, text = 'Film') => Array.from({ length: count }, (_, index) => `${text} ${index + 1}`);
 
 test('a short list is one message, an empty one says so', async () => {
-  assert.deepEqual(await write(['A', 'B', 'C']), ['Films in the library: 3\n\nA\nB\nC']);
+  assert.deepEqual(await write(['A', 'B', 'C']), ['Films in the library: 3\n\n• A\n• B\n• C']);
   assert.deepEqual(await write([]), ['Nothing here.']);
+});
+
+test('a note under a list has no bullet', async () => {
+  assert.deepEqual(await write(['A', '\nNot sure about:', 'B'], 50, 'Shows'), ['Shows\n\n• A\n\nNot sure about:\n• B']);
 });
 
 test('a long list is split by the number of lines, and loses nothing', async () => {
   const lines = numbered(5);
   assert.deepEqual(await write(lines, 2, 'Films'), [
-    'Films (1/3)\n\nFilm 1\nFilm 2',
-    'Films (2/3)\n\nFilm 3\nFilm 4',
-    'Films (3/3)\n\nFilm 5',
+    'Films (1/3)\n\n• Film 1\n• Film 2',
+    'Films (2/3)\n\n• Film 3\n• Film 4',
+    'Films (3/3)\n\n• Film 5',
   ]);
   assert.equal((await write(numbered(50))).length, 1);
   assert.equal((await write(numbered(51))).length, 2);
@@ -233,7 +249,7 @@ test('no message is too long for Telegram, whatever the setting', async () => {
   for (const text of messages) assert.ok(text.length <= 4096, String(text.length));
   assert.deepEqual(
     messages.flatMap((text) => text.split('\n').slice(2)),
-    lines,
+    lines.map((line) => `• ${line}`),
   );
   const [huge] = await write(['x'.repeat(9000)]);
   assert.ok(huge.length <= 4096 && huge.endsWith('…'));
@@ -289,9 +305,11 @@ test('each command and action is matched by its own rule only', () => {
   for (const [command, action, rule] of [
     ['films', 'all', 'Films list'],
     ['films', 'latest', 'Films list'],
+    ['films', 'count', 'Films list'],
     ['films', 'status', 'Films status'],
     ['tv', 'all', 'TV list'],
     ['tv', 'latest', 'TV list'],
+    ['tv', 'count', 'TV list'],
     ['tv', 'status', 'TV status'],
   ]) {
     assert.deepEqual(matched({ command, action }), [rule], `${command} ${action}`);
