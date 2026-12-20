@@ -4,9 +4,9 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Subtitles\nBazarr calls this workflow for every subtitle it saves (Settings > Subtitles > Custom Post-Processing). When a film or episode has a subtitle in the language to translate from and none in the languages wanted, the subtitle is translated by a model and handed to Bazarr, which saves it next to the video. The chat that asked is told.",
+        "content": "## Subtitles\nBazarr calls this workflow for every subtitle it saves (Settings > Subtitles > Custom Post-Processing). When a film or episode has a subtitle in the language to translate from and none in the languages wanted, the subtitle is translated by a model and handed to Bazarr, which saves it next to the video. The chat that asked is told.\n\nThe `/translate` command starts it too, through **Translation on command**: for a file that is there already, without the wait, and the outcome goes back to the workflow of the command.",
         "height": 860,
-        "width": 6680,
+        "width": 6880,
         "color": 5
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -127,7 +127,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Reads what Bazarr sent after saving a subtitle file.\n//\n// Bazarr calls this workflow for every subtitle it saves, in any language,\n// with the language, the id of the film or episode, and the text of the file.\n// Only a subtitle in the language to translate from is of interest, and only\n// when a language to translate to is set.\n// Output: { kind: 'ignore', why }, or { kind: 'translate', media: 'movie' |\n// 'episode', id, series_id, from, to, stop, wait_seconds, entries, and the\n// addresses to ask about the title and to hand the translation to }.\n\nconst settings = $('Settings').first().json;\nconst message = $('Subtitle from Bazarr').first().json.body ?? {};\n\nconst ignore = (why) => [{ json: { kind: 'ignore', why } }];\nconst code = (value) =>\n  String(value ?? '')\n    .trim()\n    .toLowerCase();\n// A language is named by the two-letter code Bazarr lists subtitles under and\n// takes an uploaded file in. A three-letter code would never match either.\nconst isCode = (value) => /^[a-z]{2}$/.test(value);\n\nconst to = code(settings.translate_to);\nif (to === '') return ignore('no language to translate to is set');\nconst from = code(settings.translate_from) || 'en';\nif (!isCode(to) || !isCode(from) || to === from) return ignore('the language settings cannot be used');\n\n// Bazarr sends \"en\", or with a mark: \"en:hi\" for the hard of hearing and\n// \"en:forced\" for a file that only covers the parts spoken in another\n// language. A forced file is not the whole dialogue.\nconst [language, mark] = code(message.language).split(':');\nif (language !== from) return ignore('not the language to translate from');\nif (mark === 'forced') return ignore('a forced subtitle is not the whole dialogue');\n\nconst id = Number(message.id);\nif (!Number.isSafeInteger(id) || id <= 0) return ignore('no id of a film or episode');\n// An episode comes with the id of its show, a film without.\nconst series = Number(message.series_id);\nconst isEpisode = Number.isSafeInteger(series) && series > 0;\n\n// The entries of the file: the time each is shown at, and its text. A time\n// line starts an entry; the number on the line before it belongs to no text.\nconst TIME = /^\\s*\\d{1,2}:\\d{2}:\\d{2}[,.]\\d{1,3}\\s*-->\\s*\\d{1,2}:\\d{2}:\\d{2}[,.]\\d{1,3}/;\nconst lines = String(message.srt ?? '')\n  .replace(/^﻿/, '')\n  .replace(/\\r\\n?/g, '\\n')\n  .split('\\n');\nconst starts = lines.flatMap((line, index) => (TIME.test(line) ? [index] : []));\nconst entries = starts.map((start, position) => {\n  const last = position + 1 === starts.length;\n  let end = last ? lines.length : starts[position + 1];\n  if (!last && /^\\s*\\d+\\s*$/.test(lines[end - 1])) end -= 1;\n  const text = lines\n    .slice(start + 1, end)\n    .map((line) => line.trim())\n    .filter(Boolean)\n    .join('\\n');\n  return { time: lines[start].trim(), text };\n});\n\n// The languages that make a translation unnecessary: the one to translate to,\n// and those named in the settings.\nconst stop = [\n  ...new Set([\n    to,\n    ...String(settings.skip_if ?? '')\n      .split(',')\n      .map(code)\n      .filter(isCode),\n  ]),\n];\n\nconst minutes = Number(settings.wait_minutes);\nconst wait_seconds = Number.isFinite(minutes) && minutes >= 0 ? Math.max(1, Math.round(minutes * 60)) : 300;\n\nconst base = (url) => String(url ?? '').replace(/\\/+$/, '');\nconst bazarr = base(settings.bazarr_url);\nconst saveAs = `language=${to}&forced=false&hi=false`;\n\nreturn [\n  {\n    json: {\n      kind: 'translate',\n      media: isEpisode ? 'episode' : 'movie',\n      id,\n      series_id: isEpisode ? series : null,\n      from,\n      to,\n      stop,\n      wait_seconds,\n      entries,\n      lookup_url: isEpisode ? `${bazarr}/api/episodes?episodeid[]=${id}` : `${bazarr}/api/movies?radarrid[]=${id}`,\n      show_url: isEpisode ? `${bazarr}/api/series?seriesid[]=${series}` : null,\n      film_url: isEpisode ? null : `${base(settings.radarr_url)}/api/v3/movie/${id}`,\n      upload_url: isEpisode\n        ? `${bazarr}/api/episodes/subtitles?seriesid=${series}&episodeid=${id}&${saveAs}`\n        : `${bazarr}/api/movies/subtitles?radarrid=${id}&${saveAs}`,\n    },\n  },\n];\n"
+        "jsCode": "// Reads what Bazarr sent after saving a subtitle file, or what the /translate\n// command sent about a file that is there already.\n//\n// Bazarr calls this workflow for every subtitle it saves, in any language,\n// with the language, the id of the film or episode, and the text of the file.\n// Only a subtitle in the language to translate from is of interest, and only\n// when a language to translate to is set.\n//\n// A translation on command does not wait for other languages, and only a\n// subtitle in the language to translate to makes it unnecessary.\n// Output: { kind: 'ignore', why }, or { kind: 'translate', media: 'movie' |\n// 'episode', id, series_id, from, to, stop, wait_seconds, entries, on_command,\n// only_download_key, and the addresses to ask about the title and to hand the\n// translation to }. only_download_key is where the /subtitles command notes that\n// nothing is to be translated; a translation on command has none.\n\nconst settings = $('Settings').first().json;\nconst on_command = $('Translation on command').isExecuted;\nconst message =\n  (on_command ? $('Translation on command').first().json : $('Subtitle from Bazarr').first().json.body) ?? {};\n\nconst ignore = (why) => [{ json: { kind: 'ignore', why } }];\nconst code = (value) =>\n  String(value ?? '')\n    .trim()\n    .toLowerCase();\n// A language is named by the two-letter code Bazarr lists subtitles under and\n// takes an uploaded file in. A three-letter code would never match either.\nconst isCode = (value) => /^[a-z]{2}$/.test(value);\n\nconst to = code(settings.translate_to);\nif (to === '') return ignore('no language to translate to is set');\nconst from = code(settings.translate_from) || 'en';\nif (!isCode(to) || !isCode(from) || to === from) return ignore('the language settings cannot be used');\n\n// Bazarr sends \"en\", or with a mark: \"en:hi\" for the hard of hearing and\n// \"en:forced\" for a file that only covers the parts spoken in another\n// language. A forced file is not the whole dialogue.\nconst [language, mark] = code(message.language).split(':');\nif (language !== from) return ignore('not the language to translate from');\nif (mark === 'forced') return ignore('a forced subtitle is not the whole dialogue');\n\nconst id = Number(message.id);\nif (!Number.isSafeInteger(id) || id <= 0) return ignore('no id of a film or episode');\n// An episode comes with the id of its show, a film without.\nconst series = Number(message.series_id);\nconst isEpisode = Number.isSafeInteger(series) && series > 0;\n\n// The entries of the file: the time each is shown at, and its text. A time\n// line starts an entry; the number on the line before it belongs to no text.\nconst TIME = /^\\s*\\d{1,2}:\\d{2}:\\d{2}[,.]\\d{1,3}\\s*-->\\s*\\d{1,2}:\\d{2}:\\d{2}[,.]\\d{1,3}/;\nconst lines = String(message.srt ?? '')\n  .replace(/^﻿/, '')\n  .replace(/\\r\\n?/g, '\\n')\n  .split('\\n');\nconst starts = lines.flatMap((line, index) => (TIME.test(line) ? [index] : []));\nconst entries = starts.map((start, position) => {\n  const last = position + 1 === starts.length;\n  let end = last ? lines.length : starts[position + 1];\n  if (!last && /^\\s*\\d+\\s*$/.test(lines[end - 1])) end -= 1;\n  const text = lines\n    .slice(start + 1, end)\n    .map((line) => line.trim())\n    .filter(Boolean)\n    .join('\\n');\n  return { time: lines[start].trim(), text };\n});\n\n// The languages that make a translation unnecessary: the one to translate to,\n// and those named in the settings.\nconst stop = [\n  ...new Set([\n    to,\n    ...String(on_command ? '' : (settings.skip_if ?? ''))\n      .split(',')\n      .map(code)\n      .filter(isCode),\n  ]),\n];\n\nconst minutes = Number(settings.wait_minutes);\nconst usual = Number.isFinite(minutes) && minutes >= 0 ? Math.max(1, Math.round(minutes * 60)) : 300;\nconst wait_seconds = on_command ? 1 : usual;\n\nconst base = (url) => String(url ?? '').replace(/\\/+$/, '');\nconst bazarr = base(settings.bazarr_url);\nconst saveAs = `language=${to}&forced=false&hi=false`;\n\nreturn [\n  {\n    json: {\n      kind: 'translate',\n      media: isEpisode ? 'episode' : 'movie',\n      id,\n      series_id: isEpisode ? series : null,\n      from,\n      to,\n      stop,\n      wait_seconds,\n      entries,\n      on_command,\n      only_download_key: on_command\n        ? 'couchcall:only-download:none'\n        : `couchcall:only-download:${isEpisode ? 'episode' : 'movie'}:${id}`,\n      lookup_url: isEpisode ? `${bazarr}/api/episodes?episodeid[]=${id}` : `${bazarr}/api/movies?radarrid[]=${id}`,\n      show_url: isEpisode ? `${bazarr}/api/series?seriesid[]=${series}` : null,\n      film_url: isEpisode ? null : `${base(settings.radarr_url)}/api/v3/movie/${id}`,\n      upload_url: isEpisode\n        ? `${bazarr}/api/episodes/subtitles?seriesid=${series}&episodeid=${id}&${saveAs}`\n        : `${bazarr}/api/movies/subtitles?radarrid=${id}&${saveAs}`,\n    },\n  },\n];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -174,7 +174,7 @@
     },
     {
       "parameters": {
-        "amount": "={{ $json.wait_seconds }}",
+        "amount": "={{ $('Read the message').first().json.wait_seconds }}",
         "unit": "seconds"
       },
       "type": "n8n-nodes-base.wait",
@@ -785,7 +785,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Decides which chats get a message about a translation.\n//\n// The request workflow notes, for each film, season or episode, the chats\n// that asked for it. Those chats are told, each once. A title nobody asked\n// the bot for, and a failure before the title is known, go to the first\n// usable chat on the allowlist. With no chat at all, nothing is sent.\n//\n// The message is the text of the step before. The first message of a run\n// comes straight from the lookup of who asked, which carries no text: that\n// one is the text written when the translation was decided.\n// Output: one { chat_id, text } for each chat, or nothing.\n\nconst settings = $('Settings').first().json;\nconst text = $input.first().json.text ?? $('Decide what to do').first().json.text;\n\nconst number = (value) => (Number.isSafeInteger(Number(value)) && Number(value) !== 0 ? Number(value) : null);\n\n// What \"Who asked?\" read from Valkey: for each key the chats noted under it,\n// or nothing. A failed read stops the workflow there, so a message for one\n// chat never goes to another just because the note could not be read.\nconst asked = $('Who asked?').isExecuted\n  ? [\n      ...new Set(\n        $('Who asked?')\n          .all()\n          .flatMap((item) => (Array.isArray(item.json.who) ? item.json.who : []))\n          .map(number)\n          .filter((chat) => chat !== null),\n      ),\n    ]\n  : [];\n\n// The first entry of the allowlist that is a chat id. An entry that is not\n// one is passed over, so a mistake in the list does not silence the rest.\nconst first = String(settings.allowed_chat_ids ?? '')\n  .split(',')\n  .map((id) => number(id.trim()))\n  .find((chat) => chat !== null);\n\nconst chats = asked.length > 0 ? asked : first === undefined ? [] : [first];\nreturn chats.map((chat_id) => ({ json: { chat_id, text } }));\n"
+        "jsCode": "// Decides which chats get a message about a translation.\n//\n// The request workflow notes, for each film, season or episode, the chats\n// that asked for it. Those chats are told, each once. A title nobody asked\n// the bot for, and a failure before the title is known, go to the first\n// usable chat on the allowlist. With no chat at all, nothing is sent.\n//\n// The message is the text of the step before. The first message of a run\n// comes straight from the lookup of who asked, which carries no text: that\n// one is the text written when the translation was decided.\n//\n// After a translation on command no chat is written to from here. The message\n// goes back to the workflow of the command, with the state that comes with it.\n// Output: one { chat_id, text } for each chat, or nothing. On command, one\n// { state, text }.\n\nconst settings = $('Settings').first().json;\nconst text = $input.first().json.text ?? $('Decide what to do').first().json.text;\n\nif ($('Read the message').isExecuted && $('Read the message').first().json.on_command) {\n  return [{ json: { state: $input.first().json.state ?? null, text } }];\n}\n\nconst number = (value) => (Number.isSafeInteger(Number(value)) && Number(value) !== 0 ? Number(value) : null);\n\n// What \"Who asked?\" read from Valkey: for each key the chats noted under it,\n// or nothing. A failed read stops the workflow there, so a message for one\n// chat never goes to another just because the note could not be read.\nconst asked = $('Who asked?').isExecuted\n  ? [\n      ...new Set(\n        $('Who asked?')\n          .all()\n          .flatMap((item) => (Array.isArray(item.json.who) ? item.json.who : []))\n          .map(number)\n          .filter((chat) => chat !== null),\n      ),\n    ]\n  : [];\n\n// The first entry of the allowlist that is a chat id. An entry that is not\n// one is passed over, so a mistake in the list does not silence the rest.\nconst first = String(settings.allowed_chat_ids ?? '')\n  .split(',')\n  .map((id) => number(id.trim()))\n  .find((chat) => chat !== null);\n\nconst chats = asked.length > 0 ? asked : first === undefined ? [] : [first];\nreturn chats.map((chat_id) => ({ json: { chat_id, text } }));\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -810,8 +810,8 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        6380,
-        -260
+        6600,
+        -180
       ],
       "id": "c49d1af5-16a5-4fab-af45-e89176a4c30a",
       "name": "Send message",
@@ -825,7 +825,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Lets the run go on only for a film or episode that was asked for in the chat.\n//\n// Bazarr reports every subtitle it saves, also for films and shows that were\n// in the library before, were added in Radarr or Sonarr by hand, or were\n// searched for in Bazarr itself. The request workflow notes the chats that\n// asked for a film, season or episode, and keeps the note for 30 days. With\n// no note there was no request, and nothing is translated and nothing said.\n// The setting turns this off, so that every subtitle is considered.\n//\n// A request can also decline the translation. \"Translation allowed?\" read\n// what the request noted for each key: \"off\", \"on\", or nothing. For an\n// episode the keys are its season's and its own, in that order, and the one\n// that was noted last in that order decides: a request for the episode\n// itself says more than one for its whole season. \"off\" ends the run here\n// whatever the setting, and nothing is said.\n// Output: what \"Who asked?\" read, or nothing to end the run here.\n\nconst settings = $('Settings').first().json;\nconst notes = $('Who asked?').all();\nconst choices = $input\n  .all()\n  .map((item) => item.json.translate)\n  .filter((choice) => choice === 'on' || choice === 'off');\nif (choices.length > 0 && choices[choices.length - 1] === 'off') return [];\n\nconst off = ['false', '0', 'no', 'off'].includes(\n  String(settings.only_requested ?? '')\n    .trim()\n    .toLowerCase(),\n);\nconst requested = notes.some((item) => Array.isArray(item.json.who) && item.json.who.length > 0);\n\nreturn off || requested ? notes : [];\n"
+        "jsCode": "// Lets the run go on only for a film or episode that was asked for in the chat.\n//\n// Bazarr reports every subtitle it saves, also for films and shows that were\n// in the library before, were added in Radarr or Sonarr by hand, or were\n// searched for in Bazarr itself. The request workflow notes the chats that\n// asked for a film, season or episode, and keeps the note for 30 days. With\n// no note there was no request, and nothing is translated and nothing said.\n// The setting turns this off, so that every subtitle is considered.\n//\n// A request can also decline the translation. \"Translation allowed?\" read\n// what the request noted for each key: \"off\", \"on\", or nothing. For an\n// episode the keys are its season's and its own, in that order, and the one\n// that was noted last in that order decides: a request for the episode\n// itself says more than one for its whole season. \"off\" ends the run here\n// whatever the setting, and nothing is said.\n// A translation on command is itself the request, and always goes on.\n// Output: what \"Who asked?\" read, or nothing to end the run here.\n\nconst settings = $('Settings').first().json;\nconst notes = $('Who asked?').all();\nif ($('Read the message').first().json.on_command) return notes;\nconst choices = $input\n  .all()\n  .map((item) => item.json.translate)\n  .filter((choice) => choice === 'on' || choice === 'off');\nif (choices.length > 0 && choices[choices.length - 1] === 'off') return [];\n\nconst off = ['false', '0', 'no', 'off'].includes(\n  String(settings.only_requested ?? '')\n    .trim()\n    .toLowerCase(),\n);\nconst requested = notes.some((item) => Array.isArray(item.json.who) && item.json.who.length > 0);\n\nreturn off || requested ? notes : [];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -934,6 +934,122 @@
         }
       },
       "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        200
+      ],
+      "id": "2bca7ea8-344b-41e2-97af-067345e6bf51",
+      "name": "Translation on command"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "propertyName": "only_download",
+        "key": "={{ $('Read the message').first().json.only_download_key }}",
+        "keyType": "string",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        770,
+        200
+      ],
+      "id": "2c9f0ef1-d2bd-4e45-8ae9-deb1b5653354",
+      "name": "Was only the download asked for?",
+      "credentials": {
+        "redis": {
+          "id": "couchcallValkey",
+          "name": "Valkey"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b7af0bcd-b599-4ef0-90a1-f980f83ed060",
+              "leftValue": "={{ !$json.only_download }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        990,
+        200
+      ],
+      "id": "5da4eb0c-9f19-4846-9a6c-5b3cef284e35",
+      "name": "May it be translated?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ead90f9c-4b4e-4092-b17c-e486ea2168dd",
+              "leftValue": "={{ $('Read the message').isExecuted && $('Read the message').first().json.on_command === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        6380,
+        -260
+      ],
+      "id": "b66077d9-ad3b-4eae-90aa-6deda28a1cc0",
+      "name": "On command?"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        6600,
+        -340
+      ],
+      "id": "9522bd27-104b-45c2-b689-66867856edbe",
+      "name": "Answer the command"
     }
   ],
   "connections": {
@@ -974,7 +1090,7 @@
       "main": [
         [
           {
-            "node": "Wait for the other languages",
+            "node": "Was only the download asked for?",
             "type": "main",
             "index": 0
           }
@@ -1371,7 +1487,7 @@
       "main": [
         [
           {
-            "node": "Send message",
+            "node": "On command?",
             "type": "main",
             "index": 0
           }
@@ -1383,6 +1499,57 @@
         [
           {
             "node": "Only if it was requested",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Translation on command": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Was only the download asked for?": {
+      "main": [
+        [
+          {
+            "node": "May it be translated?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "May it be translated?": {
+      "main": [
+        [
+          {
+            "node": "Wait for the other languages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On command?": {
+      "main": [
+        [
+          {
+            "node": "Answer the command",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send message",
             "type": "main",
             "index": 0
           }

@@ -8,10 +8,18 @@
 // The message is the text of the step before. The first message of a run
 // comes straight from the lookup of who asked, which carries no text: that
 // one is the text written when the translation was decided.
-// Output: one { chat_id, text } for each chat, or nothing.
+//
+// After a translation on command no chat is written to from here. The message
+// goes back to the workflow of the command, with the state that comes with it.
+// Output: one { chat_id, text } for each chat, or nothing. On command, one
+// { state, text }.
 
 const settings = $('Settings').first().json;
 const text = $input.first().json.text ?? $('Decide what to do').first().json.text;
+
+if ($('Read the message').isExecuted && $('Read the message').first().json.on_command) {
+  return [{ json: { state: $input.first().json.state ?? null, text } }];
+}
 
 const number = (value) => (Number.isSafeInteger(Number(value)) && Number(value) !== 0 ? Number(value) : null);
 
