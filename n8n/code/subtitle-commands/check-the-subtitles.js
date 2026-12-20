@@ -2,7 +2,12 @@
 //
 // Bazarr only says that it accepted a search, and runs it later in its job
 // queue. So its queue is read every quarter of a minute until no search is
-// left in it. Then, and not before, what is still missing was not found.
+// left in it. Then, and not before, what is not there was not found.
+//
+// What was found is read from the subtitle files of the title. A language that
+// is no longer missing is not proof of one: once the cutoff of the language
+// profile is met, Bazarr stops missing the other languages as well. Those are
+// named as no longer needed.
 // Output: { state: 'wait' } to ask again, or { state: 'done', text }.
 
 const found = $('Find the title').first().json;
@@ -31,13 +36,19 @@ if (!Array.isArray(titles)) return done(`I lost contact with Bazarr while it loo
 const same = (a, b) => a.code2 === b.code2 && a.forced === (b.forced === true) && a.hi === (b.hi === true);
 const result = items.map((item) => {
   const title = titles.find((one) => (item.media === 'movie' ? one.radarrId : one.sonarrEpisodeId) === item.id);
-  // A title that is gone from the list has nothing that could be called found.
-  const open = (search) => !title || (title.missing_subtitles ?? []).some((language) => same(search, language));
-  return {
-    short: item.short,
-    found: item.searches.filter((search) => !open(search)).map(({ label }) => label),
-    missing: item.searches.filter(open).map(({ label }) => label),
+  // Only files: a subtitle inside the video was there before the search.
+  const files = (title?.subtitles ?? []).filter((subtitle) => subtitle.path);
+  const state = (search) => {
+    // A title that is gone from the list has nothing that could be called found.
+    if (!title) return 'missing';
+    if (files.some((file) => same(search, file))) return 'found';
+    if ((title.missing_subtitles ?? []).some((language) => same(search, language))) return 'missing';
+    // One for the hearing impaired also ends a search for a normal one, unless
+    // the profile rules it out. Then the language would still be missing.
+    return files.some((file) => same({ ...search, hi: true }, file)) ? 'found' : 'unneeded';
   };
+  const labels = (wanted) => item.searches.filter((search) => state(search) === wanted).map(({ label }) => label);
+  return { short: item.short, found: labels('found'), missing: labels('missing'), unneeded: labels('unneeded') };
 });
 
 const join = (names) => new Intl.ListFormat('en').format(names);
@@ -48,17 +59,25 @@ const why = busy
 
 if (found.media === 'movie' || found.episode !== null) {
   const [only] = result;
-  if (only.missing.length === 0) return done(`Subtitles added for ${found.name}: ${join(only.found)}.`);
-  const start =
-    only.found.length > 0
-      ? `Subtitles added for ${found.name}: ${join(only.found)}. Not found: ${join(only.missing)}.`
-      : `No subtitles found for ${found.name}: ${join(only.missing)}.`;
-  return done(`${start} ${why}`);
+  const parts = [];
+  if (only.found.length > 0) parts.push(`Subtitles added for ${found.name}: ${join(only.found)}.`);
+  else if (only.missing.length === 0) parts.push(`No subtitles were added for ${found.name}.`);
+  if (only.missing.length > 0) {
+    const start = only.found.length > 0 ? 'Not found' : `No subtitles found for ${found.name}`;
+    parts.push(`${start}: ${join(only.missing)}. ${why}`);
+  }
+  if (only.unneeded.length > 0) parts.push(`No longer needed by the language profile: ${join(only.unneeded)}.`);
+  return done(parts.join(' '));
 }
 
 const total = result.reduce((sum, item) => sum + item.found.length, 0);
 const all = total + missing.reduce((sum, item) => sum + item.missing.length, 0);
-if (missing.length === 0) return done(`Subtitles added for ${found.name}: all ${all} that were missing.`);
+const unneeded = result.reduce((sum, item) => sum + item.unneeded.length, 0);
+const note = unneeded > 0 ? `\nNo longer needed by the language profile: ${unneeded}.` : '';
+if (missing.length === 0) {
+  const count = unneeded > 0 ? `${total}` : `all ${all} that were missing`;
+  return done(`Subtitles added for ${found.name}: ${count}.${note}`);
+}
 const shown = missing.slice(0, 30).map((item) => `• ${item.short}: ${join(item.missing)}`);
 if (missing.length > shown.length) shown.push(`and ${missing.length - shown.length} more`);
-return done(`Subtitles added for ${found.name}: ${total} of ${all}. Not found:\n${shown.join('\n')}\n${why}`);
+return done(`Subtitles added for ${found.name}: ${total} of ${all}. Not found:\n${shown.join('\n')}\n${why}${note}`);

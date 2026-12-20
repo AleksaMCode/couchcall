@@ -302,7 +302,10 @@ test('there is one search for each missing subtitle', async () => {
   assert.deepEqual(await urls(ITEM, [{}]), []);
 });
 
-const look = async (missing, { jobs = [], runIndex = 0, found = FILM, search = [{}, {}], items = [ITEM] } = {}) =>
+const look = async (
+  missing,
+  { jobs = [], runIndex = 0, found = FILM, search = [{}, {}], items = [ITEM], subtitles } = {},
+) =>
   (
     await run('check-the-subtitles', {
       runIndex,
@@ -316,6 +319,10 @@ const look = async (missing, { jobs = [], runIndex = 0, found = FILM, search = [
             data: items.map((item) => ({
               [item.media === 'movie' ? 'radarrId' : 'sonarrEpisodeId']: item.id,
               missing_subtitles: missing,
+              // Unless a test says otherwise, what is not missing is there.
+              subtitles:
+                subtitles ??
+                ['en', 'fr'].filter((code2) => !missing.some((one) => one.code2 === code2)).map((code2) => sub(code2)),
             })),
           },
         ],
@@ -346,6 +353,34 @@ test('the outcome says what was found and what was not', async () => {
     /season 2: 2 of 4\. Not found:\n• S02E01: French\n• S02E02: French\n/,
   );
   assert.match((await look([], { found: SEASON, items })).text, /all 4 that were missing/);
+});
+
+test('a language that Bazarr stopped looking for is not called found', async () => {
+  // French meets the cutoff of the profile, so English is not missing any more.
+  assert.equal(
+    (await look([], { subtitles: [sub('fr')] })).text,
+    'Subtitles added for Metropolis (1927): French. No longer needed by the language profile: English.',
+  );
+  assert.match((await look([], { subtitles: [] })).text, /^No subtitles were added .* English and French\.$/);
+  const items = [1, 2].map((id) => ({ ...ITEM, media: 'tv', id, short: `S02E0${id}` }));
+  assert.match(
+    (await look([], { found: SEASON, items, subtitles: [sub('fr')] })).text,
+    /season 2: 2\.\nNo longer needed by the language profile: 2\.$/,
+  );
+});
+
+test('a subtitle inside the video was not added by the search', async () => {
+  const inside = [sub('en', null), sub('fr')];
+  assert.match((await look([miss('en')], { subtitles: inside })).text, /: French\. Not found: English\./);
+});
+
+test('one for the hearing impaired counts as found, unless the profile rules it out', async () => {
+  const subtitles = [sub('en', '/en.hi.srt', { hi: true }), sub('fr')];
+  assert.match((await look([], { subtitles })).text, /: English and French\.$/);
+  assert.match((await look([miss('en')], { subtitles })).text, /Not found: English\./);
+  // A forced one only covers the parts in another language.
+  const forced = [sub('en', '/en.forced.srt', { forced: true }), sub('fr')];
+  assert.match((await look([], { subtitles: forced })).text, /No longer needed .*: English\.$/);
 });
 
 test('a search that Bazarr did not accept is reported at once', async () => {
