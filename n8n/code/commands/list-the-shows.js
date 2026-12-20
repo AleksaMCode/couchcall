@@ -5,7 +5,8 @@
 // The count is of all its episodes, including those that have not aired yet.
 // "all" is sorted by title, the way Sonarr sorts (without "The"). A number
 // gives the shows with the latest episode first, by the day its file arrived;
-// see "List the films" for what that day is.
+// see "List the films" for what that day is. A show whose files could not be
+// read has no such day. It is not given a place, but named under the list.
 // Output: { title, empty, lines }: the heading, what to say when there is
 // nothing to list, and one line for each show.
 
@@ -16,8 +17,8 @@ const shows = $('Get the shows')
   .map((item) => item.json)
   .filter((show) => show?.statistics?.episodeFileCount > 0);
 
-// When the latest file of each show arrived. A show whose files could not be
-// read is placed by the day it was added to Sonarr.
+// When the latest file of each show arrived. The day a show was added to Sonarr
+// says something else, so it does not stand in for one that is missing.
 const latest = new Map();
 if ($('Get their episode files').isExecuted) {
   for (const { json: file } of $('Get their episode files').all()) {
@@ -25,7 +26,6 @@ if ($('Get their episode files').isExecuted) {
     if (arrived > (latest.get(file.seriesId) ?? 0)) latest.set(file.seriesId, arrived);
   }
 }
-const time = (show) => latest.get(show.id) ?? (Date.parse(show.added ?? '') || 0);
 const byTitle = (a, b) =>
   String(a.sortTitle ?? a.title).localeCompare(String(b.sortTitle ?? b.title), 'en', { numeric: true }) ||
   (a.year ?? 0) - (b.year ?? 0);
@@ -58,18 +58,38 @@ const seasons = (show) => {
 // TVDB adds the year to some titles by itself.
 const name = (show) => (show.year && !/\(\d{4}\)\s*$/.test(show.title) ? `${show.title} (${show.year})` : show.title);
 
-shows.sort(action === 'latest' ? (a, b) => time(b) - time(a) || byTitle(a, b) : byTitle);
-const listed = action === 'latest' ? shows.slice(0, count) : shows;
+const line = (show) => [name(show), seasons(show)].filter(Boolean).join(': ');
+
+shows.sort(byTitle);
+const none = 'There are no TV shows in the library yet.';
+if (action !== 'latest') {
+  return [{ json: { title: `TV shows in the library: ${shows.length}`, empty: none, lines: shows.map(line) } }];
+}
+
+const unknown = shows.filter((show) => !latest.has(show.id));
+const listed = shows
+  .filter((show) => latest.has(show.id))
+  .sort((a, b) => latest.get(b.id) - latest.get(a.id) || byTitle(a, b))
+  .slice(0, count);
+
+const lines = listed.map(line);
+if (listed.length > 0 && unknown.length > 0) {
+  lines.push(
+    '\nThis list may be incomplete. Sonarr did not say when the latest episode of these arrived:',
+    ...unknown.map(line),
+  );
+}
 
 return [
   {
     json: {
-      title:
-        action === 'latest'
-          ? `Latest TV shows: ${listed.length} of ${shows.length}`
-          : `TV shows in the library: ${shows.length}`,
-      empty: 'There are no TV shows in the library yet.',
-      lines: listed.map((show) => [name(show), seasons(show)].filter(Boolean).join(': ')),
+      title: `Latest TV shows: ${listed.length} of ${shows.length}`,
+      // Naming the whole library would not help when no day is known at all.
+      empty:
+        shows.length > 0
+          ? 'Sonarr did not say when the episodes of any show arrived, so I cannot tell which are the latest. Try again later.'
+          : none,
+      lines,
     },
   },
 ];

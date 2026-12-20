@@ -100,13 +100,25 @@ test('a number lists the shows whose latest episode arrived last', async () => {
   ];
   const out = await shows('latest', { count: 1, files });
   assert.equal(out.title, 'Latest TV shows: 1 of 2');
-  assert.match(out.lines[0], /^Lantern Keeper/);
+  assert.deepEqual(out.lines, ['Lantern Keeper (2022): S1, S2 (4 of 8), specials']);
 });
 
-test('a show whose files could not be read is placed by the day it was added', async () => {
+test('a show whose files could not be read is named, not placed by another day', async () => {
   const list = [SHOWS[0], { ...SHOWS[1], added: '2026-05-01T10:00:00Z' }];
   const files = [{ seriesId: 1, dateAdded: '2026-03-01T10:00:00Z' }, { error: 'timeout' }];
-  assert.match((await shows('latest', { count: 1, list, files })).lines[0], /^Captain Orbit/);
+  const out = await shows('latest', { count: 1, list, files });
+  assert.equal(out.title, 'Latest TV shows: 1 of 2');
+  assert.deepEqual(out.lines, [
+    'Lantern Keeper (2022): S1, S2 (4 of 8), specials',
+    '\nThis list may be incomplete. Sonarr did not say when the latest episode of these arrived:',
+    'Captain Orbit (2005): S1-S3, S5',
+  ]);
+});
+
+test('when no files could be read, the reply says so and does not call the library empty', async () => {
+  const out = await shows('latest', { count: 5, files: [{ error: 'timeout' }, { error: 'timeout' }] });
+  assert.deepEqual(out.lines, []);
+  assert.match(out.empty, /^Sonarr did not say when/);
 });
 
 test('a library without shows gives no lines', async () => {

@@ -336,7 +336,7 @@ These commands list what is in the library and what is on its way. They use no m
 
 A show is listed with the seasons you have: "Lantern Keeper (2022): S1, S2 (4 of 8)". A season without a number in brackets is complete; the number counts all its episodes, including those that have not aired yet.
 
-The lists come from Radarr and Sonarr, so a file in the library folders that was never imported there (step 8) is missing from them. "Latest" goes by the day a file arrived: a library imported in step 8 has the day of the import, and a film replaced by a better version counts as new. A torrent added to qBittorrent by hand does not show under `status`.
+The lists come from Radarr and Sonarr, so a file in the library folders that was never imported there (step 8) is missing from them. "Latest" goes by the day a file arrived: a library imported in step 8 has the day of the import, and a film replaced by a better version counts as new. If Sonarr does not answer for some shows, `/tv 20` names them under the list instead of guessing their place. A torrent added to qBittorrent by hand does not show under `status`.
 
 "Searching for a release" does not mean that one exists: Radarr and Sonarr accept a request either way. So the bot looks again after `NOTHING_FOUND_MINUTES` (10 by default). If nothing is downloading by then, it writes "Nothing found yet for <title>. Radarr keeps looking, and I'll tell you when a download starts." If a release was found, it says nothing at that point; step 12 sets up the messages about the download itself.
 
