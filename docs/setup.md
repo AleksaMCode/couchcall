@@ -219,6 +219,8 @@ A fourth, `n8n/workflows/commands.json`, answers the `/films` and `/tv` commands
 
 A fifth, `n8n/workflows/subtitles.json`, translates subtitles with a model. It is optional and is set up in step 14.
 
+A sixth, `n8n/workflows/subtitle-commands.json`, answers the `/subtitles` and `/translate` commands. It is optional too, and is set up at the end of step 14, because it needs the fifth.
+
 1. Open n8n and create the owner account. It exists only on this server.
 2. Create an API key at [openrouter.ai](https://openrouter.ai/) and add a little credit. Each request costs a fraction of a cent with the default model.
 3. In n8n, create these six credentials. **The names must match exactly**: the workflow finds its credentials by name when it is imported.
@@ -335,6 +337,8 @@ These commands list what is in the library and what is on its way. They use no m
 | `/films status`, `/tv status` | What is being downloaded now, how far it is and how long it will take |
 | `/films`, `/tv`, or anything else after them | The forms above |
 
+Two more commands, `/subtitles` and `/translate`, work on the subtitles of a title in the library. Step 14 sets them up.
+
 A show is listed with the seasons you have: "Lantern Keeper (2022): S1, S2 (4 of 8)". A season without a number in brackets is complete; the number counts all its episodes, including those that have not aired yet.
 
 The lists come from Radarr and Sonarr, so a file in the library folders that was never imported there (step 8) is missing from them. "Latest" goes by the day a file arrived: a library imported in step 8 has the day of the import, and a film replaced by a better version counts as new. If Sonarr does not answer for some shows, `/tv 20` names them under the list instead of guessing their place. A torrent added to qBittorrent by hand does not show under `status`.
@@ -421,7 +425,7 @@ If something goes wrong:
 
 Bazarr downloads subtitles for the films and episodes that Radarr and Sonarr hold. It saves each one next to its video file, named after it with the language code added, for example `Metropolis (1927).fr.srt`. Your media server picks such a file up by itself.
 
-It needs the finished file, so it starts when Radarr or Sonarr has imported a download. If no subtitle exists yet, it looks again later. The bot is not involved and says nothing about subtitles. Step 14 adds a translation by a model for when your language is missing, and that one is reported in the chat.
+It needs the finished file, so it starts when Radarr or Sonarr has imported a download. If no subtitle exists yet, it looks again later. The bot is not involved and says nothing about subtitles. Step 14 adds a translation by a model for when your language is missing, and commands to look for subtitles or translate them on request; those are reported in the chat.
 
 The setup below gets two subtitles for everything: English, and one other language of your choice. Choose any language Bazarr offers; the example uses French. The language code in the file name is the two-letter code of the language, here `.en.srt` and `.fr.srt`.
 
@@ -582,6 +586,42 @@ If something goes wrong:
 - **"Bazarr did not save the file."** The workflow asks Bazarr for ten minutes whether the file is there. **System > Logs** in Bazarr says what happened to the upload.
 - **The translation is in the wrong script or variant.** Say which one you want in `SUBTITLE_TRANSLATE_NOTE`.
 - **Letters with accents are wrong in the translation.** The English file was not saved as UTF-8. Check **Encode Subtitles To UTF-8** from step 13.
+
+### Subtitles on command
+
+Two commands work on what is already in the library. They are kept apart on purpose: one only downloads, the other only translates.
+
+| Command | What it does |
+| --- | --- |
+| `/subtitles Metropolis` | Bazarr looks at once for the subtitles that are missing, in the languages of its profile. Nothing is translated |
+| `/translate Metropolis` | The English subtitle is translated with the model of this step. Nothing is downloaded, and without an English subtitle the command fails |
+
+For a show, name a season or an episode: `/translate Lantern Keeper season 2` or `/subtitles Lantern Keeper S02E03`. The title can be written in English or Serbian. If a film and a show share it, the bot asks which one is meant; add the word "film" or "show", or the year.
+
+1. Do steps 2 to 4 above, also if you only want `/subtitles`: the command needs the `Bazarr API key` credential, and its workflow cannot be published without the subtitles workflow. For `/subtitles` alone, leave `SUBTITLE_TRANSLATE_TO` empty. The automatic translation needs steps 5 and 6 as well; the commands do not.
+2. Import and publish the workflow, after `couchcallSubtitles` has been published:
+
+   ```bash
+   docker compose exec n8n n8n import:workflow --input=/workflows/subtitle-commands.json
+   docker compose exec n8n n8n publish:workflow --id=couchcallSubtitleCommands
+   ```
+
+   n8n needs about a minute before a published workflow answers. Until then the bot says "Couchcall is unavailable right now."
+3. Test it: send `/subtitles` with a film you have. The bot says what it looks for, and then what was found.
+
+Things to know:
+
+- **`/translate` needs the English subtitle as a file of its own.** One that is only inside the video file is not used, and the reply says so.
+- **`/translate` does not look at `SUBTITLE_TRANSLATE_SKIP_IF`**, and a request that declined the translation does not stop it: the command is the newer wish. It does stop when there already is a subtitle in the language to translate to.
+- **What `/subtitles` fetches is not translated**, not even for a title whose request allowed it. This holds for at least an hour after the command. Send `/translate` if you want it.
+- **`/subtitles` uses the daily limit of your subtitle provider.** A search that finds nothing can also mean that the limit was reached.
+- **A season is translated one episode at a time**, with one message at the start and one at the end.
+- **A title without a language profile in Bazarr has its subtitles turned off** (see "Requests without subtitles"), and `/subtitles` leaves it that way.
+
+If something goes wrong:
+
+- **"I'm already translating…", but nothing is.** The earlier command broke off. Its mark expires by itself, after an hour or more for a season. To remove the marks at once: `docker compose exec valkey sh -c "valkey-cli --scan --pattern 'couchcall:subtitle-command:*' | xargs -r valkey-cli del"`.
+- **"Cannot publish workflow: … references workflow couchcallSubtitles".** Import and publish `subtitles.json` first.
 
 ## 15. Do not block boot when the drive is missing (recommended)
 
