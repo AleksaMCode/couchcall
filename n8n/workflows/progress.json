@@ -116,7 +116,7 @@
                 ]
               },
               "paginationCompleteWhen": "other",
-              "completeExpression": "={{ !Array.isArray($response.body.records) || $response.body.records.length < 200 }}",
+              "completeExpression": "={{ !Array.isArray($response.body.records) || $response.body.records.length < 200 || $response.body.page * $response.body.pageSize >= $response.body.totalRecords }}",
               "limitPagesFetched": true,
               "maxRequests": 50
             }
@@ -158,7 +158,7 @@
                 ]
               },
               "paginationCompleteWhen": "other",
-              "completeExpression": "={{ !Array.isArray($response.body.records) || $response.body.records.length < 200 }}",
+              "completeExpression": "={{ !Array.isArray($response.body.records) || $response.body.records.length < 200 || $response.body.page * $response.body.pageSize >= $response.body.totalRecords }}",
               "limitPagesFetched": true,
               "maxRequests": 50
             }
