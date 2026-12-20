@@ -46,4 +46,4 @@ The first release: a self-hosted Telegram bot that turns a message like "get me 
 - A whole show cannot be requested at once, only a season or an episode.
 - `/translate` needs the English subtitle as a file of its own. One inside the video file is not used.
 
-[1.0.0]: https://github.com/AleksaMCode/couchcall/releases/tag/v1.0.0
+[1.0.0]: https://github.com/AleksaMCode/couchcall/releases/tag/1.0.0
