@@ -51,7 +51,7 @@
             {
               "id": "48ea4850-c281-4de6-a121-49f69158cc07",
               "name": "stalled_minutes",
-              "value": "={{ Number($env.DOWNLOAD_STALLED_MINUTES) }}",
+              "value": "={{ Number.isFinite(Number($env.DOWNLOAD_STALLED_MINUTES)) ? Number($env.DOWNLOAD_STALLED_MINUTES) : 15 }}",
               "type": "number"
             },
             {

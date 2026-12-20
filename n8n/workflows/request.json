@@ -195,19 +195,19 @@
             {
               "id": "5c22c651-bb4a-58b3-a782-11f7198c6794",
               "name": "valkey_port",
-              "value": "={{ Number($env.VALKEY_PORT) }}",
+              "value": "={{ Number.isFinite(Number($env.VALKEY_PORT)) ? Number($env.VALKEY_PORT) : 6379 }}",
               "type": "number"
             },
             {
               "id": "6d45497e-9082-58f7-a842-a2a466ae8ba2",
               "name": "lock_ttl",
-              "value": "={{ Number($env.LOCK_TTL_SECONDS) }}",
+              "value": "={{ Number($env.LOCK_TTL_SECONDS) >= 1 ? Math.floor(Number($env.LOCK_TTL_SECONDS)) : 3600 }}",
               "type": "number"
             },
             {
               "id": "25ad58c6-dfc9-4eff-bf46-4b0787a807dd",
               "name": "nothing_found_minutes",
-              "value": "={{ Number($env.NOTHING_FOUND_MINUTES) }}",
+              "value": "={{ Number.isFinite(Number($env.NOTHING_FOUND_MINUTES)) ? Number($env.NOTHING_FOUND_MINUTES) : 10 }}",
               "type": "number"
             },
             {
@@ -225,13 +225,13 @@
             {
               "id": "2b410855-bf3d-4501-807e-37e7b1a27f0c",
               "name": "min_free_gb_film",
-              "value": "={{ Number($env.MIN_FREE_GB_FILM) }}",
+              "value": "={{ Number.isFinite(Number($env.MIN_FREE_GB_FILM)) ? Number($env.MIN_FREE_GB_FILM) : 30 }}",
               "type": "number"
             },
             {
               "id": "edba56cf-4c93-46ba-adfb-e1324f276392",
               "name": "min_free_gb_show",
-              "value": "={{ Number($env.MIN_FREE_GB_SHOW) }}",
+              "value": "={{ Number.isFinite(Number($env.MIN_FREE_GB_SHOW)) ? Number($env.MIN_FREE_GB_SHOW) : 60 }}",
               "type": "number"
             }
           ]
