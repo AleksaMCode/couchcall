@@ -147,3 +147,24 @@ func TestDefaultBackoffDoubles(t *testing.T) {
 		}
 	}
 }
+
+func TestForwardCommandSendsPayloadAndSecret(t *testing.T) {
+	var body, secret string
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		secret = r.Header.Get(SecretHeader)
+		raw, _ := io.ReadAll(r.Body)
+		body = string(raw)
+	}))
+	defer srv.Close()
+
+	cmd := Command{ChatID: 123, MessageID: 42, Name: "films", Action: ActionLatest, Count: 20}
+	if err := newClient(srv).ForwardCommand(context.Background(), cmd); err != nil {
+		t.Fatalf("ForwardCommand: %v", err)
+	}
+	if want := `{"chat_id":123,"message_id":42,"command":"films","action":"latest","count":20}`; body != want {
+		t.Errorf("payload = %s, want %s", body, want)
+	}
+	if secret != "s3cret" {
+		t.Errorf("secret header = %q", secret)
+	}
+}

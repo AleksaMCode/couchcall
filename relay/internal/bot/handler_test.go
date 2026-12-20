@@ -12,8 +12,9 @@ import (
 )
 
 type fakeForwarder struct {
-	got []forward.Message
-	err error
+	got      []forward.Message
+	commands []forward.Command
+	err      error
 }
 
 func (f *fakeForwarder) Forward(_ context.Context, msg forward.Message) error {
@@ -21,9 +22,14 @@ func (f *fakeForwarder) Forward(_ context.Context, msg forward.Message) error {
 	return f.err
 }
 
-func newHandler(fwd Forwarder) (*Handler, *bytes.Buffer) {
+func (f *fakeForwarder) ForwardCommand(_ context.Context, cmd forward.Command) error {
+	f.commands = append(f.commands, cmd)
+	return f.err
+}
+
+func newHandler(fwd *fakeForwarder) (*Handler, *bytes.Buffer) {
 	var logs bytes.Buffer
-	return NewHandler([]int64{100}, fwd, slog.New(slog.NewTextHandler(&logs, nil))), &logs
+	return NewHandler([]int64{100}, fwd, fwd, slog.New(slog.NewTextHandler(&logs, nil))), &logs
 }
 
 func TestHandleForwardsAllowedMessage(t *testing.T) {
@@ -63,7 +69,7 @@ func TestHandleIgnoresOtherChatsAndLogsTheID(t *testing.T) {
 
 func TestHandleWithEmptyAllowlistIgnoresEveryone(t *testing.T) {
 	fwd := &fakeForwarder{}
-	h := NewHandler(nil, fwd, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
+	h := NewHandler(nil, fwd, fwd, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
 
 	if reply := h.Handle(context.Background(), Incoming{ChatID: 100, Text: "hello"}); reply != "" {
 		t.Errorf("reply = %q, want silence", reply)
@@ -168,5 +174,75 @@ func TestHandleIgnoresBlankText(t *testing.T) {
 	}
 	if len(fwd.got) != 0 {
 		t.Errorf("forwarded %+v, want nothing", fwd.got)
+	}
+}
+
+func TestLibraryCommandsAreForwarded(t *testing.T) {
+	tests := []struct {
+		text string
+		want forward.Command
+	}{
+		{"/films all", forward.Command{Name: "films", Action: "all"}},
+		{"/films 20", forward.Command{Name: "films", Action: "latest", Count: 20}},
+		{"/films status", forward.Command{Name: "films", Action: "status"}},
+		{"/tv all", forward.Command{Name: "tv", Action: "all"}},
+		{"/tv 1", forward.Command{Name: "tv", Action: "latest", Count: 1}},
+		{"/TV@couchcall_bot  Status ", forward.Command{Name: "tv", Action: "status"}},
+	}
+	for _, tt := range tests {
+		fwd := &fakeForwarder{}
+		h, _ := newHandler(fwd)
+
+		// n8n sends the list, so the relay itself stays silent.
+		if reply := h.Handle(context.Background(), Incoming{ChatID: 100, MessageID: 7, Text: tt.text}); reply != "" {
+			t.Errorf("%s: reply = %q, want silence", tt.text, reply)
+		}
+		tt.want.ChatID, tt.want.MessageID = 100, 7
+		if len(fwd.commands) != 1 || fwd.commands[0] != tt.want {
+			t.Errorf("%s: forwarded %+v, want %+v", tt.text, fwd.commands, tt.want)
+		}
+		if len(fwd.got) != 0 {
+			t.Errorf("%s: forwarded as a request: %+v", tt.text, fwd.got)
+		}
+	}
+}
+
+func TestLibraryCommandsExplainTheirForms(t *testing.T) {
+	for _, name := range []string{"/films", "/tv"} {
+		for _, args := range []string{"", " 0", " -3", " 2.5", " abc", " all now", " 99999999999999999999"} {
+			fwd := &fakeForwarder{}
+			h, _ := newHandler(fwd)
+
+			reply := h.Handle(context.Background(), Incoming{ChatID: 100, Text: name + args})
+
+			for _, form := range []string{name + " all:", name + " 20:", name + " status:"} {
+				if !strings.Contains(reply, form) {
+					t.Errorf("%s%s: reply %q does not name %q", name, args, reply, form)
+				}
+			}
+			if len(fwd.commands)+len(fwd.got) != 0 {
+				t.Errorf("%s%s: was forwarded", name, args)
+			}
+		}
+	}
+}
+
+func TestLibraryCommandsFromOtherChatsAreIgnored(t *testing.T) {
+	fwd := &fakeForwarder{}
+	h, _ := newHandler(fwd)
+
+	if reply := h.Handle(context.Background(), Incoming{ChatID: 999, Text: "/films all"}); reply != "" {
+		t.Errorf("reply = %q, want silence", reply)
+	}
+	if len(fwd.commands) != 0 {
+		t.Errorf("forwarded %+v, want nothing", fwd.commands)
+	}
+}
+
+func TestLibraryCommandReportsWhenForwardingFails(t *testing.T) {
+	h, _ := newHandler(&fakeForwarder{err: errors.New("n8n is down")})
+
+	if reply := h.Handle(context.Background(), Incoming{ChatID: 100, Text: "/tv all"}); reply != ReplyUnavailable {
+		t.Errorf("reply = %q, want %q", reply, ReplyUnavailable)
 	}
 }

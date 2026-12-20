@@ -31,11 +31,17 @@ type Forwarder interface {
 	Forward(ctx context.Context, msg forward.Message) error
 }
 
-// Handler applies the allowlist, answers commands, and forwards every other
+// CommandForwarder delivers a command to n8n.
+type CommandForwarder interface {
+	ForwardCommand(ctx context.Context, cmd forward.Command) error
+}
+
+// Handler applies the allowlist, runs commands, and forwards every other
 // accepted message.
 type Handler struct {
 	allowed map[int64]struct{}
 	fwd     Forwarder
+	cmd     CommandForwarder
 	log     *slog.Logger
 
 	// commands is the command table in display order; byName indexes it.
@@ -44,12 +50,13 @@ type Handler struct {
 }
 
 // NewHandler returns a Handler that accepts messages only from allowedChatIDs.
-func NewHandler(allowedChatIDs []int64, fwd Forwarder, log *slog.Logger) *Handler {
+// Requests go to fwd, and the commands that n8n answers go to cmd.
+func NewHandler(allowedChatIDs []int64, fwd Forwarder, cmd CommandForwarder, log *slog.Logger) *Handler {
 	allowed := make(map[int64]struct{}, len(allowedChatIDs))
 	for _, id := range allowedChatIDs {
 		allowed[id] = struct{}{}
 	}
-	h := &Handler{allowed: allowed, fwd: fwd, log: log}
+	h := &Handler{allowed: allowed, fwd: fwd, cmd: cmd, log: log}
 	h.commands = h.commandTable()
 	h.byName = make(map[Command]commandFunc, len(h.commands))
 	for _, spec := range h.commands {
@@ -73,7 +80,7 @@ func (h *Handler) Handle(ctx context.Context, in Incoming) string {
 		return ""
 	}
 
-	// Commands are answered here and never reach n8n.
+	// Commands never reach the workflow that handles requests.
 	if cmd, args, ok := parseCommand(text); ok {
 		run, known := h.byName[cmd]
 		if !known {

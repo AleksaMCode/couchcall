@@ -34,7 +34,12 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	handler := bot.NewHandler(cfg.AllowedChatIDs, forward.New(cfg.WebhookURL, cfg.WebhookSecret), log)
+	handler := bot.NewHandler(
+		cfg.AllowedChatIDs,
+		forward.New(cfg.WebhookURL, cfg.WebhookSecret),
+		forward.New(cfg.CommandsWebhookURL, cfg.WebhookSecret),
+		log,
+	)
 	if err := bot.Run(ctx, cfg.TelegramToken, handler, log); err != nil {
 		log.Error("relay stopped", "error", err)
 		os.Exit(1)

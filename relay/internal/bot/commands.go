@@ -2,12 +2,16 @@ package bot
 
 import (
 	"context"
+	"fmt"
+	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/AleksaMCode/couchcall/relay/internal/forward"
 )
 
-// Command is a slash command that the relay answers itself. Commands are
-// never forwarded to n8n.
+// Command is a slash command. The relay answers it itself, or checks it and
+// passes it to the commands workflow in n8n, which then answers.
 type Command string
 
 // The known commands. To add one: declare it here, write its function, and
@@ -15,6 +19,8 @@ type Command string
 const (
 	CommandStart Command = "/start"
 	CommandHelp  Command = "/help"
+	CommandFilms Command = "/films"
+	CommandTV    Command = "/tv"
 )
 
 // commandFunc runs a command and returns the reply for the chat. args is the
@@ -35,6 +41,16 @@ func (h *Handler) commandTable() []commandSpec {
 	return []commandSpec{
 		{name: CommandStart, run: h.help},
 		{name: CommandHelp, summary: "show this message", run: h.help},
+		{
+			name:    CommandFilms,
+			summary: "list films, as /films all, /films 20 or /films status",
+			run:     h.library(CommandFilms, "films"),
+		},
+		{
+			name:    CommandTV,
+			summary: "list TV shows, as /tv all, /tv 20 or /tv status",
+			run:     h.library(CommandTV, "TV shows"),
+		},
 	}
 }
 
@@ -66,4 +82,52 @@ func parseCommand(text string) (cmd Command, args string, ok bool) {
 	}
 	name, _, _ = strings.Cut(name, "@")
 	return Command(strings.ToLower(name)), args, true
+}
+
+// library returns the function of a command that lists what is in the library
+// or being downloaded. what names the items in the replies. A valid command
+// goes to n8n, which sends the list; the relay itself then says nothing.
+func (h *Handler) library(name Command, what string) commandFunc {
+	return func(ctx context.Context, in Incoming, args string) string {
+		action, count, ok := parseLibraryArgs(args)
+		if !ok {
+			return libraryUsage(name, what)
+		}
+		cmd := forward.Command{
+			ChatID:    in.ChatID,
+			MessageID: in.MessageID,
+			Name:      strings.TrimPrefix(string(name), "/"),
+			Action:    action,
+			Count:     count,
+		}
+		if err := h.cmd.ForwardCommand(ctx, cmd); err != nil {
+			h.log.Error("could not forward command", "chat_id", in.ChatID, "command", string(name), "error", err)
+			return ReplyUnavailable
+		}
+		h.log.Info("forwarded command", "chat_id", in.ChatID, "command", string(name), "action", action)
+		return ""
+	}
+}
+
+// parseLibraryArgs reads what follows /films or /tv: "all", "status", or how
+// many of the latest items to list. count is 0 unless a number was given.
+func parseLibraryArgs(args string) (action string, count int, ok bool) {
+	switch args = strings.ToLower(args); args {
+	case forward.ActionAll, forward.ActionStatus:
+		return args, 0, true
+	}
+	n, err := strconv.Atoi(args)
+	if err != nil || n < 1 {
+		return "", 0, false
+	}
+	return forward.ActionLatest, n, true
+}
+
+// libraryUsage is the answer to a library command that is incomplete or not
+// understood: the forms that work.
+func libraryUsage(name Command, what string) string {
+	return fmt.Sprintf(`Tell me what to list:
+%[1]s all: all %[2]s in the library, A to Z
+%[1]s 20: the 20 latest downloaded %[2]s (any number works)
+%[1]s status: %[2]s that are being downloaded now`, name, what)
 }

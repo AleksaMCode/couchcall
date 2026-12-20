@@ -13,8 +13,11 @@ import (
 type Config struct {
 	TelegramToken  string
 	AllowedChatIDs []int64
-	WebhookURL     string
-	WebhookSecret  string
+	// WebhookURL receives requests, CommandsWebhookURL the commands that n8n
+	// answers. Both check the same secret.
+	WebhookURL         string
+	CommandsWebhookURL string
+	WebhookSecret      string
 }
 
 // Load reads the configuration through getenv (os.Getenv in production).
@@ -23,9 +26,10 @@ func Load(getenv func(string) string) (Config, error) {
 	var problems []string
 
 	cfg := Config{
-		TelegramToken: strings.TrimSpace(getenv("TELEGRAM_TOKEN")),
-		WebhookURL:    strings.TrimSpace(getenv("N8N_WEBHOOK_URL")),
-		WebhookSecret: strings.TrimSpace(getenv("N8N_WEBHOOK_SECRET")),
+		TelegramToken:      strings.TrimSpace(getenv("TELEGRAM_TOKEN")),
+		WebhookURL:         strings.TrimSpace(getenv("N8N_WEBHOOK_URL")),
+		CommandsWebhookURL: strings.TrimSpace(getenv("N8N_COMMANDS_WEBHOOK_URL")),
+		WebhookSecret:      strings.TrimSpace(getenv("N8N_WEBHOOK_SECRET")),
 	}
 
 	if cfg.TelegramToken == "" {
@@ -34,10 +38,15 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.WebhookSecret == "" {
 		problems = append(problems, "N8N_WEBHOOK_SECRET is not set")
 	}
-	if cfg.WebhookURL == "" {
-		problems = append(problems, "N8N_WEBHOOK_URL is not set")
-	} else if u, err := url.Parse(cfg.WebhookURL); err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
-		problems = append(problems, "N8N_WEBHOOK_URL must be an http or https URL")
+	for _, hook := range []struct{ name, value string }{
+		{"N8N_WEBHOOK_URL", cfg.WebhookURL},
+		{"N8N_COMMANDS_WEBHOOK_URL", cfg.CommandsWebhookURL},
+	} {
+		if hook.value == "" {
+			problems = append(problems, hook.name+" is not set")
+		} else if !isHTTPURL(hook.value) {
+			problems = append(problems, hook.name+" must be an http or https URL")
+		}
 	}
 
 	ids, err := parseChatIDs(getenv("ALLOWED_CHAT_IDS"))
@@ -50,6 +59,11 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, errors.New(strings.Join(problems, "; "))
 	}
 	return cfg, nil
+}
+
+func isHTTPURL(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && u.Host != "" && (u.Scheme == "http" || u.Scheme == "https")
 }
 
 // parseChatIDs turns "123, -456" into IDs. An empty value is valid and means
