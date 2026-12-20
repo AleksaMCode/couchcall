@@ -43,6 +43,16 @@ type Command struct {
 	Count int `json:"count"`
 }
 
+// TitleCommand is the JSON body sent to the workflow of the commands that are
+// about one title, such as /subtitles. The answer goes to ChatID.
+type TitleCommand struct {
+	ChatID    int64  `json:"chat_id"`
+	MessageID int    `json:"message_id"`
+	Name      string `json:"command"`
+	// Text is what follows the command: the title, in the user's own words.
+	Text string `json:"text"`
+}
+
 // ErrRejected means n8n answered with a client error (wrong secret, unknown
 // webhook path, inactive workflow). Sending the same request again cannot
 // help, so it is not retried.
@@ -82,6 +92,11 @@ func (c *Client) Forward(ctx context.Context, msg Message) error {
 
 // ForwardCommand posts cmd. See send for how failures are handled.
 func (c *Client) ForwardCommand(ctx context.Context, cmd Command) error {
+	return c.send(ctx, cmd)
+}
+
+// ForwardTitleCommand posts cmd. See send for how failures are handled.
+func (c *Client) ForwardTitleCommand(ctx context.Context, cmd TitleCommand) error {
 	return c.send(ctx, cmd)
 }
 

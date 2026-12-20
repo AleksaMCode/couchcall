@@ -14,6 +14,7 @@ import (
 type fakeForwarder struct {
 	got      []forward.Message
 	commands []forward.Command
+	titles   []forward.TitleCommand
 	err      error
 }
 
@@ -27,9 +28,14 @@ func (f *fakeForwarder) ForwardCommand(_ context.Context, cmd forward.Command) e
 	return f.err
 }
 
+func (f *fakeForwarder) ForwardTitleCommand(_ context.Context, cmd forward.TitleCommand) error {
+	f.titles = append(f.titles, cmd)
+	return f.err
+}
+
 func newHandler(fwd *fakeForwarder) (*Handler, *bytes.Buffer) {
 	var logs bytes.Buffer
-	return NewHandler([]int64{100}, fwd, fwd, slog.New(slog.NewTextHandler(&logs, nil))), &logs
+	return NewHandler([]int64{100}, fwd, fwd, fwd, slog.New(slog.NewTextHandler(&logs, nil))), &logs
 }
 
 func TestHandleForwardsAllowedMessage(t *testing.T) {
@@ -69,7 +75,7 @@ func TestHandleIgnoresOtherChatsAndLogsTheID(t *testing.T) {
 
 func TestHandleWithEmptyAllowlistIgnoresEveryone(t *testing.T) {
 	fwd := &fakeForwarder{}
-	h := NewHandler(nil, fwd, fwd, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
+	h := NewHandler(nil, fwd, fwd, fwd, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
 
 	if reply := h.Handle(context.Background(), Incoming{ChatID: 100, Text: "hello"}); reply != "" {
 		t.Errorf("reply = %q, want silence", reply)
@@ -245,6 +251,52 @@ func TestLibraryCommandReportsWhenForwardingFails(t *testing.T) {
 	h, _ := newHandler(&fakeForwarder{err: errors.New("n8n is down")})
 
 	if reply := h.Handle(context.Background(), Incoming{ChatID: 100, Text: "/tv all"}); reply != ReplyUnavailable {
+		t.Errorf("reply = %q, want %q", reply, ReplyUnavailable)
+	}
+}
+
+func TestTitleCommandsAreForwarded(t *testing.T) {
+	for text, want := range map[string]forward.TitleCommand{
+		"/subtitles  Metropolis ":                        {Name: "subtitles", Text: "Metropolis"},
+		"/Translate@couchcall_bot Lantern Keeper S02E03": {Name: "translate", Text: "Lantern Keeper S02E03"},
+	} {
+		fwd := &fakeForwarder{}
+		h, _ := newHandler(fwd)
+
+		reply := h.Handle(context.Background(), Incoming{ChatID: 100, MessageID: 7, Text: text})
+		if reply != ReplyAccepted {
+			t.Errorf("%s: reply = %q, want %q", text, reply, ReplyAccepted)
+		}
+		want.ChatID, want.MessageID = 100, 7
+		if len(fwd.titles) != 1 || fwd.titles[0] != want {
+			t.Errorf("%s: forwarded %+v, want %+v", text, fwd.titles, want)
+		}
+		if len(fwd.got)+len(fwd.commands) != 0 {
+			t.Errorf("%s: was also forwarded as something else", text)
+		}
+	}
+}
+
+func TestTitleCommandsNeedATitle(t *testing.T) {
+	for _, name := range []string{"/subtitles", "/translate"} {
+		fwd := &fakeForwarder{}
+		h, _ := newHandler(fwd)
+
+		reply := h.Handle(context.Background(), Incoming{ChatID: 100, Text: name + "  "})
+		if !strings.Contains(reply, name+" Metropolis:") {
+			t.Errorf("%s: reply %q does not show an example", name, reply)
+		}
+		if len(fwd.titles) != 0 {
+			t.Errorf("%s: was forwarded", name)
+		}
+	}
+}
+
+func TestTitleCommandReportsWhenForwardingFails(t *testing.T) {
+	h, _ := newHandler(&fakeForwarder{err: errors.New("n8n is down")})
+
+	reply := h.Handle(context.Background(), Incoming{ChatID: 100, Text: "/translate Metropolis"})
+	if reply != ReplyUnavailable {
 		t.Errorf("reply = %q, want %q", reply, ReplyUnavailable)
 	}
 }

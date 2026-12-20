@@ -13,11 +13,13 @@ import (
 type Config struct {
 	TelegramToken  string
 	AllowedChatIDs []int64
-	// WebhookURL receives requests, CommandsWebhookURL the commands that n8n
-	// answers. Both check the same secret.
-	WebhookURL         string
-	CommandsWebhookURL string
-	WebhookSecret      string
+	// WebhookURL receives requests, CommandsWebhookURL the commands that list
+	// something, and SubtitlesWebhookURL those about the subtitles of a title.
+	// All check the same secret.
+	WebhookURL          string
+	CommandsWebhookURL  string
+	SubtitlesWebhookURL string
+	WebhookSecret       string
 }
 
 // Load reads the configuration through getenv (os.Getenv in production).
@@ -26,10 +28,11 @@ func Load(getenv func(string) string) (Config, error) {
 	var problems []string
 
 	cfg := Config{
-		TelegramToken:      strings.TrimSpace(getenv("TELEGRAM_TOKEN")),
-		WebhookURL:         strings.TrimSpace(getenv("N8N_WEBHOOK_URL")),
-		CommandsWebhookURL: strings.TrimSpace(getenv("N8N_COMMANDS_WEBHOOK_URL")),
-		WebhookSecret:      strings.TrimSpace(getenv("N8N_WEBHOOK_SECRET")),
+		TelegramToken:       strings.TrimSpace(getenv("TELEGRAM_TOKEN")),
+		WebhookURL:          strings.TrimSpace(getenv("N8N_WEBHOOK_URL")),
+		CommandsWebhookURL:  strings.TrimSpace(getenv("N8N_COMMANDS_WEBHOOK_URL")),
+		SubtitlesWebhookURL: strings.TrimSpace(getenv("N8N_SUBTITLES_WEBHOOK_URL")),
+		WebhookSecret:       strings.TrimSpace(getenv("N8N_WEBHOOK_SECRET")),
 	}
 
 	if cfg.TelegramToken == "" {
@@ -41,6 +44,7 @@ func Load(getenv func(string) string) (Config, error) {
 	for _, hook := range []struct{ name, value string }{
 		{"N8N_WEBHOOK_URL", cfg.WebhookURL},
 		{"N8N_COMMANDS_WEBHOOK_URL", cfg.CommandsWebhookURL},
+		{"N8N_SUBTITLES_WEBHOOK_URL", cfg.SubtitlesWebhookURL},
 	} {
 		if hook.value == "" {
 			problems = append(problems, hook.name+" is not set")
