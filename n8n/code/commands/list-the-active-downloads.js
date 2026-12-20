@@ -33,6 +33,8 @@ const stateOf = (record) => {
   if (said.some((text) => /stalled/i.test(String(text ?? '')))) return 'stalled';
   if (status === 'paused') return 'paused';
   if (status === 'queued' || status === 'delay') return 'waiting';
+  // Held back until Radarr or Sonarr can reach qBittorrent again.
+  if (status === 'downloadclientunavailable') return 'unavailable';
   return 'downloading';
 };
 
@@ -52,6 +54,7 @@ const progress = (record) => {
   if (state === 'importing') return 'downloaded, importing into the library';
   if (state === 'blocked') return 'downloaded, but the import needs your help: look at Activity > Queue';
   if (state === 'waiting') return 'waiting to start';
+  if (state === 'unavailable') return 'waiting for the download client';
   if (state === 'failed') return 'stopped with an error';
   const size = Number(record.size);
   const left = Number(record.sizeleft);

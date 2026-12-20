@@ -147,6 +147,7 @@ test('the state says what the download is doing', async () => {
   assert.equal(await state({ status: 'paused' }), 'paused');
   assert.equal(await state({ status: 'queued' }), 'waiting');
   assert.equal(await state({ status: 'delay' }), 'waiting');
+  assert.equal(await state({ status: 'downloadClientUnavailable' }), 'unavailable');
   assert.equal(
     await state({ status: 'warning', errorMessage: 'The download is stalled with no connections' }),
     'stalled',
@@ -257,6 +258,7 @@ test('the line fits what the download is doing', async () => {
   assert.equal(await line({ state: 'stalled' }), '43%, stalled');
   assert.equal(await line({ state: 'stalled', percent: null }), 'stalled');
   assert.equal(await line({ state: 'waiting' }), 'Waiting to start');
+  assert.equal(await line({ state: 'unavailable' }), 'Waiting for the download client');
   assert.equal(await line({ state: 'failed' }), 'Stopped with an error');
   assert.equal(await line({ state: 'importing', percent: 100 }), 'Downloaded, importing into the library');
   assert.equal(

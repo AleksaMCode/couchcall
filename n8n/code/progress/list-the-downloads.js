@@ -7,7 +7,7 @@
 // item for each.
 // Output: one { key, id, percent, seconds_left, state } for each download, or
 // nothing. state is 'downloading', 'stalled', 'paused', 'waiting',
-// 'importing', 'blocked' or 'failed'.
+// 'unavailable', 'importing', 'blocked' or 'failed'.
 
 const pages = [...$('Get the Radarr queue').all(), ...$('Get the Sonarr queue').all()].map((item) => item.json);
 const records = pages.flatMap((page) => (Array.isArray(page?.records) ? page.records : []));
@@ -38,6 +38,8 @@ const state = (record) => {
   if (said.some((text) => /stalled/i.test(String(text ?? '')))) return 'stalled';
   if (status === 'paused') return 'paused';
   if (status === 'queued' || status === 'delay') return 'waiting';
+  // Held back until Radarr or Sonarr can reach qBittorrent again.
+  if (status === 'downloadclientunavailable') return 'unavailable';
   return 'downloading';
 };
 

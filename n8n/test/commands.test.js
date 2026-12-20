@@ -157,6 +157,7 @@ test('each state of a download is named', async () => {
     [{ status: 'warning', errorMessage: 'The download is stalled with no connections' }, '43%, stalled'],
     [{ status: 'queued' }, 'waiting to start'],
     [{ status: 'delay', downloadId: undefined }, 'waiting to start'],
+    [{ status: 'downloadClientUnavailable', downloadId: undefined }, 'waiting for the download client'],
     [{ status: 'completed' }, 'downloaded, importing into the library'],
     [{ status: 'failed' }, 'stopped with an error'],
     [
