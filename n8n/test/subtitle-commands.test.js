@@ -59,6 +59,8 @@ test('what cannot be done is refused with a reason', async () => {
   assert.match((await check({ episode: 3 })).reply, /which season/);
   assert.match((await check({ season: -1 })).reply, /valid season/);
   assert.match((await check({ season: 1, episode: 0 })).reply, /valid episode/);
+  for (const year of [2200, 1500, 0, '1927']) assert.match((await check({ year })).reply, /valid year/);
+  assert.equal((await check({ year: 1927 })).request.year, 1927);
 });
 
 test('only /translate needs the language settings', async () => {

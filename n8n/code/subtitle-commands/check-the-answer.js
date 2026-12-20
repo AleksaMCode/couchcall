@@ -54,8 +54,10 @@ const stated = (value) => value !== null && value !== undefined;
 const whole = (value, min, max) => (Number.isInteger(value) && value >= min && value <= max ? value : null);
 const season = whole(answer.season, 0, 1000);
 const episode = whole(answer.episode, 1, 10000);
+const year = whole(answer.year, 1880, 2100);
 if (season === null && stated(answer.season)) return fail('That is not a valid season number.');
 if (episode === null && stated(answer.episode)) return fail('That is not a valid episode number.');
+if (year === null && stated(answer.year)) return fail('That is not a valid year. Use one from 1880 to 2100.');
 if (season === null && episode !== null) {
   return fail(`Say which season the episode is in, for example "/${command} ${titles[0]} S01E03".`);
 }
@@ -65,7 +67,7 @@ return [
   {
     json: {
       ok: true,
-      request: { command, titles, media, year: whole(answer.year, 1880, 2100), season, episode, from, to },
+      request: { command, titles, media, year, season, episode, from, to },
     },
   },
 ];
