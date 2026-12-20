@@ -1,15 +1,23 @@
-// Reads what Bazarr sent after saving a subtitle file.
+// Reads what Bazarr sent after saving a subtitle file, or what the /translate
+// command sent about a file that is there already.
 //
 // Bazarr calls this workflow for every subtitle it saves, in any language,
 // with the language, the id of the film or episode, and the text of the file.
 // Only a subtitle in the language to translate from is of interest, and only
 // when a language to translate to is set.
+//
+// A translation on command does not wait for other languages, and only a
+// subtitle in the language to translate to makes it unnecessary.
 // Output: { kind: 'ignore', why }, or { kind: 'translate', media: 'movie' |
-// 'episode', id, series_id, from, to, stop, wait_seconds, entries, and the
-// addresses to ask about the title and to hand the translation to }.
+// 'episode', id, series_id, from, to, stop, wait_seconds, entries, on_command,
+// only_download_key, and the addresses to ask about the title and to hand the
+// translation to }. only_download_key is where the /subtitles command notes that
+// nothing is to be translated; a translation on command has none.
 
 const settings = $('Settings').first().json;
-const message = $('Subtitle from Bazarr').first().json.body ?? {};
+const on_command = $('Translation on command').isExecuted;
+const message =
+  (on_command ? $('Translation on command').first().json : $('Subtitle from Bazarr').first().json.body) ?? {};
 
 const ignore = (why) => [{ json: { kind: 'ignore', why } }];
 const code = (value) =>
@@ -63,7 +71,7 @@ const entries = starts.map((start, position) => {
 const stop = [
   ...new Set([
     to,
-    ...String(settings.skip_if ?? '')
+    ...String(on_command ? '' : (settings.skip_if ?? ''))
       .split(',')
       .map(code)
       .filter(isCode),
@@ -71,7 +79,8 @@ const stop = [
 ];
 
 const minutes = Number(settings.wait_minutes);
-const wait_seconds = Number.isFinite(minutes) && minutes >= 0 ? Math.max(1, Math.round(minutes * 60)) : 300;
+const usual = Number.isFinite(minutes) && minutes >= 0 ? Math.max(1, Math.round(minutes * 60)) : 300;
+const wait_seconds = on_command ? 1 : usual;
 
 const base = (url) => String(url ?? '').replace(/\/+$/, '');
 const bazarr = base(settings.bazarr_url);
@@ -89,6 +98,10 @@ return [
       stop,
       wait_seconds,
       entries,
+      on_command,
+      only_download_key: on_command
+        ? 'couchcall:only-download:none'
+        : `couchcall:only-download:${isEpisode ? 'episode' : 'movie'}:${id}`,
       lookup_url: isEpisode ? `${bazarr}/api/episodes?episodeid[]=${id}` : `${bazarr}/api/movies?radarrid[]=${id}`,
       show_url: isEpisode ? `${bazarr}/api/series?seriesid[]=${series}` : null,
       film_url: isEpisode ? null : `${base(settings.radarr_url)}/api/v3/movie/${id}`,

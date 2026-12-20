@@ -36,12 +36,18 @@ type CommandForwarder interface {
 	ForwardCommand(ctx context.Context, cmd forward.Command) error
 }
 
+// TitleCommandForwarder delivers a command about one title to n8n.
+type TitleCommandForwarder interface {
+	ForwardTitleCommand(ctx context.Context, cmd forward.TitleCommand) error
+}
+
 // Handler applies the allowlist, runs commands, and forwards every other
 // accepted message.
 type Handler struct {
 	allowed map[int64]struct{}
 	fwd     Forwarder
 	cmd     CommandForwarder
+	title   TitleCommandForwarder
 	log     *slog.Logger
 
 	// commands is the command table in display order; byName indexes it.
@@ -50,13 +56,16 @@ type Handler struct {
 }
 
 // NewHandler returns a Handler that accepts messages only from allowedChatIDs.
-// Requests go to fwd, and the commands that n8n answers go to cmd.
-func NewHandler(allowedChatIDs []int64, fwd Forwarder, cmd CommandForwarder, log *slog.Logger) *Handler {
+// Requests go to fwd, the commands that list something go to cmd, and those
+// about the subtitles of a title go to title.
+func NewHandler(
+	allowedChatIDs []int64, fwd Forwarder, cmd CommandForwarder, title TitleCommandForwarder, log *slog.Logger,
+) *Handler {
 	allowed := make(map[int64]struct{}, len(allowedChatIDs))
 	for _, id := range allowedChatIDs {
 		allowed[id] = struct{}{}
 	}
-	h := &Handler{allowed: allowed, fwd: fwd, cmd: cmd, log: log}
+	h := &Handler{allowed: allowed, fwd: fwd, cmd: cmd, title: title, log: log}
 	h.commands = h.commandTable()
 	h.byName = make(map[Command]commandFunc, len(h.commands))
 	for _, spec := range h.commands {

@@ -148,6 +148,23 @@ func TestDefaultBackoffDoubles(t *testing.T) {
 	}
 }
 
+func TestForwardTitleCommandSendsPayload(t *testing.T) {
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		body = string(raw)
+	}))
+	defer srv.Close()
+
+	cmd := TitleCommand{ChatID: 123, MessageID: 42, Name: "translate", Text: "Metropolis"}
+	if err := newClient(srv).ForwardTitleCommand(context.Background(), cmd); err != nil {
+		t.Fatalf("ForwardTitleCommand: %v", err)
+	}
+	if want := `{"chat_id":123,"message_id":42,"command":"translate","text":"Metropolis"}`; body != want {
+		t.Errorf("payload = %s, want %s", body, want)
+	}
+}
+
 func TestForwardCommandSendsPayloadAndSecret(t *testing.T) {
 	var body, secret string
 	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {

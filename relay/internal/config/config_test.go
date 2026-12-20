@@ -12,11 +12,12 @@ func env(values map[string]string) func(string) string {
 
 func valid() map[string]string {
 	return map[string]string{
-		"TELEGRAM_TOKEN":           "token",
-		"ALLOWED_CHAT_IDS":         "123, -456",
-		"N8N_WEBHOOK_URL":          "http://n8n:5678/webhook/couchcall",
-		"N8N_COMMANDS_WEBHOOK_URL": "http://n8n:5678/webhook/couchcall-commands",
-		"N8N_WEBHOOK_SECRET":       "secret",
+		"TELEGRAM_TOKEN":            "token",
+		"ALLOWED_CHAT_IDS":          "123, -456",
+		"N8N_WEBHOOK_URL":           "http://n8n:5678/webhook/couchcall",
+		"N8N_COMMANDS_WEBHOOK_URL":  "http://n8n:5678/webhook/couchcall-commands",
+		"N8N_SUBTITLES_WEBHOOK_URL": "http://n8n:5678/webhook/couchcall-subtitle-commands",
+		"N8N_WEBHOOK_SECRET":        "secret",
 	}
 }
 
@@ -26,11 +27,12 @@ func TestLoadValid(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	want := Config{
-		TelegramToken:      "token",
-		AllowedChatIDs:     []int64{123, -456},
-		WebhookURL:         "http://n8n:5678/webhook/couchcall",
-		CommandsWebhookURL: "http://n8n:5678/webhook/couchcall-commands",
-		WebhookSecret:      "secret",
+		TelegramToken:       "token",
+		AllowedChatIDs:      []int64{123, -456},
+		WebhookURL:          "http://n8n:5678/webhook/couchcall",
+		CommandsWebhookURL:  "http://n8n:5678/webhook/couchcall-commands",
+		SubtitlesWebhookURL: "http://n8n:5678/webhook/couchcall-subtitle-commands",
+		WebhookSecret:       "secret",
 	}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("got %+v, want %+v", cfg, want)
@@ -54,7 +56,10 @@ func TestLoadReportsEveryProblem(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected an error")
 	}
-	for _, want := range []string{"TELEGRAM_TOKEN", "N8N_WEBHOOK_URL is", "N8N_COMMANDS_WEBHOOK_URL is", "N8N_WEBHOOK_SECRET", `"abc"`} {
+	for _, want := range []string{
+		"TELEGRAM_TOKEN", "N8N_WEBHOOK_URL is", "N8N_COMMANDS_WEBHOOK_URL is",
+		"N8N_SUBTITLES_WEBHOOK_URL is", "N8N_WEBHOOK_SECRET", `"abc"`,
+	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q does not mention %s", err, want)
 		}
@@ -63,7 +68,7 @@ func TestLoadReportsEveryProblem(t *testing.T) {
 
 func TestLoadRejectsBadURL(t *testing.T) {
 	for _, bad := range []string{"n8n:5678/webhook", "ftp://n8n/webhook", "http://"} {
-		for _, name := range []string{"N8N_WEBHOOK_URL", "N8N_COMMANDS_WEBHOOK_URL"} {
+		for _, name := range []string{"N8N_WEBHOOK_URL", "N8N_COMMANDS_WEBHOOK_URL", "N8N_SUBTITLES_WEBHOOK_URL"} {
 			values := valid()
 			values[name] = bad
 			if _, err := Load(env(values)); err == nil {

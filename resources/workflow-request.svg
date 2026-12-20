@@ -245,7 +245,7 @@
   </g>
   <g transform="translate(1980 400)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H24M-8 0L6 -19H24M-8 0L6 19H24"/></g></g>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
     <text x="50" y="126" class="name">Film or TV?</text>
     <text x="107" y="25" class="port">Film</text>
     <text x="107" y="61" class="port">TV</text>
@@ -519,7 +519,7 @@
   </g>
   <g transform="translate(7160 100)">
     <rect width="100" height="100" rx="16" class="node"/>
-    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H24M-8 0L6 -19H24M-8 0L6 19H24"/></g></g>
+    <g transform="translate(50 50)"><g fill="none" stroke="#6FB1FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M-24 0H-6M-6 0L8 -16H24M-6 0L8 16H24"/></g></g>
     <text x="50" y="126" class="name">Radarr or Sonarr?</text>
     <text x="107" y="25" class="port">Radarr</text>
     <text x="107" y="61" class="port">Sonarr</text>

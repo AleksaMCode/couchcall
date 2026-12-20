@@ -512,14 +512,27 @@ test('after ten minutes it is given up, with the reason', async () => {
 
 // --- Only if it was requested -----------------------------------------------
 
-const requested = (who, only_requested, translate = who.map(() => null)) =>
+const requested = (who, only_requested, translate = who.map(() => null), on_command = false) =>
   runNode('subtitles/only-if-it-was-requested.js', {
     input: translate.map((choice) => ({ translate: choice })),
     nodes: {
       Settings: [{ ...SETTINGS, only_requested }],
+      'Read the message': [{ on_command }],
       'Who asked?': who.map((chats) => (chats === undefined ? {} : { who: chats })),
     },
   });
+
+test('a translation on command goes on, whatever was requested before', async () => {
+  assert.deepEqual(await requested([[]], 'true', ['off'], true), [{ who: [] }]);
+});
+
+test('after a translation on command, the message goes back to the command and to no chat', async () => {
+  const out = await runNode('subtitles/choose-the-chats.js', {
+    input: [{ state: 'saved', text: 'Added.' }],
+    nodes: { Settings: [SETTINGS], 'Read the message': [{ on_command: true }], 'Who asked?': [{ who: ['555'] }] },
+  });
+  assert.deepEqual(out, [{ state: 'saved', text: 'Added.' }]);
+});
 
 test('a request that declined the translation ends the run, whatever the setting', async () => {
   assert.deepEqual(await requested([['555']], undefined, ['off']), []);

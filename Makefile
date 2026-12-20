@@ -42,6 +42,7 @@ run:
 	set -a && . ./.env && set +a && \
 		export N8N_WEBHOOK_URL="$${N8N_WEBHOOK_URL:-http://localhost:$${N8N_PORT:-5678}/webhook/couchcall}" && \
 		export N8N_COMMANDS_WEBHOOK_URL="$${N8N_COMMANDS_WEBHOOK_URL:-http://localhost:$${N8N_PORT:-5678}/webhook/couchcall-commands}" && \
+		export N8N_SUBTITLES_WEBHOOK_URL="$${N8N_SUBTITLES_WEBHOOK_URL:-http://localhost:$${N8N_PORT:-5678}/webhook/couchcall-subtitle-commands}" && \
 		cd $(RELAY_DIR) && go run .
 
 # Run the relay's tests.

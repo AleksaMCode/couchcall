@@ -11,16 +11,18 @@ import (
 )
 
 // Command is a slash command. The relay answers it itself, or checks it and
-// passes it to the commands workflow in n8n, which then answers.
+// passes it to a workflow in n8n, which then answers.
 type Command string
 
 // The known commands. To add one: declare it here, write its function, and
 // list it in Handler.commandTable.
 const (
-	CommandStart Command = "/start"
-	CommandHelp  Command = "/help"
-	CommandFilms Command = "/films"
-	CommandTV    Command = "/tv"
+	CommandStart     Command = "/start"
+	CommandHelp      Command = "/help"
+	CommandFilms     Command = "/films"
+	CommandTV        Command = "/tv"
+	CommandSubtitles Command = "/subtitles"
+	CommandTranslate Command = "/translate"
 )
 
 // commandFunc runs a command and returns the reply for the chat. args is the
@@ -50,6 +52,16 @@ func (h *Handler) commandTable() []commandSpec {
 			name:    CommandTV,
 			summary: "list TV shows, as /tv all, /tv 20, /tv count or /tv status",
 			run:     h.library(CommandTV, "TV shows"),
+		},
+		{
+			name:    CommandSubtitles,
+			summary: "download the missing subtitles of a title in the library, as /subtitles Metropolis",
+			run:     h.aboutTitle(CommandSubtitles, "whose missing subtitles to download"),
+		},
+		{
+			name:    CommandTranslate,
+			summary: "translate the subtitles of a title in the library with AI, as /translate Lantern Keeper S02E03",
+			run:     h.aboutTitle(CommandTranslate, "whose subtitles to translate"),
 		},
 	}
 }
@@ -121,6 +133,32 @@ func parseLibraryArgs(args string) (action string, count int, ok bool) {
 		return "", 0, false
 	}
 	return forward.ActionLatest, n, true
+}
+
+// aboutTitle returns the function of a command that is about one title in the
+// library. what completes the question that answers a command without a title.
+// n8n works out which title is meant and sends the outcome.
+func (h *Handler) aboutTitle(name Command, what string) commandFunc {
+	return func(ctx context.Context, in Incoming, args string) string {
+		if args == "" {
+			return fmt.Sprintf(`Tell me %[2]s:
+%[1]s Metropolis: a film
+%[1]s Lantern Keeper season 2: a season
+%[1]s Lantern Keeper S02E03: an episode`, name, what)
+		}
+		cmd := forward.TitleCommand{
+			ChatID:    in.ChatID,
+			MessageID: in.MessageID,
+			Name:      strings.TrimPrefix(string(name), "/"),
+			Text:      args,
+		}
+		if err := h.title.ForwardTitleCommand(ctx, cmd); err != nil {
+			h.log.Error("could not forward command", "chat_id", in.ChatID, "command", string(name), "error", err)
+			return ReplyUnavailable
+		}
+		h.log.Info("forwarded command", "chat_id", in.ChatID, "command", string(name))
+		return ReplyAccepted
+	}
 }
 
 // libraryUsage is the answer to a library command that is incomplete or not

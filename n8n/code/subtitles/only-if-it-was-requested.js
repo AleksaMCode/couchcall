@@ -13,10 +13,12 @@
 // that was noted last in that order decides: a request for the episode
 // itself says more than one for its whole season. "off" ends the run here
 // whatever the setting, and nothing is said.
+// A translation on command is itself the request, and always goes on.
 // Output: what "Who asked?" read, or nothing to end the run here.
 
 const settings = $('Settings').first().json;
 const notes = $('Who asked?').all();
+if ($('Read the message').first().json.on_command) return notes;
 const choices = $input
   .all()
   .map((item) => item.json.translate)

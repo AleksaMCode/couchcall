@@ -38,6 +38,7 @@ func main() {
 		cfg.AllowedChatIDs,
 		forward.New(cfg.WebhookURL, cfg.WebhookSecret),
 		forward.New(cfg.CommandsWebhookURL, cfg.WebhookSecret),
+		forward.New(cfg.SubtitlesWebhookURL, cfg.WebhookSecret),
 		log,
 	)
 	if err := bot.Run(ctx, cfg.TelegramToken, handler, log); err != nil {

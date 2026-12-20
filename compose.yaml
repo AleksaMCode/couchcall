@@ -22,6 +22,7 @@ services:
       ALLOWED_CHAT_IDS: ${ALLOWED_CHAT_IDS:-}
       N8N_WEBHOOK_URL: http://n8n:5678/webhook/couchcall
       N8N_COMMANDS_WEBHOOK_URL: http://n8n:5678/webhook/couchcall-commands
+      N8N_SUBTITLES_WEBHOOK_URL: http://n8n:5678/webhook/couchcall-subtitle-commands
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:?set N8N_WEBHOOK_SECRET in .env}
     depends_on:
       - n8n

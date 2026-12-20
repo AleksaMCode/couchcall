@@ -130,6 +130,17 @@ test('a season number out of range is refused with its own reply', async () => {
   }
 });
 
+test('a year out of range is refused, not read as no year', async () => {
+  for (const year of [2200, 1500, 0, '1927', {}]) {
+    for (const request of [film({ year }), tv({ season: 1, year })]) {
+      const out = await check(request);
+      assert.equal(out.ok, false, `year ${JSON.stringify(year)}`);
+      assert.match(out.reply, /is not a valid year\. Use a year from 1880 to 2100\.$/);
+    }
+  }
+  assert.equal((await check(film({ year: null }))).request.year, null);
+});
+
 test('season and episode values are ignored for a film', async () => {
   const out = await check(film({ season: 5000, episode: 0 }));
   assert.equal(out.ok, true);
