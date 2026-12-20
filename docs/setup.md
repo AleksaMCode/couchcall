@@ -620,7 +620,7 @@ Things to know:
 
 If something goes wrong:
 
-- **"I'm already translating…", but nothing is.** The earlier command broke off. Its mark expires by itself, after an hour or more for a season. To remove the marks at once: `docker compose exec valkey sh -c "valkey-cli --scan --pattern 'couchcall:subtitle-command:*' | xargs -r valkey-cli del"`.
+- **"I'm already translating…", but nothing is.** The earlier command broke off. Its mark expires by itself, an hour or more after the last time the command was sent. To remove the marks at once: `docker compose exec valkey sh -c "valkey-cli --scan --pattern 'couchcall:subtitle-command:*' | xargs -r valkey-cli del"`.
 - **"Cannot publish workflow: … references workflow couchcallSubtitles".** Import and publish `subtitles.json` first.
 
 ## 15. Do not block boot when the drive is missing (recommended)

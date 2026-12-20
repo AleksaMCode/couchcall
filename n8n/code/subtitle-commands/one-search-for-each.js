@@ -1,5 +1,10 @@
 // Prepares the searches: one for each subtitle that is missing.
-// Output: one { url } for each.
+//
+// Nothing is searched for when a note of "What to note" could not be written:
+// the titles are then released and the chat is told to try again.
+// Output: one { url } for each, or nothing.
+
+if ($input.all().length < $('What to note').all().length) return [];
 
 const base = String($('Settings').first().json.bazarr_url ?? '').replace(/\/+$/, '');
 const flag = (value) => (value ? 'True' : 'False');

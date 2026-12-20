@@ -239,23 +239,34 @@ test('a title or season that Bazarr does not list is said to be', async () => {
 // --- Leave out what is running ----------------------------------------------
 
 test('what another command is busy with is left out', async () => {
-  const items = [1, 2].map((id) => ({ id, skipped: [], from_name: 'English', to_name: 'French' }));
-  const leave = (...counts) =>
+  const items = [1, 2].map((id) => ({
+    id,
+    lock_key: `key${id}`,
+    skipped: [],
+    from_name: 'English',
+    to_name: 'French',
+  }));
+  const leave = (counts) =>
     run('leave-out-what-is-running', {
-      input: counts.map((count, index) => ({ [`key${index}`]: count })),
+      input: Object.entries(counts).map(([key, count]) => ({ [key]: count })),
       nodes: {
         'Check the answer': [{ request: { command: 'translate' } }],
         'Find the title': [SEASON],
         'Choose what to do': items,
       },
     });
-  const out = await leave(2, 1);
+  const out = await leave({ key1: 2, key2: 1 });
   assert.deepEqual(
     out.map(({ id }) => id),
     [2],
   );
   assert.match(out[0].text, /season 2, 1 episode, from English to French\.$/);
-  assert.match((await leave(2, 3))[0].reply, /already translating/);
+  assert.match((await leave({ key1: 2, key2: 3 }))[0].reply, /already translating/);
+  // The first could not be counted: its place must not be taken for the second.
+  assert.deepEqual(
+    (await leave({ key2: 1 })).map(({ id }) => id),
+    [2],
+  );
 });
 
 // --- The search -------------------------------------------------------------
@@ -273,10 +284,11 @@ const ITEM = {
 };
 
 test('there is one search for each missing subtitle', async () => {
-  const urls = async (item) =>
+  const urls = async (item, notes = [{}, {}]) =>
     (
       await run('one-search-for-each', {
-        nodes: { Settings: [SETTINGS], 'Leave out what is running': [item] },
+        input: notes,
+        nodes: { Settings: [SETTINGS], 'Leave out what is running': [item], 'What to note': [{}, {}] },
       })
     ).map(({ url }) => url);
   assert.deepEqual(await urls(ITEM), [
@@ -284,6 +296,8 @@ test('there is one search for each missing subtitle', async () => {
     'http://bazarr:6767/api/movies/subtitles?radarrid=1&language=fr&forced=False&hi=False',
   ]);
   assert.match((await urls({ ...ITEM, media: 'tv', series_id: 5 }))[0], /episodes\/subtitles\?seriesid=5&episodeid=1&/);
+  // A note is missing, so what comes in would be translated.
+  assert.deepEqual(await urls(ITEM, [{}]), []);
 });
 
 const look = async (missing, { jobs = [], runIndex = 0, found = FILM, search = [{}, {}], items = [ITEM] } = {}) =>
@@ -453,6 +467,18 @@ test('both ways end in the outcome, and the title is released after it', () => {
   assert.deepEqual(targets('Sum up the translations', 0), ['Say how it went']);
   assert.deepEqual(targets('Say how it went', 0), ['What to release']);
   assert.equal(node('Say how it went').onError, 'continueRegularOutput');
+});
+
+test('when the note cannot be written, the title is released before the reply', () => {
+  assert.deepEqual(targets('Note: do not translate', 1), ['What to release']);
+  assert.deepEqual(targets('What to release', 0), ['Release it']);
+  // A release that fails as well must not keep the reply from being sent.
+  assert.equal(node('Release it').onError, 'continueRegularOutput');
+  assert.deepEqual(targets('Release it', 0), ['Broken off?']);
+  const [condition] = node('Broken off?').parameters.conditions.conditions;
+  assert.equal(condition.leftValue, "={{ $('Say how it went').isExecuted }}");
+  assert.equal(condition.operator.operation, 'false');
+  assert.deepEqual(targets('Broken off?', 0), ['Reply: Valkey failed']);
 });
 
 test('the answer goes only to the chat that sent the command', () => {

@@ -52,9 +52,9 @@
     },
     {
       "parameters": {
-        "content": "## 4. The outcome\nThe chat that sent the command is told, and the title is free for the next command.",
+        "content": "## 4. The outcome\nThe chat that sent the command is told, and the title is free for the next command. It is also freed when the note could not be written and nothing was started.",
         "height": 1180,
-        "width": 800,
+        "width": 1000,
         "color": 5
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -552,7 +552,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Leaves out the films and episodes that an earlier command is still busy with.\n//\n// Each one was counted under its own key just before. Only the first to count\n// it gets a 1. A key is deleted when its command has finished, and expires by\n// itself when the command broke off. A second translation of the same file\n// would cost money and bring nothing.\n// Output: { ok: false, reply }, or the items that are free, with text, what to\n// tell the chat, added to each.\n\nconst { request } = $('Check the answer').first().json;\nconst found = $('Find the title').first().json;\nconst counts = $input.all().map((item) => Number(Object.values(item.json)[0]));\nconst items = $('Choose what to do')\n  .all()\n  .map((item) => item.json);\nconst free = items.filter((_, index) => counts[index] === 1);\n\nconst search = request.command === 'subtitles';\nif (free.length === 0) {\n  return [\n    {\n      json: {\n        ok: false,\n        reply: search\n          ? `I'm already looking for subtitles for ${found.name}.`\n          : `I'm already translating the subtitles of ${found.name}.`,\n      },\n    },\n  ];\n}\n\nconst isSeason = found.media === 'tv' && found.episode === null;\nconst episodes = isSeason ? `, ${free.length} episode${free.length === 1 ? '' : 's'}` : '';\nlet text;\nif (search) {\n  const languages = [...new Set(free.flatMap((item) => item.searches.map(({ label }) => label)))].sort();\n  text = `Looking for subtitles for ${found.name}${episodes}: ${new Intl.ListFormat('en').format(languages)}. I'll tell you what was found.`;\n} else {\n  const { from_name, to_name, skipped } = free[0];\n  text = `Starting AI-powered translation of the subtitles for ${found.name}${episodes}, from ${from_name} to ${to_name}.`;\n  if (skipped.length > 0) text += `\\nLeft out:\\n${skipped.join('\\n')}`;\n}\nreturn free.map((item) => ({ json: { ...item, text } }));\n"
+        "jsCode": "// Leaves out the films and episodes that an earlier command is still busy with.\n//\n// Each one was counted under its own key just before. Only the first to count\n// it gets a 1. A key is deleted when its command has finished, and expires by\n// itself when the command broke off. A second translation of the same file\n// would cost money and bring nothing. One that could not be counted is left out\n// too, so the counts are matched by their key and not by their place.\n// Output: { ok: false, reply }, or the items that are free, with text, what to\n// tell the chat, added to each.\n\nconst { request } = $('Check the answer').first().json;\nconst found = $('Find the title').first().json;\nconst counts = Object.assign({}, ...$input.all().map((item) => item.json));\nconst items = $('Choose what to do')\n  .all()\n  .map((item) => item.json);\nconst free = items.filter((item) => Number(counts[item.lock_key]) === 1);\n\nconst search = request.command === 'subtitles';\nif (free.length === 0) {\n  return [\n    {\n      json: {\n        ok: false,\n        reply: search\n          ? `I'm already looking for subtitles for ${found.name}.`\n          : `I'm already translating the subtitles of ${found.name}.`,\n      },\n    },\n  ];\n}\n\nconst isSeason = found.media === 'tv' && found.episode === null;\nconst episodes = isSeason ? `, ${free.length} episode${free.length === 1 ? '' : 's'}` : '';\nlet text;\nif (search) {\n  const languages = [...new Set(free.flatMap((item) => item.searches.map(({ label }) => label)))].sort();\n  text = `Looking for subtitles for ${found.name}${episodes}: ${new Intl.ListFormat('en').format(languages)}. I'll tell you what was found.`;\n} else {\n  const { from_name, to_name, skipped } = free[0];\n  text = `Starting AI-powered translation of the subtitles for ${found.name}${episodes}, from ${from_name} to ${to_name}.`;\n  if (skipped.length > 0) text += `\\nLeft out:\\n${skipped.join('\\n')}`;\n}\nreturn free.map((item) => ({ json: { ...item, text } }));\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -700,7 +700,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Prepares the searches: one for each subtitle that is missing.\n// Output: one { url } for each.\n\nconst base = String($('Settings').first().json.bazarr_url ?? '').replace(/\\/+$/, '');\nconst flag = (value) => (value ? 'True' : 'False');\n\nreturn $('Leave out what is running')\n  .all()\n  .flatMap(({ json: item }) =>\n    item.searches.map(({ code2, forced, hi }) => {\n      const title =\n        item.media === 'movie'\n          ? `movies/subtitles?radarrid=${item.id}`\n          : `episodes/subtitles?seriesid=${item.series_id}&episodeid=${item.id}`;\n      return {\n        json: {\n          url: `${base}/api/${title}&language=${encodeURIComponent(code2)}&forced=${flag(forced)}&hi=${flag(hi)}`,\n        },\n      };\n    }),\n  );\n"
+        "jsCode": "// Prepares the searches: one for each subtitle that is missing.\n//\n// Nothing is searched for when a note of \"What to note\" could not be written:\n// the titles are then released and the chat is told to try again.\n// Output: one { url } for each, or nothing.\n\nif ($input.all().length < $('What to note').all().length) return [];\n\nconst base = String($('Settings').first().json.bazarr_url ?? '').replace(/\\/+$/, '');\nconst flag = (value) => (value ? 'True' : 'False');\n\nreturn $('Leave out what is running')\n  .all()\n  .flatMap(({ json: item }) =>\n    item.searches.map(({ code2, forced, hi }) => {\n      const title =\n        item.media === 'movie'\n          ? `movies/subtitles?radarrid=${item.id}`\n          : `episodes/subtitles?seriesid=${item.series_id}&episodeid=${item.id}`;\n      return {\n        json: {\n          url: `${base}/api/${title}&language=${encodeURIComponent(code2)}&forced=${flag(forced)}&hi=${flag(hi)}`,\n        },\n      };\n    }),\n  );\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1007,7 +1007,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Lists the keys that kept a second command from doing the same work. Those of\n// an item another command is busy with are not among them.\n// Output: one { lock_key } for each.\n\nreturn $('Leave out what is running')\n  .all()\n  .map((item) => ({ json: { lock_key: item.json.lock_key } }));\n"
+        "jsCode": "// Lists the keys that kept a second command from doing the same work. Those of\n// an item another command is busy with are not among them. This runs once the\n// work has ended, and also when it could not start.\n// Output: one { lock_key } for each.\n\nreturn $('Leave out what is running')\n  .all()\n  .map((item) => ({ json: { lock_key: item.json.lock_key } }));\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1036,7 +1036,11 @@
           "id": "couchcallValkey",
           "name": "Valkey"
         }
-      }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -1133,6 +1137,41 @@
         }
       },
       "webhookId": "ed04965b-b2a7-4522-a79b-bc43b01a4aef",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8b1cdecf-d3be-486c-8b72-16ca833e5028",
+              "leftValue": "={{ $('Say how it went').isExecuted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        7240,
+        0
+      ],
+      "id": "dbadc773-8869-4a36-80cf-14e48378cf87",
+      "name": "Broken off?",
       "executeOnce": true
     }
   ],
@@ -1460,7 +1499,7 @@
         ],
         [
           {
-            "node": "Reply: Valkey failed",
+            "node": "What to release",
             "type": "main",
             "index": 0
           }
@@ -1684,6 +1723,28 @@
         [
           {
             "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release it": {
+      "main": [
+        [
+          {
+            "node": "Broken off?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Broken off?": {
+      "main": [
+        [
+          {
+            "node": "Reply: Valkey failed",
             "type": "main",
             "index": 0
           }

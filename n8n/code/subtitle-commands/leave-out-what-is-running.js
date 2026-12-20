@@ -3,17 +3,18 @@
 // Each one was counted under its own key just before. Only the first to count
 // it gets a 1. A key is deleted when its command has finished, and expires by
 // itself when the command broke off. A second translation of the same file
-// would cost money and bring nothing.
+// would cost money and bring nothing. One that could not be counted is left out
+// too, so the counts are matched by their key and not by their place.
 // Output: { ok: false, reply }, or the items that are free, with text, what to
 // tell the chat, added to each.
 
 const { request } = $('Check the answer').first().json;
 const found = $('Find the title').first().json;
-const counts = $input.all().map((item) => Number(Object.values(item.json)[0]));
+const counts = Object.assign({}, ...$input.all().map((item) => item.json));
 const items = $('Choose what to do')
   .all()
   .map((item) => item.json);
-const free = items.filter((_, index) => counts[index] === 1);
+const free = items.filter((item) => Number(counts[item.lock_key]) === 1);
 
 const search = request.command === 'subtitles';
 if (free.length === 0) {
