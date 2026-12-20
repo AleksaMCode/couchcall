@@ -184,9 +184,11 @@ func TestLibraryCommandsAreForwarded(t *testing.T) {
 	}{
 		{"/films all", forward.Command{Name: "films", Action: "all"}},
 		{"/films 20", forward.Command{Name: "films", Action: "latest", Count: 20}},
+		{"/films count", forward.Command{Name: "films", Action: "count"}},
 		{"/films status", forward.Command{Name: "films", Action: "status"}},
 		{"/tv all", forward.Command{Name: "tv", Action: "all"}},
 		{"/tv 1", forward.Command{Name: "tv", Action: "latest", Count: 1}},
+		{"/tv Count", forward.Command{Name: "tv", Action: "count"}},
 		{"/TV@couchcall_bot  Status ", forward.Command{Name: "tv", Action: "status"}},
 	}
 	for _, tt := range tests {
@@ -215,7 +217,7 @@ func TestLibraryCommandsExplainTheirForms(t *testing.T) {
 
 			reply := h.Handle(context.Background(), Incoming{ChatID: 100, Text: name + args})
 
-			for _, form := range []string{name + " all:", name + " 20:", name + " status:"} {
+			for _, form := range []string{name + " all:", name + " 20:", name + " count:", name + " status:"} {
 				if !strings.Contains(reply, form) {
 					t.Errorf("%s%s: reply %q does not name %q", name, args, reply, form)
 				}
