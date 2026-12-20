@@ -250,6 +250,17 @@ test('a setting that is no number of lines counts as 50', async () => {
 const targets = (name, output) => workflow.connections[name].main[output].map((to) => to.node);
 const node = (name) => workflow.nodes.find((candidate) => candidate.name === name);
 
+// Settings refuses a value that is not a number, and the run would stop there
+// without a reply.
+test('a LIST_PER_MESSAGE that is no number of lines is 50 before Settings checks it', () => {
+  const { value } = node('Settings').parameters.assignments.assignments.find(({ name }) => name === 'per_message');
+  const read = new Function('$env', `return (${value.replace(/^=\{\{|\}\}$/g, '')});`);
+  for (const LIST_PER_MESSAGE of ['abc', '50 films', '', '0', '-5', undefined]) {
+    assert.equal(read({ LIST_PER_MESSAGE }), 50);
+  }
+  assert.equal(read({ LIST_PER_MESSAGE: '20' }), 20);
+});
+
 test('each command is answered by its own branch, and a failed call names the app', () => {
   const branches = [
     ['films list', 'Get the films', 'Radarr'],

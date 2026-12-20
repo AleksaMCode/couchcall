@@ -105,7 +105,7 @@
             {
               "id": "57e328e5-6671-4c4b-89ef-f1356948b043",
               "name": "per_message",
-              "value": "={{ Number($env.LIST_PER_MESSAGE) }}",
+              "value": "={{ Number($env.LIST_PER_MESSAGE) > 0 ? Number($env.LIST_PER_MESSAGE) : 50 }}",
               "type": "number"
             },
             {
