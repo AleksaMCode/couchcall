@@ -1,4 +1,4 @@
-// Package forward delivers a chat message to the n8n webhook.
+// Package forward delivers chat messages and commands to the n8n webhooks.
 package forward
 
 import (
@@ -22,6 +22,24 @@ type Message struct {
 	MessageID int    `json:"message_id"`
 	Text      string `json:"text"`
 	From      string `json:"from"`
+}
+
+// The actions of a Command.
+const (
+	ActionAll    = "all"
+	ActionLatest = "latest"
+	ActionStatus = "status"
+)
+
+// Command is the JSON body sent to the commands workflow. The answer goes to
+// ChatID, the chat the command came from.
+type Command struct {
+	ChatID    int64  `json:"chat_id"`
+	MessageID int    `json:"message_id"`
+	Name      string `json:"command"`
+	Action    string `json:"action"`
+	// Count is how many items ActionLatest lists, and 0 for other actions.
+	Count int `json:"count"`
 }
 
 // ErrRejected means n8n answered with a client error (wrong secret, unknown
@@ -56,12 +74,22 @@ func New(url, secret string) *Client {
 	}
 }
 
-// Forward posts msg, retrying on network errors and server errors. Every
-// attempt sends an identical body, so the receiver can deduplicate.
+// Forward posts msg. See send for how failures are handled.
 func (c *Client) Forward(ctx context.Context, msg Message) error {
-	body, err := json.Marshal(msg)
+	return c.send(ctx, msg)
+}
+
+// ForwardCommand posts cmd. See send for how failures are handled.
+func (c *Client) ForwardCommand(ctx context.Context, cmd Command) error {
+	return c.send(ctx, cmd)
+}
+
+// send posts payload, retrying on network errors and server errors. Every
+// attempt sends an identical body, so the receiver can deduplicate.
+func (c *Client) send(ctx context.Context, payload any) error {
+	body, err := json.Marshal(payload)
 	if err != nil {
-		return fmt.Errorf("encode message: %w", err)
+		return fmt.Errorf("encode payload: %w", err)
 	}
 
 	var lastErr error

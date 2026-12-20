@@ -198,7 +198,7 @@ If your media server does not pick up new files by itself, add a connection to i
 
 ## 10. n8n
 
-n8n runs two workflows. The first handles each message. The relay posts every accepted Telegram message to `http://n8n:5678/webhook/couchcall`, with the shared secret in a header named `X-Couchcall-Secret`:
+n8n runs the workflows in `n8n/workflows/`. The first handles each message. The relay posts every accepted Telegram message to `http://n8n:5678/webhook/couchcall`, with the shared secret in a header named `X-Couchcall-Secret`:
 
 ```json
 {
@@ -215,7 +215,9 @@ The second, `n8n/workflows/events.json`, is called by Radarr and Sonarr when a d
 
 A third, `n8n/workflows/progress.json`, runs every minute and writes into the message about a download how far it is. It needs no setup beyond the import below.
 
-A fourth, `n8n/workflows/subtitles.json`, translates subtitles with a model. It is optional and is set up in step 14.
+A fourth, `n8n/workflows/commands.json`, answers the `/films` and `/tv` commands (see step 11). The relay checks a command and posts it to `http://n8n:5678/webhook/couchcall-commands`, with the same secret.
+
+A fifth, `n8n/workflows/subtitles.json`, translates subtitles with a model. It is optional and is set up in step 14.
 
 1. Open n8n and create the owner account. It exists only on this server.
 2. Create an API key at [openrouter.ai](https://openrouter.ai/) and add a little credit. Each request costs a fraction of a cent with the default model.
@@ -237,6 +239,7 @@ A fourth, `n8n/workflows/subtitles.json`, translates subtitles with a model. It 
    docker compose exec n8n n8n import:workflow --input=/workflows/request.json
    docker compose exec n8n n8n import:workflow --input=/workflows/events.json
    docker compose exec n8n n8n import:workflow --input=/workflows/progress.json
+   docker compose exec n8n n8n import:workflow --input=/workflows/commands.json
    ```
 
 5. Publish them. Only a published workflow listens on its `/webhook/` address.
@@ -245,6 +248,7 @@ A fourth, `n8n/workflows/subtitles.json`, translates subtitles with a model. It 
    docker compose exec n8n n8n publish:workflow --id=couchcallRequest
    docker compose exec n8n n8n publish:workflow --id=couchcallEvents
    docker compose exec n8n n8n publish:workflow --id=couchcallProgress
+   docker compose exec n8n n8n publish:workflow --id=couchcallCommands
    ```
 
    If this reports that a credential does not exist, a name from the table is misspelled. Correct it, then run the imports and these commands again.
@@ -259,6 +263,7 @@ The workflows read these settings from `.env`. The defaults fit the setup in thi
 | `TV_ROOT` | Sonarr's root folder for shows |
 | `PROFILE_DEFAULT`, `PROFILE_4K` | Names of the two quality profiles from steps 5 and 6. Radarr and Sonarr must both have them |
 | `MIN_FREE_GB_FILM`, `MIN_FREE_GB_SHOW` | Free space in GB that the drive must have before a film or a show is requested, 30 and 60 unless set. With less, the request is refused and the reply says how much is free. `0` turns a check off |
+| `LIST_PER_MESSAGE` | How many films or shows one message holds when the bot lists them, 50 unless set. A longer list is split over several messages |
 | `LOCK_TTL_SECONDS` | How long a second request for the same film, season or episode is refused |
 | `NOTHING_FOUND_MINUTES` | How long after a request the bot looks whether a release was found, and says so if none was. `0` turns this off |
 | `DOWNLOAD_PROGRESS` | `true` unless set: the message about a download is updated every minute with how far it is. `false` turns this off |
@@ -320,6 +325,19 @@ The relay ignores every chat that is not listed in `ALLOWED_CHAT_IDS`, without r
 
 Sending `/start` or `/help` returns a short usage hint and is not forwarded.
 
+These commands list what is in the library and what is on its way. They use no model, and the answer goes only to the chat that asked:
+
+| Command | Answer |
+| --- | --- |
+| `/films all`, `/tv all` | Everything in the library, A to Z |
+| `/films 20`, `/tv 20` | The 20 latest downloaded films, or the 20 shows with the latest downloaded episode, newest first. Any number works |
+| `/films status`, `/tv status` | What is being downloaded now, how far it is and how long it will take |
+| `/films`, `/tv`, or anything else after them | The forms above |
+
+A show is listed with the seasons you have: "Lantern Keeper (2022): S1, S2 (4 of 8)". A season without a number in brackets is complete; the number counts all its episodes, including those that have not aired yet.
+
+The lists come from Radarr and Sonarr, so a file in the library folders that was never imported there (step 8) is missing from them. "Latest" goes by the day a file arrived: a library imported in step 8 has the day of the import, and a film replaced by a better version counts as new. If Sonarr does not answer for some shows, `/tv 20` names them under the list instead of guessing their place. A torrent added to qBittorrent by hand does not show under `status`.
+
 "Searching for a release" does not mean that one exists: Radarr and Sonarr accept a request either way. So the bot looks again after `NOTHING_FOUND_MINUTES` (10 by default). If nothing is downloading by then, it writes "Nothing found yet for <title>. Radarr keeps looking, and I'll tell you when a download starts." If a release was found, it says nothing at that point; step 12 sets up the messages about the download itself.
 
 A show that is new to Sonarr is added with nothing monitored except what was asked for. A season request also covers episodes of that season that have not aired yet: Sonarr fetches each one when it is released. A season that comes out later is not fetched until it is asked for. A show that is already in Sonarr keeps its quality profile, and the reply says so when the message asked for a different one.
@@ -330,6 +348,8 @@ If something goes wrong:
 - **"Got it, looking…" and nothing after it.** The workflow failed part-way. Open **Executions** in n8n: the failed run shows the node that stopped and its error.
 - **"I couldn't reach the model…"** Check the OpenRouter key, its credit, and the model name in `OPENROUTER_MODEL`.
 - **"I couldn't reach Radarr."** or **"I couldn't reach Sonarr."** Check the `Radarr API key` or `Sonarr API key` credential and that the application is running.
+- **Nothing comes back after `/films` or `/tv`.** The command reached n8n, but the workflow failed. Open **Executions** of **Couchcall: commands** in n8n.
+- **"Couchcall is unavailable right now." only after `/films` or `/tv`.** The commands workflow is not imported or not published; step 10 has both commands for `commands.json`.
 - **"Not enough free space for…"** The drive has less free space than `MIN_FREE_GB_FILM` or `MIN_FREE_GB_SHOW` asks for. Nothing was requested. Free some space, or lower the limit in `.env`, then send the request again.
 - **"Radarr has no root folder…"** or **"Sonarr has no root folder…"** `MOVIES_ROOT` or `TV_ROOT` does not match a folder under Settings > Media Management > Root Folders in that application. For a show Sonarr already has, the folder that holds the show is missing there; the reply names where the show is.
 - **"…could not tell how much space is free…"** Radarr or Sonarr cannot reach its root folder. Check that the media drive is mounted.

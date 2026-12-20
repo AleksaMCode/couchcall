@@ -67,7 +67,7 @@
             {
               "id": "ccdefa5c-8fa0-48f3-a13a-7ee2be2b77a4",
               "name": "wait_minutes",
-              "value": "={{ Number($env.SUBTITLE_TRANSLATE_WAIT_MINUTES) }}",
+              "value": "={{ Number.isFinite(Number($env.SUBTITLE_TRANSLATE_WAIT_MINUTES)) ? Number($env.SUBTITLE_TRANSLATE_WAIT_MINUTES) : 5 }}",
               "type": "number"
             },
             {
@@ -85,7 +85,7 @@
             {
               "id": "24bbef93-e86d-42c5-8772-c1373a1e2096",
               "name": "entries_per_call",
-              "value": "={{ Number($env.SUBTITLE_TRANSLATE_ENTRIES_PER_CALL) }}",
+              "value": "={{ Number.isFinite(Number($env.SUBTITLE_TRANSLATE_ENTRIES_PER_CALL)) ? Number($env.SUBTITLE_TRANSLATE_ENTRIES_PER_CALL) : 300 }}",
               "type": "number"
             },
             {

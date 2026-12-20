@@ -1,0 +1,896 @@
+{
+  "id": "couchcallCommands",
+  "name": "Couchcall: commands",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. The command\nThe relay posts `/films` and `/tv` here once it has checked them: `all`, a number (the latest ones), or `status`. The answer goes to the chat that asked. Nothing is changed in Radarr or Sonarr.",
+        "height": 920,
+        "width": 1000,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -500
+      ],
+      "id": "4fa5d604-6bbf-45e6-9ece-8e87b4f2309b",
+      "name": "Note: commands"
+    },
+    {
+      "parameters": {
+        "content": "## 2. The list\nRadarr and Sonarr give what is in the library and what is being downloaded. For the latest shows, Sonarr is also asked when the episodes of each show arrived.",
+        "height": 920,
+        "width": 1480,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        980,
+        -500
+      ],
+      "id": "d0b68b87-9b1c-4d2d-b407-0ba97db0503c",
+      "name": "Note: lists"
+    },
+    {
+      "parameters": {
+        "content": "## 3. Send\nA long list is split over several messages, `LIST_PER_MESSAGE` lines each. They are sent one at a time, a second apart, because Telegram limits how fast a bot may write to a chat.",
+        "height": 920,
+        "width": 1160,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2500,
+        -500
+      ],
+      "id": "6a458e3d-410b-4668-ab1b-26f34939af57",
+      "name": "Note: send"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "couchcall-commands",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "48b3536b-15dd-4d15-bf87-7717483765a4",
+      "name": "Command from relay",
+      "webhookId": "d53355b9-38b9-44a5-b676-3a70aca0424f",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallWebhook",
+          "name": "Couchcall webhook secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "73568192-6e86-469e-a13e-f79593298255",
+              "name": "chat_id",
+              "value": "={{ $json.body.chat_id }}",
+              "type": "number"
+            },
+            {
+              "id": "f2b2547b-50d0-45b8-b97d-cdba47a47112",
+              "name": "command",
+              "value": "={{ $json.body.command }}",
+              "type": "string"
+            },
+            {
+              "id": "33c54b2e-8bfa-42a0-9455-a8e58351ad00",
+              "name": "action",
+              "value": "={{ $json.body.action }}",
+              "type": "string"
+            },
+            {
+              "id": "9e262e73-7167-4d29-9b33-d07f238b315f",
+              "name": "count",
+              "value": "={{ $json.body.count }}",
+              "type": "number"
+            },
+            {
+              "id": "57e328e5-6671-4c4b-89ef-f1356948b043",
+              "name": "per_message",
+              "value": "={{ Number($env.LIST_PER_MESSAGE) > 0 ? Number($env.LIST_PER_MESSAGE) : 50 }}",
+              "type": "number"
+            },
+            {
+              "id": "f52adf80-62b9-480c-95b4-2db2bee2d2ff",
+              "name": "radarr_url",
+              "value": "={{ $env.RADARR_URL }}",
+              "type": "string"
+            },
+            {
+              "id": "d967cf43-f03f-4a24-b578-dfb840ea8013",
+              "name": "sonarr_url",
+              "value": "={{ $env.SONARR_URL }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        220,
+        0
+      ],
+      "id": "30c2bcd3-6ff6-442e-9f32-f8c7b771ec77",
+      "name": "Settings"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c438960d-908f-493b-9126-b19501754c6c",
+                    "leftValue": "={{ $json.command + ' ' + ($json.action === 'status' ? 'status' : 'list') }}",
+                    "rightValue": "films list",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Films list"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "6547cce5-0510-4595-9339-609125cb4676",
+                    "leftValue": "={{ $json.command + ' ' + ($json.action === 'status' ? 'status' : 'list') }}",
+                    "rightValue": "films status",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Films status"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "1917936c-c3a5-445a-ae63-93f5580fb049",
+                    "leftValue": "={{ $json.command + ' ' + ($json.action === 'status' ? 'status' : 'list') }}",
+                    "rightValue": "tv list",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "TV list"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ddb46a5e-1976-47b0-b208-fc62d73f96d6",
+                    "leftValue": "={{ $json.command + ' ' + ($json.action === 'status' ? 'status' : 'list') }}",
+                    "rightValue": "tv status",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "TV status"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        660,
+        0
+      ],
+      "id": "e57dbd32-af7f-4268-a4bb-bce8176894c5",
+      "name": "What was asked?"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.radarr_url }}/api/v3/movie",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1040,
+        -300
+      ],
+      "id": "49bb394d-388c-4e28-9fa7-0bc66c88f42d",
+      "name": "Get the films",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallRadarr",
+          "name": "Radarr API key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Lists the films in the library, for /films all and /films <number>.\n//\n// Only films that have a file are listed, however the file got there. \"all\" is\n// sorted by title, the way Radarr sorts (without \"The\"). A number gives the\n// latest ones first, by the day their file arrived. A film that was replaced\n// by a better file counts from that day, and an imported library from the day\n// of the import.\n// Output: { title, empty, lines }: the heading, what to say when there is\n// nothing to list, and one line for each film.\n\nconst { action, count } = $('Settings').first().json;\n\nconst films = $input\n  .all()\n  .map((item) => item.json)\n  .filter((film) => film && film.hasFile === true);\n\nconst time = (film) => Date.parse(film.movieFile?.dateAdded ?? film.added ?? '') || 0;\nconst byTitle = (a, b) =>\n  String(a.sortTitle ?? a.title).localeCompare(String(b.sortTitle ?? b.title), 'en', { numeric: true }) ||\n  (a.year ?? 0) - (b.year ?? 0);\n\nfilms.sort(action === 'latest' ? (a, b) => time(b) - time(a) || byTitle(a, b) : byTitle);\nconst listed = action === 'latest' ? films.slice(0, count) : films;\n\nreturn [\n  {\n    json: {\n      title:\n        action === 'latest'\n          ? `Latest films: ${listed.length} of ${films.length}`\n          : `Films in the library: ${films.length}`,\n      empty: 'There are no films in the library yet.',\n      lines: listed.map((film) => (film.year ? `${film.title} (${film.year})` : film.title)),\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2140,
+        -300
+      ],
+      "id": "17fb347a-0f02-4c02-941a-c77678d6a335",
+      "name": "List the films"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.radarr_url }}/api/v3/queue?pageSize=200&includeMovie=true",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000,
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !Array.isArray($response.body.records) || $response.body.records.length < 200 || $response.body.page * $response.body.pageSize >= $response.body.totalRecords }}",
+              "limitPagesFetched": true,
+              "maxRequests": 50
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1040,
+        -120
+      ],
+      "id": "7502fb12-18f8-40ac-a076-99412a74d990",
+      "name": "Get the film queue",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallRadarr",
+          "name": "Radarr API key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/series",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1040,
+        60
+      ],
+      "id": "dc39aaaa-7cc4-4e0a-a145-31209a618a6e",
+      "name": "Get the shows",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallSonarr",
+          "name": "Sonarr API key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fb130a7b-cc3d-453d-89c9-6844b123d807",
+              "leftValue": "={{ $('Settings').first().json.action === 'latest' && $('Get the shows').all().some((item) => item.json.statistics?.episodeFileCount > 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1260,
+        60
+      ],
+      "id": "5ae60465-e5c1-4b14-b859-29042f00749b",
+      "name": "Latest shows only?",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Picks the shows whose episode files are asked for next, for /tv <number>.\n//\n// Sonarr's list of shows does not say when the latest episode of a show\n// arrived. Its episode files do, and they are read one show at a time, so a\n// show without any file is left out.\n// Output: one { series_id } for each show that has a file.\n\nreturn $('Get the shows')\n  .all()\n  .map((item) => item.json)\n  .filter((show) => show?.statistics?.episodeFileCount > 0)\n  .map((show) => ({ json: { series_id: show.id } }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1480,
+        60
+      ],
+      "id": "640b12b3-48cc-4b5c-88b0-6ff794d9d294",
+      "name": "Shows with files"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/episodefile?seriesId={{ $json.series_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000,
+          "batching": {
+            "batch": {
+              "batchSize": 10,
+              "batchInterval": 100
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1700,
+        60
+      ],
+      "id": "7db9d93c-0aea-46de-9add-c7fe02578fe0",
+      "name": "Get their episode files",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallSonarr",
+          "name": "Sonarr API key"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Lists the shows in the library, for /tv all and /tv <number>.\n//\n// Only shows that have an episode file are listed, each with its seasons that\n// do: \"S1-S3, S5 (4 of 8)\". A season without a number in brackets is complete.\n// The count is of all its episodes, including those that have not aired yet.\n// \"all\" is sorted by title, the way Sonarr sorts (without \"The\"). A number\n// gives the shows with the latest episode first, by the day its file arrived;\n// see \"List the films\" for what that day is. A show whose files could not be\n// read has no such day. It is not given a place, but named under the list.\n// Output: { title, empty, lines }: the heading, what to say when there is\n// nothing to list, and one line for each show.\n\nconst { action, count } = $('Settings').first().json;\n\nconst shows = $('Get the shows')\n  .all()\n  .map((item) => item.json)\n  .filter((show) => show?.statistics?.episodeFileCount > 0);\n\n// When the latest file of each show arrived. The day a show was added to Sonarr\n// says something else, so it does not stand in for one that is missing.\nconst latest = new Map();\nif ($('Get their episode files').isExecuted) {\n  for (const { json: file } of $('Get their episode files').all()) {\n    const arrived = Date.parse(file?.dateAdded ?? '');\n    if (arrived > (latest.get(file.seriesId) ?? 0)) latest.set(file.seriesId, arrived);\n  }\n}\nconst byTitle = (a, b) =>\n  String(a.sortTitle ?? a.title).localeCompare(String(b.sortTitle ?? b.title), 'en', { numeric: true }) ||\n  (a.year ?? 0) - (b.year ?? 0);\n\nconst seasons = (show) => {\n  const held = (show.seasons ?? [])\n    .filter((season) => season.statistics?.episodeFileCount > 0)\n    .sort((a, b) => a.seasonNumber - b.seasonNumber);\n  const parts = [];\n  let run = null; // complete seasons that follow one another\n  for (const { seasonNumber: number, statistics } of held) {\n    if (number === 0) continue;\n    const total = Math.max(statistics.totalEpisodeCount ?? 0, statistics.episodeFileCount);\n    if (statistics.episodeFileCount < total) {\n      parts.push(`S${number} (${statistics.episodeFileCount} of ${total})`);\n      run = null;\n    } else if (run && run.last === number - 1) {\n      run.last = number;\n      parts[parts.length - 1] = `S${run.first}-S${number}`;\n    } else {\n      run = { first: number, last: number };\n      parts.push(`S${number}`);\n    }\n  }\n  // Season 0. Few people have all of a show's specials, so they are not counted.\n  if (held.some((season) => season.seasonNumber === 0)) parts.push('specials');\n  return parts.join(', ');\n};\n\n// TVDB adds the year to some titles by itself.\nconst name = (show) => (show.year && !/\\(\\d{4}\\)\\s*$/.test(show.title) ? `${show.title} (${show.year})` : show.title);\n\nconst line = (show) => [name(show), seasons(show)].filter(Boolean).join(': ');\n\nshows.sort(byTitle);\nconst none = 'There are no TV shows in the library yet.';\nif (action !== 'latest') {\n  return [{ json: { title: `TV shows in the library: ${shows.length}`, empty: none, lines: shows.map(line) } }];\n}\n\nconst unknown = shows.filter((show) => !latest.has(show.id));\nconst listed = shows\n  .filter((show) => latest.has(show.id))\n  .sort((a, b) => latest.get(b.id) - latest.get(a.id) || byTitle(a, b))\n  .slice(0, count);\n\nconst lines = listed.map(line);\nif (listed.length > 0 && unknown.length > 0) {\n  lines.push(\n    '\\nThis list may be incomplete. Sonarr did not say when the latest episode of these arrived:',\n    ...unknown.map(line),\n  );\n}\n\nreturn [\n  {\n    json: {\n      title: `Latest TV shows: ${listed.length} of ${shows.length}`,\n      // Naming the whole library would not help when no day is known at all.\n      empty:\n        shows.length > 0\n          ? 'Sonarr did not say when the episodes of any show arrived, so I cannot tell which are the latest. Try again later.'\n          : none,\n      lines,\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2140,
+        60
+      ],
+      "id": "fd5c662c-a4cd-4ac7-af6f-c1fb8e2c9c82",
+      "name": "List the shows"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').first().json.sonarr_url }}/api/v3/queue?pageSize=200&includeSeries=true&includeEpisode=true",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000,
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !Array.isArray($response.body.records) || $response.body.records.length < 200 || $response.body.page * $response.body.pageSize >= $response.body.totalRecords }}",
+              "limitPagesFetched": true,
+              "maxRequests": 50
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1040,
+        240
+      ],
+      "id": "c50a6f9b-1a6f-4f70-a09b-d06f90f7c4d7",
+      "name": "Get the show queue",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallSonarr",
+          "name": "Sonarr API key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Lists what is being downloaded, for /films status and /tv status.\n//\n// The input is the queue of Radarr or of Sonarr, one item for each page. A\n// season pack is in Sonarr's queue once per episode, each time with the\n// numbers of the whole download, so its records are put together into one line.\n// How a record is read is the same as in \"List the downloads\" of the progress\n// workflow. Code nodes cannot share code, so a change to one belongs in both.\n// Output: { title, empty, lines }: the heading, what to say when there is\n// nothing to list, and one line for each download.\n\nconst isTv = $('Settings').first().json.command === 'tv';\n\nconst lower = (value) => String(value ?? '').toLowerCase();\n\n// \"00:12:30\", or \"1.02:00:00\" with days in front.\nconst seconds = (timeleft) => {\n  const match = /^(?:(\\d+)\\.)?(\\d{1,2}):(\\d{2}):(\\d{2})/.exec(String(timeleft ?? ''));\n  if (!match) return null;\n  const [days, hours, minutes, secs] = match.slice(1).map((part) => Number(part ?? 0));\n  return ((days * 24 + hours) * 60 + minutes) * 60 + secs;\n};\n\nconst stateOf = (record) => {\n  const status = lower(record.status);\n  const tracked = lower(record.trackedDownloadState);\n  if (tracked === 'importblocked') return 'blocked';\n  if (status === 'completed' || tracked.startsWith('import')) return 'importing';\n  if (status === 'failed' || tracked.startsWith('failed')) return 'failed';\n  const said = [\n    record.errorMessage,\n    ...(record.statusMessages ?? []).flatMap((m) => [m?.title, ...(m?.messages ?? [])]),\n  ];\n  if (said.some((text) => /stalled/i.test(String(text ?? '')))) return 'stalled';\n  if (status === 'paused') return 'paused';\n  if (status === 'queued' || status === 'delay') return 'waiting';\n  // Held back until Radarr or Sonarr can reach qBittorrent again.\n  if (status === 'downloadclientunavailable') return 'unavailable';\n  return 'downloading';\n};\n\n// \"about 12 min\", \"about 2 h 5 min\". More than a day is what a download says\n// in its first moments, before it has any speed, and is not shown.\nconst duration = (left) => {\n  if (left === null || left >= 86400) return null;\n  if (left < 60) return 'less than a minute';\n  const minutes = Math.ceil(left / 60);\n  if (minutes < 60) return `about ${minutes} min`;\n  const rest = minutes % 60;\n  return `about ${Math.floor(minutes / 60)} h${rest === 0 ? '' : ` ${rest} min`}`;\n};\n\nconst progress = (record) => {\n  const state = stateOf(record);\n  if (state === 'importing') return 'downloaded, importing into the library';\n  if (state === 'blocked') return 'downloaded, but the import needs your help: look at Activity > Queue';\n  if (state === 'waiting') return 'waiting to start';\n  if (state === 'unavailable') return 'waiting for the download client';\n  if (state === 'failed') return 'stopped with an error';\n  const size = Number(record.size);\n  const left = Number(record.sizeleft);\n  const percent =\n    size > 0 && Number.isFinite(left)\n      ? `${Math.min(100, Math.max(0, Math.floor(((size - left) / size) * 100)))}%`\n      : null;\n  if (state === 'stalled' || state === 'paused') return [percent, state].filter(Boolean).join(', ');\n  const time = duration(seconds(record.timeleft));\n  return [percent, time === null ? null : `${time} left`].filter(Boolean).join(', ') || 'starting';\n};\n\nconst downloads = new Map();\nfor (const { json: page } of $input.all()) {\n  for (const record of Array.isArray(page?.records) ? page.records : []) {\n    if (!record) continue;\n    // A release that is held back has no download yet, only its own name.\n    const key = lower(record.downloadId).trim() || `release:${record.title ?? record.id}`;\n    if (!downloads.has(key)) downloads.set(key, []);\n    downloads.get(key).push(record);\n  }\n}\n\nconst two = (number) => String(number).padStart(2, '0');\n// The episode, or the seasons when the download has several episodes.\nconst episodes = (records) => {\n  const found = new Map();\n  for (const record of records) {\n    const season = record.episode?.seasonNumber ?? record.seasonNumber;\n    if (!Number.isInteger(season)) continue;\n    const episode = record.episode?.episodeNumber;\n    found.set(`${season}x${episode ?? record.episodeId ?? ''}`, { season, episode });\n  }\n  const all = [...found.values()];\n  if (all.length === 1 && Number.isInteger(all[0].episode)) return `S${two(all[0].season)}E${two(all[0].episode)}`;\n  const seasons = [...new Set(all.map(({ season }) => season))].sort((a, b) => a - b);\n  return seasons.map((season) => `S${season}`).join(', ');\n};\n\nconst name = (records) => {\n  const [first] = records;\n  const item = isTv ? first.series : first.movie;\n  if (!item?.title) return first.title ?? 'Unknown';\n  const title = item.year && !/\\(\\d{4}\\)\\s*$/.test(item.title) ? `${item.title} (${item.year})` : item.title;\n  return isTv ? [title, episodes(records)].filter(Boolean).join(' ') : title;\n};\n\nconst lines = [...downloads.values()]\n  .map((records) => `${name(records)}: ${progress(records[0])}`)\n  .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));\n\nreturn [\n  {\n    json: {\n      title: `${isTv ? 'TV' : 'Film'} downloads: ${lines.length}`,\n      empty: `No ${isTv ? 'TV show' : 'film'} is being downloaded right now.`,\n      lines,\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2140,
+        -120
+      ],
+      "id": "fd019e85-3cee-478a-a366-084d27acbc15",
+      "name": "List the active downloads"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3b0883d4-084a-47c8-8454-9ac6b346d9cf",
+              "name": "text",
+              "value": "I couldn't reach Radarr. Check that it is running, then try again.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1480,
+        -420
+      ],
+      "id": "96f5c270-f488-4971-bc89-209aef6533f5",
+      "name": "Reply: Radarr failed"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "555fbd63-462c-4587-a060-74f83b2b8b3e",
+              "name": "text",
+              "value": "I couldn't reach Sonarr. Check that it is running, then try again.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1480,
+        280
+      ],
+      "id": "f7095576-4b1d-4f07-94e8-a0ec5bbd607f",
+      "name": "Reply: Sonarr failed"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Splits a list into messages for the chat.\n//\n// A message holds at most as many lines as LIST_PER_MESSAGE says. Telegram\n// refuses a message of more than 4096 characters, so one that would get longer\n// ends earlier. Each message starts with the heading, and says which part it\n// is when there are several.\n// Output: one { text } for each message, in order.\n\nconst MAX_LENGTH = 4096;\nconst DEFAULT_LINES = 50;\n\nconst { title, empty, lines } = $input.first().json;\nif (lines.length === 0) return [{ json: { text: empty } }];\n\nconst setting = Math.floor(Number($('Settings').first().json.per_message));\nconst perMessage = setting > 0 ? setting : DEFAULT_LINES;\n\n// What is left after the heading with its part, such as \" (12/34)\".\nconst room = MAX_LENGTH - title.length - 20;\n\nconst parts = [];\nlet length = 0;\nfor (const line of lines) {\n  // No title is this long. Cutting one is better than losing the whole list.\n  const text = line.length > room ? `${line.slice(0, room - 1)}…` : line;\n  const part = parts[parts.length - 1];\n  if (!part || part.length >= perMessage || length + 1 + text.length > room) {\n    parts.push([text]);\n    length = text.length;\n  } else {\n    part.push(text);\n    length += 1 + text.length;\n  }\n}\n\nreturn parts.map((part, index) => {\n  const heading = parts.length > 1 ? `${title} (${index + 1}/${parts.length})` : title;\n  return { json: { text: [heading, '', ...part].join('\\n') } };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2560,
+        -120
+      ],
+      "id": "e239cecb-993d-4fe2-a326-f4d84d405264",
+      "name": "Write the messages"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2860,
+        0
+      ],
+      "id": "90055d5d-9c43-4252-bd40-cace521a423d",
+      "name": "One at a time"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Settings').first().json.chat_id }}",
+        "text": "={{ $json.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3100,
+        0
+      ],
+      "id": "4c82cb92-fd57-4d68-9323-fd48a19b0288",
+      "name": "Send message",
+      "credentials": {
+        "telegramApi": {
+          "id": "couchcallTelegram",
+          "name": "Couchcall bot"
+        }
+      },
+      "webhookId": "2fbb9be0-c7cf-4365-81a8-f50d06d1fff9",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "amount": 1,
+        "unit": "seconds"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3320,
+        0
+      ],
+      "id": "50b8dc95-617f-4ea2-8256-0db82f320c14",
+      "name": "Wait a second",
+      "webhookId": "1b948cdc-ee6e-4a25-bbea-e626d5c97ab1"
+    }
+  ],
+  "connections": {
+    "Command from relay": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "What was asked?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What was asked?": {
+      "main": [
+        [
+          {
+            "node": "Get the films",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get the film queue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get the shows",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get the show queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the films": {
+      "main": [
+        [
+          {
+            "node": "List the films",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: Radarr failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List the films": {
+      "main": [
+        [
+          {
+            "node": "Write the messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the film queue": {
+      "main": [
+        [
+          {
+            "node": "List the active downloads",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: Radarr failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the show queue": {
+      "main": [
+        [
+          {
+            "node": "List the active downloads",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: Sonarr failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List the active downloads": {
+      "main": [
+        [
+          {
+            "node": "Write the messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the shows": {
+      "main": [
+        [
+          {
+            "node": "Latest shows only?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: Sonarr failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Latest shows only?": {
+      "main": [
+        [
+          {
+            "node": "Shows with files",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "List the shows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shows with files": {
+      "main": [
+        [
+          {
+            "node": "Get their episode files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get their episode files": {
+      "main": [
+        [
+          {
+            "node": "List the shows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List the shows": {
+      "main": [
+        [
+          {
+            "node": "Write the messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the messages": {
+      "main": [
+        [
+          {
+            "node": "One at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: Radarr failed": {
+      "main": [
+        [
+          {
+            "node": "One at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: Sonarr failed": {
+      "main": [
+        [
+          {
+            "node": "One at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One at a time": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message": {
+      "main": [
+        [
+          {
+            "node": "Wait a second",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait a second": {
+      "main": [
+        [
+          {
+            "node": "One at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none"
+  },
+  "active": false,
+  "pinData": {}
+}
