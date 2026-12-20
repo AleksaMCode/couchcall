@@ -1,0 +1,49 @@
+# Changelog
+
+All notable changes to this project are written down in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2026-12-20
+
+The first release: a self-hosted Telegram bot that turns a message like "get me Metropolis" into a film or TV episode in your media server's library.
+
+### Added
+
+#### Requests
+
+- Ask for a film, a season or a single episode in plain words, in English or Serbian. A model, reached through OpenRouter, reads the message.
+- Ask for 4K in the message. The default is 1080p.
+- When several titles match, the bot asks for what tells them apart, such as the year.
+- A title that is already in the library, or was requested a short while ago, is not requested again.
+- A request is refused when the drive is low on free space, with separate limits for films and shows.
+- Say "no subs" or "no AI translation" to turn off subtitles, or only their translation, for a request.
+
+#### Messages about downloads
+
+- The chat that asked is told when a download starts, when the file is in the library, and when a download needs help.
+- The "Downloading" message is updated every minute with the progress and the time left.
+- The bot says when nothing has been found yet, and when a download stays stalled.
+
+#### Library commands
+
+- `/films` and `/tv` list the whole library (`all`), the latest downloads (a number), how many titles there are (`count`) and what is being downloaded now (`status`).
+
+#### Subtitles
+
+- Bazarr downloads subtitles for films and shows.
+- Optional: a model translates a subtitle when Bazarr finds none in your language.
+- Optional: `/subtitles <title>` looks for missing subtitles at once, and `/translate <title>` translates the English subtitle file of a title in the library.
+
+#### Running it
+
+- One Docker Compose stack with the relay, n8n, Valkey, Radarr, Sonarr, Prowlarr, qBittorrent and Bazarr, each image at a fixed version.
+- No port has to be opened to the internet: the relay only makes outbound connections. It ignores every chat that is not on its allowlist.
+- A [setup guide](docs/setup.md), from preparing the drive to testing the bot.
+
+### Known limitations
+
+- A whole show cannot be requested at once, only a season or an episode.
+- `/translate` needs the English subtitle as a file of its own. One inside the video file is not used.
+
+[1.0.0]: https://github.com/AleksaMCode/couchcall/releases/tag/v1.0.0
