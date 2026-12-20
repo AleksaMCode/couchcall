@@ -277,6 +277,27 @@ test('each command is answered by its own branch, and a failed call names the ap
   });
 });
 
+test('each command and action is matched by its own rule only', () => {
+  const { values } = node('What was asked?').parameters.rules;
+  const matched = ($json) =>
+    values
+      .filter(({ conditions }) => {
+        const [{ leftValue, rightValue }] = conditions.conditions;
+        return new Function('$json', `return (${leftValue.replace(/^=\{\{|\}\}$/g, '')});`)($json) === rightValue;
+      })
+      .map(({ outputKey }) => outputKey);
+  for (const [command, action, rule] of [
+    ['films', 'all', 'Films list'],
+    ['films', 'latest', 'Films list'],
+    ['films', 'status', 'Films status'],
+    ['tv', 'all', 'TV list'],
+    ['tv', 'latest', 'TV list'],
+    ['tv', 'status', 'TV status'],
+  ]) {
+    assert.deepEqual(matched({ command, action }), [rule], `${command} ${action}`);
+  }
+});
+
 test('the answer goes only to the chat that asked', () => {
   const senders = workflow.nodes.filter(({ type }) => type === 'n8n-nodes-base.telegram');
   assert.deepEqual(
