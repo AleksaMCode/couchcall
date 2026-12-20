@@ -37,11 +37,16 @@ const title = text(answer.title);
 const mediaType = ['movie', 'tv'].includes(answer.media_type) ? answer.media_type : null;
 if (!title || !mediaType) return fail("I couldn't tell what you want to download.");
 
-// For season and episode, null means the message did not state one. A number
+// For year, season and episode, null means the message did not state one. A number
 // that was stated but is out of range is refused, so that it is never treated
 // as "not stated": "S01E00" must not turn into a request for all of season 1.
 const stated = (value) => value !== null && value !== undefined;
 const shown = (value) => (['number', 'string'].includes(typeof value) ? ` ${value}` : '');
+
+const year = whole(answer.year, 1880, 2100);
+if (year === null && stated(answer.year)) {
+  return fail(`Year${shown(answer.year)} is not a valid year. Use a year from 1880 to 2100.`);
+}
 
 const season = whole(answer.season, 0, 1000);
 const episode = whole(answer.episode, 1, 10000);
@@ -76,7 +81,7 @@ return [
       request: {
         media_type: mediaType,
         title,
-        year: whole(answer.year, 1880, 2100),
+        year,
         season,
         episode,
         // No resolution in the message means 1080p.
