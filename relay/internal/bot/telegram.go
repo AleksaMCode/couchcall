@@ -17,7 +17,14 @@ const pollTimeout = 30 * time.Second
 // Run connects to Telegram with long polling and passes every text message
 // to h until ctx is cancelled. All connections are outbound.
 func Run(ctx context.Context, token string, h *Handler, log *slog.Logger) error {
+	return run(ctx, tele.DefaultApiURL, token, h, log)
+}
+
+// run is Run with the address of the Telegram API as an argument, so that the
+// tests can put a server of their own in Telegram's place.
+func run(ctx context.Context, apiURL, token string, h *Handler, log *slog.Logger) error {
 	b, err := tele.NewBot(tele.Settings{
+		URL:    apiURL,
 		Token:  token,
 		Poller: newBackoffPoller(ctx, pollTimeout, []string{"message"}, log),
 		OnError: func(err error, _ tele.Context) {

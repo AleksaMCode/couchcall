@@ -201,3 +201,55 @@ func TestPollerDoesNotReportTheRequestCancelledByShutdown(t *testing.T) {
 		t.Errorf("logged on shutdown: %s", logs.String())
 	}
 }
+
+func TestPollerStopsWhileDeliveringAnUpdate(t *testing.T) {
+	stop := make(chan struct{})
+	fetched := make(chan struct{})
+
+	p := &backoffPoller{
+		ctx:        context.Background(),
+		log:        slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)),
+		minBackoff: time.Second,
+		maxBackoff: time.Second,
+		after:      time.After,
+		fetch: func(*tele.Bot, int) ([]tele.Update, error) {
+			close(fetched)
+			return []tele.Update{{ID: 5}}, nil
+		},
+	}
+
+	done := make(chan struct{})
+	go func() {
+		p.Poll(nil, make(chan tele.Update), stop) // nobody takes the update
+		close(done)
+	}()
+
+	<-fetched
+	close(stop)
+
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("poller kept waiting to deliver the update")
+	}
+	if p.lastUpdateID != 0 {
+		t.Errorf("lastUpdateID = %d, want 0: the update was not delivered", p.lastUpdateID)
+	}
+}
+
+func TestPollerDoesNotPollAfterShutdown(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	p := &backoffPoller{
+		ctx:   ctx,
+		log:   slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)),
+		after: time.After,
+		fetch: func(*tele.Bot, int) ([]tele.Update, error) {
+			t.Error("asked Telegram for updates after shutdown")
+			return nil, nil
+		},
+	}
+
+	p.Poll(nil, make(chan tele.Update), make(chan struct{}))
+}

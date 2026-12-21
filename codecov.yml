@@ -1,0 +1,36 @@
+codecov:
+  # The pipeline uploads two reports: the relay's and the workflow code's.
+  # Wait for both before reporting, so a check is never judged on one alone.
+  notify:
+    after_n_builds: 2
+
+coverage:
+  status:
+    project:
+      default:
+        target: 90%
+      relay:
+        target: 90%
+        flags:
+          - relay
+      workflow:
+        target: 90%
+        flags:
+          - workflow
+    # How much of the lines a pull request adds or changes the tests cover.
+    # This one is only reported: it never fails, so a pull request is judged
+    # on the totals above alone.
+    patch:
+      default:
+        informational: true
+
+flags:
+  relay:
+    paths:
+      - relay/
+  workflow:
+    paths:
+      - n8n/code/
+
+comment:
+  after_n_builds: 2

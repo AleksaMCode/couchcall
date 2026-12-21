@@ -25,14 +25,15 @@ jobs:
         id: test
         run: go test -race -covermode=atomic -coverprofile=coverage.txt ./...
 
-      # - name: Upload coverage to Codecov
-      #   if: ${{ !cancelled() && steps.test.outcome == 'success' }}
-      #   uses: codecov/codecov-action@v7
-      #   with:
-      #     token: ${{ secrets.CODECOV_TOKEN }}
-      #     files: relay/coverage.txt
-      #     disable_search: true
-      #     fail_ci_if_error: true
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: relay/coverage.txt
+          flags: relay
+          disable_search: true
+          fail_ci_if_error: true
 
   workflow:
     name: Workflow code
@@ -40,15 +41,36 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check and test the workflow's code
+        id: test
         # The code of the workflow's Code nodes is kept in n8n/code/ and
         # copied into the workflow files. This fails when the two differ, then
         # runs the tests. It uses the Node.js inside the n8n image named in
         # compose.yaml, which is the one that runs this code in n8n.
+        #
+        # The tests also measure how much of the code files they cover. The
+        # report is written to coverage/lcov.info, in a folder of its own
+        # because n8n/ is mounted read-only. It names the files from inside
+        # n8n/, so "n8n/" is put in front of each name afterwards.
         run: |
           image="$(sed -n 's/^ *image: *\(.*n8nio\/n8n:.*\)$/\1/p' compose.yaml)"
-          docker run --rm -v "$PWD/n8n:/n8n:ro" -w /n8n --entrypoint sh "$image" -ec '
+          mkdir -m 777 coverage
+          docker run --rm -v "$PWD/n8n:/n8n:ro" -v "$PWD/coverage:/coverage" -w /n8n --entrypoint sh "$image" -ec '
             node sync.js --check
-            node --test "test/*.test.js"'
+            node --test --experimental-test-coverage --test-coverage-include="code/**" \
+              --test-reporter=spec --test-reporter-destination=stdout \
+              --test-reporter=lcov --test-reporter-destination=/coverage/lcov.info \
+              "test/*.test.js"'
+          sed -i 's|^SF:|SF:n8n/|' coverage/lcov.info
+
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: coverage/lcov.info
+          flags: workflow
+          disable_search: true
+          fail_ci_if_error: true
 
   stack:
     name: Compose file and relay image
