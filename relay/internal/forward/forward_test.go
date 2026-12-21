@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -183,5 +184,15 @@ func TestForwardCommandSendsPayloadAndSecret(t *testing.T) {
 	}
 	if secret != "s3cret" {
 		t.Errorf("secret header = %q", secret)
+	}
+}
+
+func TestForwardReportsAnAddressItCannotUse(t *testing.T) {
+	c := New("http://n8n\n:5678/webhook", "s3cret") // a line break is not allowed in an address
+	c.Backoff = func(int) time.Duration { return 0 }
+
+	err := c.Forward(context.Background(), sample)
+	if err == nil || !strings.Contains(err.Error(), "build request") {
+		t.Errorf("err = %v, want one that says the request could not be built", err)
 	}
 }
