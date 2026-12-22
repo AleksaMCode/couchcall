@@ -60,7 +60,8 @@ func (h *Handler) commandTable() []commandSpec {
 		},
 		{
 			name:    CommandTranslate,
-			summary: "translate the subtitles of a title in the library with AI, as /translate Lantern Keeper S02E03",
+			summary: "translate the subtitles of a title in the library with AI, as /translate Lantern Keeper S02E03, " +
+				"or /translate Metropolis from German to use its German subtitles",
 			run:     h.aboutTitle(CommandTranslate, "whose subtitles to translate"),
 		},
 	}
