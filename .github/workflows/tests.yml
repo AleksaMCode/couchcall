@@ -35,6 +35,34 @@ jobs:
           disable_search: true
           fail_ci_if_error: true
 
+  transcriber:
+    name: Transcriber unit tests
+    runs-on: ubuntu-26.04
+    defaults:
+      run:
+        working-directory: transcriber
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: transcriber/go.mod
+          # The transcriber uses the standard library only, so it has no
+          # go.sum to name here.
+          cache-dependency-path: transcriber/go.mod
+      - name: Test
+        id: test
+        run: go test -race -covermode=atomic -coverprofile=coverage.txt ./...
+
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: transcriber/coverage.txt
+          flags: transcriber
+          disable_search: true
+          fail_ci_if_error: true
+
   workflow:
     name: Workflow code
     runs-on: ubuntu-26.04

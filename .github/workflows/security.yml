@@ -14,8 +14,19 @@ permissions:
 
 jobs:
   govulncheck:
-    name: govulncheck (relay)
+    name: govulncheck (${{ matrix.module }})
     runs-on: ubuntu-26.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - module: relay
+            sums: relay/go.sum
+          # The transcriber uses the standard library only, so it has no
+          # go.sum.
+          - module: transcriber
+            sums: transcriber/go.mod
 
     steps:
       - name: Checkout repo
@@ -24,13 +35,13 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version-file: relay/go.mod
-          cache-dependency-path: relay/go.sum
+          go-version-file: ${{ matrix.module }}/go.mod
+          cache-dependency-path: ${{ matrix.sums }}
 
       # Reports known vulnerabilities in the Go standard library and in the
-      # relay's dependencies, limited to code the relay actually calls.
+      # module's dependencies, limited to code the module actually calls.
       - name: Run govulncheck
-        working-directory: relay
+        working-directory: ${{ matrix.module }}
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
   # Looks for committed secrets (tokens, keys, passwords) in the whole git

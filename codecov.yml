@@ -1,8 +1,9 @@
 codecov:
-  # The pipeline uploads two reports: the relay's and the workflow code's.
-  # Wait for both before reporting, so a check is never judged on one alone.
+  # The pipeline uploads three reports: the relay's, the transcriber's and
+  # the workflow code's. Wait for all before reporting, so a check is never
+  # judged on a part alone.
   notify:
-    after_n_builds: 2
+    after_n_builds: 3
 
 coverage:
   status:
@@ -13,6 +14,10 @@ coverage:
         target: 90%
         flags:
           - relay
+      transcriber:
+        target: 90%
+        flags:
+          - transcriber
       workflow:
         target: 90%
         flags:
@@ -28,9 +33,12 @@ flags:
   relay:
     paths:
       - relay/
+  transcriber:
+    paths:
+      - transcriber/
   workflow:
     paths:
       - n8n/code/
 
 comment:
-  after_n_builds: 2
+  after_n_builds: 3
