@@ -4,6 +4,12 @@ All notable changes to this project are written down in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `/translate <title> from <language>` translates from the subtitle in that language instead of the one set in SUBTITLE_TRANSLATE_FROM`.
+
 ## [1.0.0] - 2026-12-20
 
 The first release: a self-hosted Telegram bot that turns a message like "get me Metropolis" into a film or TV episode in your media server's library.
