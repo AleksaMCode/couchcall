@@ -2,30 +2,33 @@
 
 RELAY_DIR := relay
 RELAY_BIN := bin/relay
+TRANSCRIBER_DIR := transcriber
 
 # The formatter for the workflow's JavaScript. It is fetched by npx when first
 # used, so nothing is installed into the repository. The version is fixed so
 # that everyone, and the pipeline, formats the same way.
 PRETTIER := npx --yes prettier@3.10.2
 
-.PHONY: build run test test-relay test-workflow coverage coverage-relay coverage-workflow
-.PHONY: fmt fmt-relay fmt-workflow fmt-check-workflow lint lint-relay
+.PHONY: build run test test-relay test-transcriber test-workflow
+.PHONY: coverage coverage-relay coverage-transcriber coverage-workflow
+.PHONY: fmt fmt-relay fmt-transcriber fmt-workflow fmt-check-workflow lint lint-relay lint-transcriber
 .PHONY: audit workflow up down destroy destroy-all
 
 # --- Everything -------------------------------------------------------------
 
-# Run all tests: the relay's and the workflow's.
-test: test-relay test-workflow
+# Run all tests: the relay's, the transcriber's and the workflow's.
+test: test-relay test-transcriber test-workflow
 
 # Run all tests and report how much of the code they cover.
-coverage: coverage-relay coverage-workflow
+coverage: coverage-relay coverage-transcriber coverage-workflow
 
-# Format all code: the relay's and the workflow's.
-fmt: fmt-relay fmt-workflow
+# Format all code: the relay's, the transcriber's and the workflow's.
+fmt: fmt-relay fmt-transcriber fmt-workflow
 
-# Lint the code. Only the relay has a linter; the workflow's JavaScript has a
-# formatter, and `make fmt-check-workflow` reports what is not formatted.
-lint: lint-relay
+# Lint the code. The relay and the transcriber have a linter; the workflow's
+# JavaScript has a formatter, and `make fmt-check-workflow` reports what is
+# not formatted.
+lint: lint-relay lint-transcriber
 
 # --- Relay (Go) -------------------------------------------------------------
 
@@ -64,9 +67,30 @@ fmt-relay:
 lint-relay:
 	cd $(RELAY_DIR) && golangci-lint run ./...
 
-# Check the relay for known vulnerabilities (govulncheck).
+# Check the relay and the transcriber for known vulnerabilities (govulncheck).
 audit:
 	cd $(RELAY_DIR) && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+	cd $(TRANSCRIBER_DIR) && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+# --- Transcriber (Go) -------------------------------------------------------
+
+# Run the transcriber's tests.
+test-transcriber:
+	cd $(TRANSCRIBER_DIR) && go test ./...
+
+# Run the transcriber's tests and report how much of its code they cover, as
+# `coverage-relay` does. The details are written to transcriber/coverage.txt.
+coverage-transcriber:
+	cd $(TRANSCRIBER_DIR) && go test -covermode=atomic -coverprofile=coverage.txt ./...
+	cd $(TRANSCRIBER_DIR) && go tool cover -func=coverage.txt | tail -n 1
+
+# Format the transcriber's code (gofumpt, goimports, golines).
+fmt-transcriber:
+	cd $(TRANSCRIBER_DIR) && golangci-lint fmt
+
+# Lint the transcriber's code and report unformatted files.
+lint-transcriber:
+	cd $(TRANSCRIBER_DIR) && golangci-lint run ./...
 
 # --- Workflow (n8n) ---------------------------------------------------------
 
