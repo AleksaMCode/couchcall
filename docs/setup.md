@@ -595,6 +595,7 @@ Two commands work on what is already in the library. They are kept apart on purp
 | --- | --- |
 | `/subtitles Metropolis` | Bazarr looks at once for the subtitles that are missing, in the languages of its profile. Nothing is translated |
 | `/translate Metropolis` | The English subtitle is translated with the model of this step. Nothing is downloaded, and without an English subtitle the command fails |
+| `/translate Metropolis from German` | The same, from the German subtitle instead |
 
 For a show, name a season or an episode: `/translate Lantern Keeper season 2` or `/subtitles Lantern Keeper S02E03`. The title can be written in English or Serbian. If a film and a show share it, the bot asks which one is meant; add the word "film" or "show", or the year.
 
@@ -611,7 +612,8 @@ For a show, name a season or an episode: `/translate Lantern Keeper season 2` or
 
 Things to know:
 
-- **`/translate` needs the English subtitle as a file of its own.** One that is only inside the video file is not used, and the reply says so.
+- **`/translate` translates from `SUBTITLE_TRANSLATE_FROM` unless the message names a language**, in English or Serbian: "from German", "sa nemačkog". The language to translate into is always `SUBTITLE_TRANSLATE_TO`. A language the model does not recognise is left out, and the setting is used; the first reply says which language is translated from.
+- **`/translate` needs the subtitle to translate from as a file of its own.** One that is only inside the video file is not used, and the reply says so.
 - **`/translate` does not look at `SUBTITLE_TRANSLATE_SKIP_IF`**, and a request that declined the translation does not stop it: the command is the newer wish. It does stop when there already is a subtitle in the language to translate to.
 - **What `/subtitles` fetches is not translated**, not even for a title whose request allowed it. This holds for at least an hour after the command. Send `/translate` if you want it.
 - **`/subtitles` uses the daily limit of your subtitle provider.** A search that finds nothing can also mean that the limit was reached.

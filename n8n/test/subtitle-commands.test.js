@@ -25,6 +25,7 @@ const ANSWER = {
   year: null,
   season: null,
   episode: null,
+  from: null,
   several: false,
 };
 const check = async (answer = {}, settings = {}) =>
@@ -68,6 +69,32 @@ test('only /translate needs the language settings', async () => {
   assert.match((await check({}, { translate_to: 'en' })).reply, /not set up correctly/);
   assert.match((await check({}, { translate_to: 'fre' })).reply, /not set up correctly/);
   assert.equal((await check({}, { command: 'subtitles', translate_to: '' })).ok, true);
+});
+
+test('a language named in the message is translated from, in place of the setting', async () => {
+  assert.equal((await check({ from: 'ja' })).request.from, 'ja');
+  assert.equal((await check({ from: ' JA ' })).request.from, 'ja');
+  assert.equal((await check({ from: 'ja' }, { translate_from: 'de' })).request.from, 'ja');
+  // Naming the usual one changes nothing.
+  assert.equal((await check({ from: 'en' })).request.from, 'en');
+});
+
+test('without a language that can be used, the setting stays', async () => {
+  assert.equal((await check({ from: null })).request.from, 'en');
+  assert.equal((await check({}, { translate_from: 'de' })).request.from, 'de');
+  // An answer of a model that does not know the field.
+  assert.equal((await check({ from: undefined })).request.from, 'en');
+  // Not a two-letter code, or the language to translate to.
+  for (const from of ['', 'japanese', 'jpn', 'j', 12, 'fr']) assert.equal((await check({ from })).request.from, 'en');
+});
+
+test('the prompt asks for the language to translate from, and the format has a place for it', async () => {
+  const [{ body }] = await run('prompt-and-answer-format', { nodes: { Settings: [SETTINGS] } });
+  assert.match(body.messages[0].content, /^- from: .*Never guess\.$/m);
+  const { schema } = body.response_format.json_schema;
+  assert.deepEqual(schema.properties.from, { type: ['string', 'null'] });
+  // Strict structured output needs every property listed as required.
+  assert.deepEqual([...schema.required].sort(), Object.keys(schema.properties).sort());
 });
 
 test('an answer that cannot be read is refused', async () => {
@@ -190,6 +217,23 @@ test('/translate takes the English file, rather without descriptions of sounds',
   assert.equal(out.path, '/plain.srt');
   assert.equal(out.lock_key, 'couchcall:subtitle-command:translate:movie:1');
   assert.deepEqual([out.from_name, out.to_name], ['English', 'French']);
+});
+
+test('/translate from another language takes the file in that language', async () => {
+  const data = film([sub('en', '/en.srt'), sub('ja', '/ja.srt')]);
+  const from = (language) =>
+    run('choose-what-to-do', {
+      nodes: {
+        'Check the answer': [{ request: { command: 'translate', from: language, to: 'fr' } }],
+        'Find the title': [FILM],
+        'Ask Bazarr about the title': [{ data }],
+        'Ask Bazarr for the profile': [{ data: [{ profileId: 1 }] }],
+      },
+    }).then((items) => items[0]);
+  const out = await from('ja');
+  assert.equal(out.path, '/ja.srt');
+  assert.deepEqual([out.from_name, out.to_name], ['Japanese', 'French']);
+  assert.match((await from('de')).reply, /has no German subtitles to translate/);
 });
 
 test('/translate fails without an English file of its own, and says why', async () => {

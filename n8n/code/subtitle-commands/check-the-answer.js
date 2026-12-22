@@ -2,7 +2,9 @@
 // Output: { ok: true, request } or { ok: false, reply }. request has the
 // command, the titles to look for, media ('movie', 'tv' or null when the
 // message does not say), year, season, episode, and for /translate the
-// languages from and to.
+// languages from and to. from is the language the message names, and the
+// setting SUBTITLE_TRANSLATE_FROM when it names none or one that cannot be
+// used.
 
 const settings = $('Settings').first().json;
 const fail = (reply) => [{ json: { ok: false, reply } }];
@@ -14,12 +16,13 @@ const code = (value) =>
   String(value ?? '')
     .trim()
     .toLowerCase();
-const from = code(settings.translate_from) || 'en';
+const usual = code(settings.translate_from) || 'en';
 const to = code(settings.translate_to);
+// Bazarr lists subtitles under two-letter codes.
+const isCode = (value) => /^[a-z]{2}$/.test(value);
 if (command === 'translate') {
   if (to === '') return fail('Translation is turned off: SUBTITLE_TRANSLATE_TO is not set.');
-  // Bazarr lists subtitles under two-letter codes.
-  if (![from, to].every((value) => /^[a-z]{2}$/.test(value)) || from === to) {
+  if (![usual, to].every(isCode) || usual === to) {
     return fail(
       'Translation is not set up correctly: SUBTITLE_TRANSLATE_FROM and SUBTITLE_TRANSLATE_TO must be two different two-letter codes.',
     );
@@ -61,6 +64,13 @@ if (year === null && stated(answer.year)) return fail('That is not a valid year.
 if (season === null && episode !== null) {
   return fail(`Say which season the episode is in, for example "/${command} ${titles[0]} S01E03".`);
 }
+
+// A language the message names takes the place of the setting. One that is
+// not a code, or is the language to translate to, is not used: the model was
+// told to leave out what it is not sure of, and the replies name the language
+// that was translated from.
+const named = code(answer.from);
+const from = isCode(named) && named !== to ? named : usual;
 
 const media = season !== null ? 'tv' : ['movie', 'tv'].includes(answer.media_type) ? answer.media_type : null;
 return [
