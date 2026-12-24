@@ -9,8 +9,11 @@ COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /transcriber .
 
 FROM alpine:3.23
-# CA certificates are needed to reach OpenRouter over HTTPS.
-RUN apk add --no-cache ca-certificates ffmpeg
+# CA certificates are needed to reach OpenRouter over HTTPS. The upgrade is
+# for the packages whose fixes are newer than the base image. Drop it once
+# an Alpine image has them.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client libcrypto3 libssl3 \
+    && apk add --no-cache ca-certificates ffmpeg
 COPY --from=build /transcriber /transcriber
 # Not root. Compose runs the service as the user that owns the media files
 # instead (PUID and PGID), so the subtitle files it saves belong to them.
