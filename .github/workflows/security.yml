@@ -75,11 +75,17 @@ jobs:
           --redact
           --no-banner
 
-  # Only the relay image is scanned, because it is the only image this repo
-  # builds. The other services run images published by their own projects.
+  # Only the relay and transcriber images are scanned, because they are the
+  # images this repo builds. The other services run images published by their
+  # own projects.
   trivy:
-    name: Trivy (relay image)
+    name: Trivy (${{ matrix.module }} image)
     runs-on: ubuntu-26.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [relay, transcriber]
 
     env:
       TRIVY_VERSION: "0.77.0"
@@ -88,8 +94,8 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v7
 
-      - name: Build the relay image
-        run: docker build -t couchcall-relay:scan ./relay
+      - name: Build the image
+        run: docker build -t couchcall-${{ matrix.module }}:scan ./${{ matrix.module }}
 
       # Covers what govulncheck does not: the base image's system packages.
       # Fails on HIGH or CRITICAL vulnerabilities that have a fix available.
@@ -104,4 +110,4 @@ jobs:
           --ignore-unfixed
           --exit-code 1
           --no-progress
-          couchcall-relay:scan
+          couchcall-${{ matrix.module }}:scan
