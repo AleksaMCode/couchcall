@@ -14,8 +14,19 @@ permissions:
 
 jobs:
   govulncheck:
-    name: govulncheck (relay)
+    name: govulncheck (${{ matrix.module }})
     runs-on: ubuntu-26.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - module: relay
+            sums: relay/go.sum
+          # The transcriber uses the standard library only, so it has no
+          # go.sum.
+          - module: transcriber
+            sums: transcriber/go.mod
 
     steps:
       - name: Checkout repo
@@ -24,13 +35,13 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version-file: relay/go.mod
-          cache-dependency-path: relay/go.sum
+          go-version-file: ${{ matrix.module }}/go.mod
+          cache-dependency-path: ${{ matrix.sums }}
 
       # Reports known vulnerabilities in the Go standard library and in the
-      # relay's dependencies, limited to code the relay actually calls.
+      # module's dependencies, limited to code the module actually calls.
       - name: Run govulncheck
-        working-directory: relay
+        working-directory: ${{ matrix.module }}
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
   # Looks for committed secrets (tokens, keys, passwords) in the whole git
@@ -64,11 +75,17 @@ jobs:
           --redact
           --no-banner
 
-  # Only the relay image is scanned, because it is the only image this repo
-  # builds. The other services run images published by their own projects.
+  # Only the relay and transcriber images are scanned, because they are the
+  # images this repo builds. The other services run images published by their
+  # own projects.
   trivy:
-    name: Trivy (relay image)
+    name: Trivy (${{ matrix.module }} image)
     runs-on: ubuntu-26.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [relay, transcriber]
 
     env:
       TRIVY_VERSION: "0.77.0"
@@ -77,8 +94,8 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v7
 
-      - name: Build the relay image
-        run: docker build -t couchcall-relay:scan ./relay
+      - name: Build the image
+        run: docker build -t couchcall-${{ matrix.module }}:scan ./${{ matrix.module }}
 
       # Covers what govulncheck does not: the base image's system packages.
       # Fails on HIGH or CRITICAL vulnerabilities that have a fix available.
@@ -93,4 +110,4 @@ jobs:
           --ignore-unfixed
           --exit-code 1
           --no-progress
-          couchcall-relay:scan
+          couchcall-${{ matrix.module }}:scan

@@ -219,7 +219,7 @@ A fourth, `n8n/workflows/commands.json`, answers the `/films` and `/tv` commands
 
 A fifth, `n8n/workflows/subtitles.json`, translates subtitles with a model. It is optional and is set up in step 14.
 
-A sixth, `n8n/workflows/subtitle-commands.json`, answers the `/subtitles` and `/translate` commands. It is optional too, and is set up at the end of step 14, because it needs the fifth.
+A sixth, `n8n/workflows/subtitle-commands.json`, answers the `/subtitles`, `/translate` and `/transcribe` commands. It is optional too, and is set up at the end of step 14, because it needs the fifth.
 
 1. Open n8n and create the owner account. It exists only on this server.
 2. Create an API key at [openrouter.ai](https://openrouter.ai/) and add a little credit. Each request costs a fraction of a cent with the default model.
@@ -337,7 +337,7 @@ These commands list what is in the library and what is on its way. They use no m
 | `/films status`, `/tv status` | What is being downloaded now, how far it is and how long it will take |
 | `/films`, `/tv`, or anything else after them | The forms above |
 
-Two more commands, `/subtitles` and `/translate`, work on the subtitles of a title in the library. Step 14 sets them up.
+Three more commands, `/subtitles`, `/translate` and `/transcribe`, work on the subtitles of a title in the library. Step 14 sets them up.
 
 A show is listed with the seasons you have: "Lantern Keeper (2022): S1, S2 (4 of 8)". A season without a number in brackets is complete; the number counts all its episodes, including those that have not aired yet.
 
@@ -595,6 +595,7 @@ Two commands work on what is already in the library. They are kept apart on purp
 | --- | --- |
 | `/subtitles Metropolis` | Bazarr looks at once for the subtitles that are missing, in the languages of its profile. Nothing is translated |
 | `/translate Metropolis` | The English subtitle is translated with the model of this step. Nothing is downloaded, and without an English subtitle the command fails |
+| `/translate Metropolis from German` | The same, from the German subtitle instead |
 
 For a show, name a season or an episode: `/translate Lantern Keeper season 2` or `/subtitles Lantern Keeper S02E03`. The title can be written in English or Serbian. If a film and a show share it, the bot asks which one is meant; add the word "film" or "show", or the year.
 
@@ -611,7 +612,8 @@ For a show, name a season or an episode: `/translate Lantern Keeper season 2` or
 
 Things to know:
 
-- **`/translate` needs the English subtitle as a file of its own.** One that is only inside the video file is not used, and the reply says so.
+- **`/translate` translates from `SUBTITLE_TRANSLATE_FROM` unless the message names a language**, in English or Serbian: "from German", "sa nemačkog". The language to translate into is always `SUBTITLE_TRANSLATE_TO`. A language the model does not recognise is left out, and the setting is used; the first reply says which language is translated from.
+- **`/translate` needs the subtitle to translate from as a file of its own.** One that is only inside the video file is not used, and the reply says so.
 - **`/translate` does not look at `SUBTITLE_TRANSLATE_SKIP_IF`**, and a request that declined the translation does not stop it: the command is the newer wish. It does stop when there already is a subtitle in the language to translate to.
 - **What `/subtitles` fetches is not translated**, not even for a title whose request allowed it. This holds for at least an hour after the command. Send `/translate` if you want it.
 - **`/subtitles` uses the daily limit of your subtitle provider.** A search that finds nothing can also mean that the limit was reached.
@@ -622,6 +624,46 @@ If something goes wrong:
 
 - **"I'm already translating…", but nothing is.** The earlier command broke off. Its mark expires by itself, an hour or more after the last time the command was sent. To remove the marks at once: `docker compose exec valkey sh -c "valkey-cli --scan --pattern 'couchcall:subtitle-command:*' | xargs -r valkey-cli del"`.
 - **"Cannot publish workflow: … references workflow couchcallSubtitles".** Import and publish `subtitles.json` first.
+
+### Subtitles from the sound of a video
+
+A third command is for a film or episode that has no subtitle to download at all. It is optional, and costs money for each video: a speech-to-text model listens to the whole sound track. What a minute of sound costs is on the page of the model at [openrouter.ai/models](https://openrouter.ai/models); try a short video first.
+
+The work is done by the transcriber, a service of its own in the stack (`transcriber/`). It cuts the sound out of the video with ffmpeg, in parts of five minutes, sends each part to the model, and puts the answers together into one subtitle file, named after the video and the language: `Metropolis (1927).de.srt`. Of the video, only the sound leaves the server, and only to OpenRouter. The text of the command goes there too, as with `/subtitles` and `/translate`: a model reads from it which title is meant.
+
+| Command | What it does |
+| --- | --- |
+| `/transcribe Metropolis` | Subtitles are made from the sound, in the language that is spoken, and saved next to the video. Nothing is translated |
+| `/transcribe Metropolis in German` | The same, and the model is told that German is spoken instead of working it out |
+| `/transcribe Lantern Keeper S02E03` | One episode. A whole season is not taken |
+
+1. In `.env`, add the line `COMPOSE_PROFILES=transcriber`, set `TRANSCRIBE_ENABLED=true`, and set `TRANSCRIBER_SECRET` and `OPENROUTER_API_KEY`; `.env.example` explains them. Then start the service and restart the relay: `docker compose up -d --build`.
+2. In n8n, create one more credential. The name must match exactly.
+
+   | Credential name | Credential type | Values |
+   | --- | --- | --- |
+   | `Transcriber secret` | Header Auth | Name: `X-Couchcall-Secret`. Value: `TRANSCRIBER_SECRET` from `.env` |
+
+3. Import and publish `subtitle-commands.json` again, with the two commands of "Subtitles on command" above.
+4. Test it: send `/transcribe` with a short video you have. The bot says that it starts, and later that the subtitles are ready and in which language.
+
+Things to know:
+
+- **The command is off until you turn it on.** With `TRANSCRIBE_ENABLED=false`, which is the default, the bot answers `/transcribe` with "…is turned off" and `/help` does not list it. To turn it off again later, set it back and run `docker compose up -d relay`; you can also stop the service with `docker compose stop transcriber`.
+- **The subtitles are in the language that is spoken.** To have them in yours, send `/translate` afterwards; the message that they are ready says how.
+- **The language is taken from the first part of the video in which someone speaks.** If it is heard wrong, delete the subtitle file and send the command again with the language: "in German", "na nemačkom".
+- **A subtitle file that is already there is never replaced.** Delete it first if you want a new one.
+- **A film takes a while**, and the bot waits up to six hours. Until then, the message that the work started says how far it is, for example "43%, about 12 min left", and is brought up to date every half minute. Only one `/transcribe` runs for a title at a time. `/subtitles` and `/translate` can run beside it: if one of them saves subtitles in the same language first, those are kept and the transcription ends by saying that the file is already there.
+- **Two videos at a time.** A third `/transcribe` is refused until one of them is done.
+- **If the transcriber is restarted, the work is lost** and the bot says that it was interrupted. Send the command again.
+- **The subtitles are machine-made.** Expect wrong words, above all in names, songs and noisy scenes.
+
+If something goes wrong:
+
+- **"Making subtitles from the sound of a video is turned off."** `TRANSCRIBE_ENABLED` is not `true` in `.env`, or the relay was not restarted after it was changed.
+- **"I couldn't reach the transcriber."** It is not running, or the `Transcriber secret` credential is missing in n8n. `docker compose ps transcriber` shows whether it runs, and `docker compose logs transcriber` why not.
+- **"…does not match TRANSCRIBER_SECRET."** The value of the credential in n8n differs from the one in `.env`.
+- **Bazarr does not show the new subtitle.** Open the title in Bazarr and choose **Scan Disk**. Bazarr only lists languages it knows a subtitle file name for.
 
 ## 15. Do not block boot when the drive is missing (recommended)
 

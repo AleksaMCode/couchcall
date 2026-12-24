@@ -35,6 +35,37 @@ jobs:
           disable_search: true
           fail_ci_if_error: true
 
+  transcriber:
+    name: Transcriber unit tests
+    runs-on: ubuntu-26.04
+    defaults:
+      run:
+        working-directory: transcriber
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: transcriber/go.mod
+          # The transcriber uses the standard library only, so it has no
+          # go.sum to name here.
+          cache-dependency-path: transcriber/go.mod
+      # Some tests cut a real sound file. Without ffmpeg they are skipped.
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
+      - name: Test
+        id: test
+        run: go test -race -covermode=atomic -coverprofile=coverage.txt ./...
+
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: transcriber/coverage.txt
+          flags: transcriber
+          disable_search: true
+          fail_ci_if_error: true
+
   workflow:
     name: Workflow code
     runs-on: ubuntu-26.04
@@ -73,7 +104,7 @@ jobs:
           fail_ci_if_error: true
 
   stack:
-    name: Compose file and relay image
+    name: Compose file and images
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -85,8 +116,23 @@ jobs:
           N8N_WEBHOOK_SECRET: placeholder
           N8N_ENCRYPTION_KEY: placeholder
         run: docker compose --env-file .env.example config --quiet
+      - name: Validate compose.yaml with the transcriber
+        env:
+          TELEGRAM_TOKEN: placeholder
+          N8N_WEBHOOK_SECRET: placeholder
+          N8N_ENCRYPTION_KEY: placeholder
+        run: docker compose --env-file .env.example --profile transcriber config --quiet
       - name: Build the relay image
         run: docker build ./relay
+      - name: Build the transcriber image
+        run: docker build -t couchcall-transcriber:test ./transcriber
+      - name: Check that the image has what the transcriber needs
+        # ffmpeg with the encoder and the muxers the transcriber uses.
+        run: |
+          docker run --rm --entrypoint sh couchcall-transcriber:test -ec '
+            ffmpeg -hide_banner -encoders | grep -q libopus
+            ffmpeg -hide_banner -muxers | grep -q " segment "
+            ffmpeg -hide_banner -muxers | grep -q " ogg "'
       - name: Import the workflows into n8n
         # Uses the n8n image named in compose.yaml, so the workflow files are
         # checked against the version that will run them. Each file is

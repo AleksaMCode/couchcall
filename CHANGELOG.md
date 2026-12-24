@@ -4,6 +4,14 @@ All notable changes to this project are written down in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `/translate <title> from <language>` translates from the subtitle in that language instead of the one set in `SUBTITLE_TRANSLATE_FROM`.
+- Optional: the transcriber, a service in the stack that makes subtitles from the sound of a video. ffmpeg cuts the sound into parts, and a speech-to-text model, reached through OpenRouter, writes each part down. The subtitle file is saved next to the video, named with the language that was heard or given.
+- `/transcribe <title>` has the transcriber make subtitles for a film or one episode in the library, for when there are none to download. The language is heard from the sound, or named in the message: `/transcribe Metropolis in German`. The chat is told when it starts, how far it is, and how it ended, and Bazarr is told to look at the files again. Nothing is translated: send `/translate` afterwards for that. The command is off until `TRANSCRIBE_ENABLED=true` is set.
+
 ## [1.0.0] - 2026-12-20
 
 The first release: a self-hosted Telegram bot that turns a message like "get me Metropolis" into a film or TV episode in your media server's library.

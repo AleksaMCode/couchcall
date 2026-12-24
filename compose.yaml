@@ -24,6 +24,9 @@ services:
       N8N_COMMANDS_WEBHOOK_URL: http://n8n:5678/webhook/couchcall-commands
       N8N_SUBTITLES_WEBHOOK_URL: http://n8n:5678/webhook/couchcall-subtitle-commands
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:?set N8N_WEBHOOK_SECRET in .env}
+      # Whether the /transcribe command is on. While it is off, the relay
+      # answers the command itself and /help does not list it.
+      TRANSCRIBE_ENABLED: ${TRANSCRIBE_ENABLED:-false}
     depends_on:
       - n8n
     restart: unless-stopped
@@ -87,6 +90,9 @@ services:
       SUBTITLE_TRANSLATE_MODEL: ${SUBTITLE_TRANSLATE_MODEL:-anthropic/claude-sonnet-5.5}
       SUBTITLE_TRANSLATE_WAIT_MINUTES: ${SUBTITLE_TRANSLATE_WAIT_MINUTES:-5}
       SUBTITLE_TRANSLATE_ENTRIES_PER_CALL: ${SUBTITLE_TRANSLATE_ENTRIES_PER_CALL:-300}
+      # Where the /transcribe command reaches the transcriber, which runs only
+      # with COMPOSE_PROFILES=transcriber. Its secret is a credential in n8n.
+      TRANSCRIBER_URL: http://transcriber:8080
       # Where the workflow's lock step reaches Valkey. That step runs as code
       # and opens the connection itself, which n8n only allows when the
       # `net` module is permitted.
@@ -205,6 +211,43 @@ services:
     depends_on:
       - radarr
       - sonarr
+    restart: unless-stopped
+
+  # Makes subtitles from the sound of a video, for a film or episode that has
+  # none to download: ffmpeg cuts the sound into parts, and a speech-to-text
+  # model, reached through OpenRouter, writes each part down. It is optional
+  # and only starts with the "transcriber" profile: add
+  # COMPOSE_PROFILES=transcriber to .env. Reachable only inside Docker, where
+  # n8n starts its jobs.
+  transcriber:
+    build: ./transcriber
+    profiles:
+      - transcriber
+    # The user that owns the media files, so that a subtitle file it saves
+    # belongs to them like the files around it.
+    user: ${PUID}:${PGID}
+    environment:
+      TZ: ${TZ}
+      # Both must be set for the service to start. They are not marked as
+      # required here, so that a stack without the profile needs neither.
+      TRANSCRIBER_SECRET: ${TRANSCRIBER_SECRET:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      TRANSCRIBE_API_URL: ${TRANSCRIBE_API_URL:-https://openrouter.ai/api/v1/audio/transcriptions}
+      TRANSCRIBE_MODEL: ${TRANSCRIBE_MODEL:-openai/whisper-large-v3}
+      TRANSCRIBE_CHUNK_SECONDS: ${TRANSCRIBE_CHUNK_SECONDS:-300}
+    volumes:
+      # The same mount as Radarr, Sonarr and Bazarr, so a path they report is
+      # the path the video is found at. It is written to: the subtitle file
+      # is saved next to the video.
+      - type: bind
+        source: ${DATA_ROOT}
+        target: /data
+        bind:
+          create_host_path: false
+    # The parts of the sound, while a video is worked on: about 5 MB for
+    # half an hour.
+    tmpfs:
+      - /tmp:size=256m
     restart: unless-stopped
 
 # App settings and databases. Named volumes live in Docker's own storage on the SSD.

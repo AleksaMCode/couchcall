@@ -17,14 +17,17 @@ const items = $('Choose what to do')
 const free = items.filter((item) => Number(counts[item.lock_key]) === 1);
 
 const search = request.command === 'subtitles';
+const sound = request.command === 'transcribe';
 if (free.length === 0) {
   return [
     {
       json: {
         ok: false,
-        reply: search
-          ? `I'm already looking for subtitles for ${found.name}.`
-          : `I'm already translating the subtitles of ${found.name}.`,
+        reply: sound
+          ? `I'm already making subtitles for ${found.name} from its sound.`
+          : search
+            ? `I'm already looking for subtitles for ${found.name}.`
+            : `I'm already translating the subtitles of ${found.name}.`,
       },
     },
   ];
@@ -33,7 +36,11 @@ if (free.length === 0) {
 const isSeason = found.media === 'tv' && found.episode === null;
 const episodes = isSeason ? `, ${free.length} episode${free.length === 1 ? '' : 's'}` : '';
 let text;
-if (search) {
+if (sound) {
+  const { language_name } = free[0];
+  const spoken = language_name ? `, which I'm told is in ${language_name}` : '';
+  text = `Making subtitles for ${found.name} with AI, from its sound${spoken}. This takes a while. I'll tell you when they are ready.`;
+} else if (search) {
   const languages = [...new Set(free.flatMap((item) => item.searches.map(({ label }) => label)))].sort();
   text = `Looking for subtitles for ${found.name}${episodes}: ${new Intl.ListFormat('en').format(languages)}. I'll tell you what was found.`;
 } else {

@@ -1,0 +1,7 @@
+* text=auto eol=lf
+
+# Not text: never touched.
+*.mkv binary
+*.png binary
+*.jpg binary
+*.ico binary

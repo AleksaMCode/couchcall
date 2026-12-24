@@ -131,6 +131,30 @@ test('the language to translate from is English unless set', async () => {
   assert.equal((await read({ language: 'fr' }, { translate_from: 'FR' })).from, 'fr');
 });
 
+const onCommand = (file = {}, settings = {}) =>
+  runNode('subtitles/read-the-message.js', {
+    nodes: {
+      Settings: [{ ...SETTINGS, ...settings }],
+      'Translation on command': [{ language: 'ja', id: 12, series_id: null, srt: SRT, ...file }],
+    },
+  }).then((items) => items[0]);
+
+test('on command, the subtitle is translated from the language it is in', async () => {
+  const out = await onCommand();
+  assert.deepEqual([out.kind, out.from, out.to, out.on_command], ['translate', 'ja', 'sr', true]);
+  assert.equal((await onCommand({ language: 'ja:hi' })).from, 'ja');
+  assert.equal((await onCommand({ language: 'en' })).from, 'en');
+  // The language to translate to, and a file that is not the whole dialogue.
+  assert.equal((await onCommand({ language: 'sr' })).kind, 'ignore');
+  assert.equal((await onCommand({ language: 'ja:forced' })).kind, 'ignore');
+  // Without a code that can be used, the setting decides, as before.
+  assert.equal((await onCommand({ language: 'jpn' })).kind, 'ignore');
+});
+
+test('what Bazarr saves in another language is still ignored', async () => {
+  assert.equal((await read({ language: 'ja' })).kind, 'ignore');
+});
+
 // --- Decide what to do ------------------------------------------------------
 
 const ENTRIES = [

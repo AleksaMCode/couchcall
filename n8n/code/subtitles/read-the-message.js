@@ -7,7 +7,9 @@
 // when a language to translate to is set.
 //
 // A translation on command does not wait for other languages, and only a
-// subtitle in the language to translate to makes it unnecessary.
+// subtitle in the language to translate to makes it unnecessary. It is
+// translated from the language its file is in, which the command chose: the
+// one its message named, or the setting.
 // Output: { kind: 'ignore', why }, or { kind: 'translate', media: 'movie' |
 // 'episode', id, series_id, from, to, stop, wait_seconds, entries, on_command,
 // only_download_key, and the addresses to ask about the title and to hand the
@@ -30,13 +32,12 @@ const isCode = (value) => /^[a-z]{2}$/.test(value);
 
 const to = code(settings.translate_to);
 if (to === '') return ignore('no language to translate to is set');
-const from = code(settings.translate_from) || 'en';
-if (!isCode(to) || !isCode(from) || to === from) return ignore('the language settings cannot be used');
-
 // Bazarr sends "en", or with a mark: "en:hi" for the hard of hearing and
 // "en:forced" for a file that only covers the parts spoken in another
 // language. A forced file is not the whole dialogue.
 const [language, mark] = code(message.language).split(':');
+const from = on_command && isCode(language) ? language : code(settings.translate_from) || 'en';
+if (!isCode(to) || !isCode(from) || to === from) return ignore('the language settings cannot be used');
 if (language !== from) return ignore('not the language to translate from');
 if (mark === 'forced') return ignore('a forced subtitle is not the whole dialogue');
 

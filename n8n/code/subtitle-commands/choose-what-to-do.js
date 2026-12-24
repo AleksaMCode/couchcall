@@ -4,12 +4,15 @@
 // languages of its profile. For /translate it is every one with a subtitle
 // file in the language to translate from, and no subtitle in the language to
 // translate to. The languages that stop an automatic translation
-// (SUBTITLE_TRANSLATE_SKIP_IF) do not count: this one was asked for.
+// (SUBTITLE_TRANSLATE_SKIP_IF) do not count: this one was asked for. For
+// /transcribe it is the one film or episode, unless it already has a subtitle
+// file in the language the message names.
 // Output: { ok: false, reply } when there is nothing to do, or one item
 // { ok: true, media, id, series_id, name, lock_key, lock_seconds, ... } for
 // each film or episode. With /subtitles it has searches, the subtitles to
-// look for; with /translate it has path, the file to translate. skipped, on
-// each item, says why the other episodes are left out.
+// look for; with /translate it has path, the file to translate; with
+// /transcribe it has video, the file to listen to. skipped, on each item,
+// says why the other episodes are left out.
 
 const { request } = $('Check the answer').first().json;
 const found = $('Find the title').first().json;
@@ -44,6 +47,8 @@ const titles = ($('Ask Bazarr about the title').first().json.data ?? [])
     // A forced subtitle only covers the parts spoken in another language.
     subtitles: (title.subtitles ?? []).filter((subtitle) => !subtitle.forced),
     missing: title.missing_subtitles ?? [],
+    // Where the video is, as Bazarr sees it.
+    video: title.path ?? null,
   }))
   .sort((a, b) => a.episode - b.episode);
 if (titles.length === 0) {
@@ -67,6 +72,26 @@ const item = (title, rest) => ({
     ...rest,
   },
 });
+
+if (request.command === 'transcribe') {
+  const [title] = titles;
+  const language_name = request.language ? languageName(request.language) : null;
+  if (!title.video) return fail(`Bazarr does not say where the video of ${found.name} is. Try again in a few minutes.`);
+  // The new file would have the name of the one that is there.
+  const there = title.subtitles.some(
+    (subtitle) => subtitle.path && String(subtitle.code2 ?? '').toLowerCase() === request.language,
+  );
+  if (there) return fail(`${found.name} already has ${language_name} subtitles.`);
+  return [
+    item(title, {
+      // Longer than "Check the transcription" waits.
+      lock_seconds: 6 * 3600 + 600,
+      video: title.video,
+      language: request.language,
+      language_name,
+    }),
+  ];
+}
 
 if (request.command === 'subtitles') {
   // Without a profile Bazarr looks for nothing, and cannot be made to.

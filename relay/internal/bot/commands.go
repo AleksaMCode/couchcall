@@ -17,12 +17,13 @@ type Command string
 // The known commands. To add one: declare it here, write its function, and
 // list it in Handler.commandTable.
 const (
-	CommandStart     Command = "/start"
-	CommandHelp      Command = "/help"
-	CommandFilms     Command = "/films"
-	CommandTV        Command = "/tv"
-	CommandSubtitles Command = "/subtitles"
-	CommandTranslate Command = "/translate"
+	CommandStart      Command = "/start"
+	CommandHelp       Command = "/help"
+	CommandFilms      Command = "/films"
+	CommandTV         Command = "/tv"
+	CommandSubtitles  Command = "/subtitles"
+	CommandTranslate  Command = "/translate"
+	CommandTranscribe Command = "/transcribe"
 )
 
 // commandFunc runs a command and returns the reply for the chat. args is the
@@ -40,6 +41,17 @@ type commandSpec struct {
 
 // commandTable lists every command, in the order /help shows them.
 func (h *Handler) commandTable() []commandSpec {
+	transcribe := commandSpec{
+		name: CommandTranscribe,
+		summary: "make subtitles from the sound of a film or episode in the library with AI, as /transcribe Metropolis, " +
+			"or /transcribe Metropolis in German to say which language is spoken",
+		run: h.aboutTitle(CommandTranscribe, "which video to make subtitles for, from its sound", false),
+	}
+	if !h.transcribe {
+		// Turned off: not listed, and answered here without asking n8n.
+		transcribe.summary = ""
+		transcribe.run = func(context.Context, Incoming, string) string { return ReplyTranscribeOff }
+	}
 	return []commandSpec{
 		{name: CommandStart, run: h.help},
 		{name: CommandHelp, summary: "show this message", run: h.help},
@@ -56,13 +68,15 @@ func (h *Handler) commandTable() []commandSpec {
 		{
 			name:    CommandSubtitles,
 			summary: "download the missing subtitles of a title in the library, as /subtitles Metropolis",
-			run:     h.aboutTitle(CommandSubtitles, "whose missing subtitles to download"),
+			run:     h.aboutTitle(CommandSubtitles, "whose missing subtitles to download", true),
 		},
 		{
-			name:    CommandTranslate,
-			summary: "translate the subtitles of a title in the library with AI, as /translate Lantern Keeper S02E03",
-			run:     h.aboutTitle(CommandTranslate, "whose subtitles to translate"),
+			name: CommandTranslate,
+			summary: "translate the subtitles of a title in the library with AI, as /translate Lantern Keeper S02E03, " +
+				"or /translate Metropolis from German to use its German subtitles",
+			run: h.aboutTitle(CommandTranslate, "whose subtitles to translate", true),
 		},
+		transcribe,
 	}
 }
 
@@ -136,15 +150,18 @@ func parseLibraryArgs(args string) (action string, count int, ok bool) {
 }
 
 // aboutTitle returns the function of a command that is about one title in the
-// library. what completes the question that answers a command without a title.
-// n8n works out which title is meant and sends the outcome.
-func (h *Handler) aboutTitle(name Command, what string) commandFunc {
+// library. what completes the question that answers a command without a title,
+// and seasons says whether the command also takes a whole season. n8n works
+// out which title is meant and sends the outcome.
+func (h *Handler) aboutTitle(name Command, what string, seasons bool) commandFunc {
+	usage := fmt.Sprintf("Tell me %[2]s:\n%[1]s Metropolis: a film", name, what)
+	if seasons {
+		usage += fmt.Sprintf("\n%s Lantern Keeper season 2: a season", name)
+	}
+	usage += fmt.Sprintf("\n%s Lantern Keeper S02E03: an episode", name)
 	return func(ctx context.Context, in Incoming, args string) string {
 		if args == "" {
-			return fmt.Sprintf(`Tell me %[2]s:
-%[1]s Metropolis: a film
-%[1]s Lantern Keeper season 2: a season
-%[1]s Lantern Keeper S02E03: an episode`, name, what)
+			return usage
 		}
 		cmd := forward.TitleCommand{
 			ChatID:    in.ChatID,

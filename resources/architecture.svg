@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1450 920" role="img" aria-labelledby="title desc" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
   <title id="title">Couchcall architecture overview</title>
-  <desc id="desc">Telegram messages reach the relay by long polling. The relay forwards them to n8n, which asks a model on OpenRouter, uses Valkey for locks and notes, and calls Radarr and Sonarr, also to read how far each download is. Those use Prowlarr and qBittorrent to find and download, then import the file into the media library that the media server watches. Radarr, Sonarr and Bazarr call n8n webhooks, and n8n replies in the Telegram chat.</desc>
+  <desc id="desc">Telegram messages reach the relay by long polling. The relay forwards them to n8n, which asks a model on OpenRouter, uses Valkey for locks and notes, and calls Radarr and Sonarr, also to read how far each download is. Those use Prowlarr and qBittorrent to find and download, then import the file into the media library that the media server watches. On command, n8n has the optional transcriber make subtitles from the sound of a video, with a speech-to-text model on OpenRouter. Radarr, Sonarr and Bazarr call n8n webhooks, and n8n replies in the Telegram chat.</desc>
 
   <defs>
     <marker id="a-api" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -72,8 +72,16 @@
 
   <!-- n8n -> OpenRouter -->
   <line x1="790" y1="240" x2="790" y2="110" class="api" marker-end="url(#a-api)"/>
-  <text x="802" y="135" class="lbl">understand the request</text>
-  <text x="802" y="151" class="lbl">translate subtitles</text>
+  <text x="778" y="135" class="lbl end">understand the request</text>
+  <text x="778" y="151" class="lbl end">translate subtitles</text>
+
+  <!-- n8n -> transcriber -->
+  <path d="M920 380V415H1030" class="api" marker-end="url(#a-api)"/>
+  <text x="1022" y="407" class="lbl end">start · ask how far</text>
+
+  <!-- transcriber -> OpenRouter -->
+  <path d="M1195 430H1207V160H850V110" class="api" marker-end="url(#a-api)"/>
+  <text x="862" y="140" class="lbl">speech to text</text>
 
   <!-- n8n -> Valkey -->
   <line x1="940" y1="310" x2="1030" y2="310" class="api" marker-end="url(#a-api)"/>
@@ -94,8 +102,8 @@
 
   <!-- Radarr / Sonarr -> n8n -->
   <line x1="860" y1="530" x2="860" y2="380" class="hook" marker-end="url(#a-hook)"/>
-  <text x="872" y="448" class="lbl">grabbed · imported · failed</text>
-  <text x="872" y="464" class="lbl mono">POST /webhook/couchcall-events</text>
+  <text x="872" y="486" class="lbl">grabbed · imported · failed</text>
+  <text x="872" y="502" class="lbl mono">POST /webhook/couchcall-events</text>
 
   <!-- Bazarr -> Radarr / Sonarr -->
   <line x1="460" y1="590" x2="620" y2="590" class="api" marker-end="url(#a-api)"/>
@@ -182,6 +190,11 @@
   <text x="1112" y="304" class="name">Valkey</text>
   <text x="1112" y="322" class="sub" font-size="10.5">dedupe · locks · who asked</text>
   <text x="1112" y="337" class="sub" font-size="10.5">download notes</text>
+
+  <rect x="1030" y="395" width="165" height="72" rx="12" class="box" stroke-dasharray="6 4"/>
+  <text x="1112" y="420" class="name">transcriber</text>
+  <text x="1112" y="438" class="sub" font-size="10.5">optional · Go service, ffmpeg</text>
+  <text x="1112" y="453" class="sub" font-size="10.5">video in, .srt beside it</text>
 
   <rect x="300" y="550" width="160" height="80" rx="12" class="box"/>
   <text x="380" y="586" class="name">Bazarr</text>
