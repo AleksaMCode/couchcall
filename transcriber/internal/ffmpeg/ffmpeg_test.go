@@ -154,6 +154,62 @@ func TestSplitCutsARealSoundFile(t *testing.T) {
 	}
 }
 
+// probe asks ffprobe for one line of facts about the streams of a file.
+func probe(t *testing.T, path, entries string) string {
+	t.Helper()
+	out, err := exec.Command("ffprobe", "-v", "error",
+		"-show_entries", entries, "-of", "csv=p=0", path).Output()
+	if err != nil {
+		t.Fatalf("ffprobe %s: %v", path, err)
+	}
+	return strings.Join(strings.Fields(string(out)), " ")
+}
+
+// TestSplitTakesTheSoundOutOfARealVideo cuts testdata/interview.mkv, fifteen
+// seconds of a real video with a picture and a voice. See testdata/README.md
+// for where it comes from.
+func TestSplitTakesTheSoundOutOfARealVideo(t *testing.T) {
+	needProgram(t)
+	if _, err := exec.LookPath("ffprobe"); err != nil {
+		t.Skip("ffprobe is not installed")
+	}
+	video, err := filepath.Abs(filepath.Join("testdata", "interview.mkv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := probe(t, video, "stream=codec_type"); got != "video audio" {
+		t.Fatalf("the video has the streams %q, want a picture and a sound", got)
+	}
+
+	chunks, err := New(6*time.Second).Split(context.Background(), video, t.TempDir())
+	if err != nil {
+		t.Fatalf("Split: %v", err)
+	}
+	if len(chunks) != 3 {
+		t.Fatalf("got %d parts, want 3: %v", len(chunks), chunks)
+	}
+
+	var whole time.Duration
+	for i, chunk := range chunks {
+		want := time.Duration(i) * 6 * time.Second
+		if off := (chunk.Start - want).Abs(); off > 250*time.Millisecond {
+			t.Errorf("part %d starts at %s, want about %s", i, chunk.Start, want)
+		}
+		// Only the sound is left, as one channel of Opus.
+		if got := probe(t, chunk.Path, "stream=codec_type,codec_name,channels"); got != "opus,audio,1" {
+			t.Errorf("part %d holds %q, want one Opus sound stream with one channel", i, got)
+		}
+		length, err := time.ParseDuration(probe(t, chunk.Path, "format=duration") + "s")
+		if err != nil {
+			t.Fatalf("part %d: its length cannot be read: %v", i, err)
+		}
+		whole += length
+	}
+	if off := (whole - 15*time.Second).Abs(); off > 500*time.Millisecond {
+		t.Errorf("the parts are %s long together, want about 15s", whole)
+	}
+}
+
 func TestSplitSaysWhatTheProgramSaid(t *testing.T) {
 	needProgram(t)
 	dir := t.TempDir()
