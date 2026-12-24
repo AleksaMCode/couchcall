@@ -93,6 +93,17 @@ func TestTheLanguageCanBeLeftOut(t *testing.T) {
 	}
 }
 
+func TestWhiteSpaceAroundARequestIsFine(t *testing.T) {
+	jobs := &fakeJobs{}
+	body := " \n{\"video\":\"/data/M.mkv\"}\r\n\t \n"
+	if code, answer := ask(t, jobs, http.MethodPost, "/jobs", body, secret); code != http.StatusAccepted {
+		t.Fatalf("status %d: %s", code, answer)
+	}
+	if len(jobs.got) != 1 || jobs.got[0].Video != "/data/M.mkv" {
+		t.Errorf("the manager got %+v", jobs.got)
+	}
+}
+
 func TestARequestThatCannotBeStartedSaysWhy(t *testing.T) {
 	for name, tc := range map[string]struct {
 		err  error
@@ -116,11 +127,16 @@ func TestARequestThatCannotBeStartedSaysWhy(t *testing.T) {
 func TestABodyThatIsNoRequestIsRefused(t *testing.T) {
 	jobs := &fakeJobs{}
 	for name, body := range map[string]string{
-		"empty":         "",
-		"not JSON":      "video=/data/M.mkv",
-		"unknown field": `{"video":"/data/M.mkv","lang":"ja"}`,
-		"wrong type":    `{"video":12}`,
-		"too large":     `{"video":"` + strings.Repeat("a", maxBody) + `"}`,
+		"empty":           "",
+		"not JSON":        "video=/data/M.mkv",
+		"unknown field":   `{"video":"/data/M.mkv","lang":"ja"}`,
+		"wrong type":      `{"video":12}`,
+		"too large":       `{"video":"` + strings.Repeat("a", maxBody) + `"}`,
+		"text after it":   `{"video":"/data/M.mkv"} garbage`,
+		"a second one":    `{"video":"/data/M.mkv"}{"video":"/data/N.mkv"}`,
+		"an empty one":    `{"video":"/data/M.mkv"} {}`,
+		"cut off after":   `{"video":"/data/M.mkv"} {"vid`,
+		"too large after": `{"video":"/data/M.mkv"}` + strings.Repeat(" ", maxBody),
 	} {
 		if code, _ := ask(t, jobs, http.MethodPost, "/jobs", body, secret); code != http.StatusBadRequest {
 			t.Errorf("%s: status %d, want 400", name, code)

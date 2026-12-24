@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 
@@ -73,6 +74,12 @@ func (h *handler) start(w http.ResponseWriter, r *http.Request) {
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&req); err != nil {
 		h.write(w, http.StatusBadRequest, failure{"the body is not a request: " + err.Error()})
+		return
+	}
+	// Decode reads one value and stops. Anything after it but white space,
+	// a second value or not, makes the body something else than a request.
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		h.write(w, http.StatusBadRequest, failure{"the body is not a request: something follows it"})
 		return
 	}
 
