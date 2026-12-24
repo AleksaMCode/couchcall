@@ -144,6 +144,32 @@ func TestALanguageToldByNameBecomesItsCode(t *testing.T) {
 	}
 }
 
+func TestWordsWithoutTimesAreRefused(t *testing.T) {
+	for name, body := range map[string]string{
+		"no pieces":    `{"language":"en","text":"Hello"}`,
+		"empty pieces": `{"language":"en","text":"Hello","segments":[]}`,
+		"blank pieces": `{"language":"en","text":"Hello","segments":[{"start":0,"end":1,"text":" "}]}`,
+	} {
+		client, path, _ := serve(t, http.StatusOK, body)
+		_, err := client.Transcribe(context.Background(), path, "")
+		if !errors.Is(err, job.ErrPermanent) || !strings.Contains(err.Error(), "but not when") {
+			t.Errorf("%s: got %v, want a permanent failure", name, err)
+		}
+	}
+
+	// Silence is an answer: no words, no pieces.
+	for name, body := range map[string]string{
+		"nothing":    `{"language":"en","text":"","segments":[]}`,
+		"only space": `{"language":"en","text":" \n"}`,
+	} {
+		client, path, _ := serve(t, http.StatusOK, body)
+		heard, err := client.Transcribe(context.Background(), path, "")
+		if err != nil || len(heard.Segments) != 0 {
+			t.Errorf("%s: got %+v and %v, want no pieces and no error", name, heard, err)
+		}
+	}
+}
+
 func TestEveryLanguageOfWhisperHasACodeAJobTakes(t *testing.T) {
 	for name, value := range whisperLanguages {
 		if name != strings.ToLower(name) || !job.IsLanguageCode(value) {

@@ -47,6 +47,7 @@ func New(key, model string) *Client {
 // answer is what the endpoint returns for the format "verbose_json".
 type answer struct {
 	Language string `json:"language"`
+	Text     string `json:"text"`
 	Segments []struct {
 		Start float64 `json:"start"`
 		End   float64 `json:"end"`
@@ -100,12 +101,20 @@ func (c *Client) Transcribe(ctx context.Context, path, language string) (job.Tra
 	if heard.Language == "" {
 		heard.Language = languageCode(got.Language)
 	}
+	timed := false
 	for _, segment := range got.Segments {
+		timed = timed || strings.TrimSpace(segment.Text) != ""
 		heard.Segments = append(heard.Segments, srt.Segment{
 			Start: seconds(segment.Start),
 			End:   seconds(segment.End),
 			Text:  segment.Text,
 		})
+	}
+	// Words without times cannot become subtitles, and must not be lost.
+	if !timed && strings.TrimSpace(got.Text) != "" {
+		return job.Transcript{}, fmt.Errorf(
+			"%w: the model %s wrote what is said, but not when", job.ErrPermanent, c.Model,
+		)
 	}
 	return heard, nil
 }
