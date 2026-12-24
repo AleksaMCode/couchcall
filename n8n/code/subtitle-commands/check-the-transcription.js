@@ -9,9 +9,16 @@
 // The first run reads the answer to the start, the later ones the answer to
 // the question how far it is. Both come with their HTTP status; an answer
 // without one means the transcriber could not be reached.
-// Output: { state: 'wait', misses } to ask again, or { state: 'done', text,
-// saved, scan_url }. saved says whether a subtitle file was written, and
+//
+// While it waits, the message that said the work started gets a second line
+// with how far it is, such as "43%, about 12 min left", like the message of a
+// download. The line is taken away again when the work has ended.
+// Output: { state: 'wait', misses, shown } to ask again, or { state: 'done',
+// text, saved, scan_url }. saved says whether a subtitle file was written, and
 // scan_url is where Bazarr is told to look at the files of the title again.
+// Both also have edit, message_id and message: whether the first message is
+// to be rewritten, which one it is, and what it then says. shown is the
+// second line it has now.
 
 const settings = $('Settings').first().json;
 const found = $('Find the title').first().json;
@@ -25,8 +32,40 @@ const scan_url =
   item.media === 'movie'
     ? `${bazarr}/api/movies?radarrid=${item.id}&action=scan-disk`
     : `${bazarr}/api/series?seriesid=${item.series_id}&action=scan-disk`;
-const done = (text, saved = false) => [{ json: { state: 'done', text, saved, scan_url } }];
-const wait = (misses = 0) => [{ json: { state: 'wait', misses } }];
+
+// What the last check left behind comes back through the wait.
+const before = $runIndex === 0 ? {} : ($('Wait for the transcription').last().json ?? {});
+const shown = before.shown ?? null;
+// The message that said the work started. Without it nothing is rewritten.
+const message_id = $('Say that it starts').first().json?.result?.message_id ?? null;
+const rewrite = (line) => ({
+  edit: message_id !== null && line !== shown,
+  message_id,
+  message: line === null ? item.text : `${item.text}\n${line}`,
+});
+
+const done = (text, saved = false) => [{ json: { state: 'done', text, saved, scan_url, ...rewrite(null) } }];
+// Without a new line the message keeps the one it has.
+const wait = (misses = 0, line = shown) => [
+  { json: { state: 'wait', misses, shown: message_id === null ? null : line, ...rewrite(line) } },
+];
+
+// "12 min", "2 h 5 min", as in the message of a download.
+const duration = (seconds) => {
+  if (!Number.isFinite(seconds) || seconds === null || seconds >= 86400) return null;
+  if (seconds < 60) return 'less than a minute';
+  const minutes = Math.ceil(seconds / 60);
+  if (minutes < 60) return `about ${minutes} min`;
+  const rest = minutes % 60;
+  return `about ${Math.floor(minutes / 60)} h${rest === 0 ? '' : ` ${rest} min`}`;
+};
+const progress = () => {
+  if (body.stage === 'extracting') return 'Taking the sound out of the video';
+  if (body.stage === 'writing') return 'Saving the subtitle file';
+  const percent = Number.isInteger(body.percent) ? `${body.percent}%` : null;
+  const left = duration(body.seconds_left);
+  return [percent, left === null ? null : `${left} left`].filter(Boolean).join(', ') || shown;
+};
 // What the transcriber said went wrong, as a sentence.
 const said = (fallback) => {
   const text = String(body.error ?? '').trim() || fallback;
@@ -59,8 +98,7 @@ if (status === 404) {
 }
 if (status === 401) return done(SECRET);
 if (status !== 200) {
-  // The output of the last check comes back through the wait.
-  const misses = Number($('Wait for the transcription').last().json.misses ?? 0) + 1;
+  const misses = Number(before.misses ?? 0) + 1;
   if (misses >= MISSES) {
     return done(`I lost contact with the transcriber while it made subtitles for ${found.name}. ${STILL}`);
   }
@@ -72,7 +110,7 @@ if (body.state !== 'done') {
   if ($runIndex >= TRIES) {
     return done(`Making subtitles for ${found.name} takes longer than I wait for. ${STILL}`);
   }
-  return wait();
+  return wait(0, progress());
 }
 
 const languageName = (code) => {

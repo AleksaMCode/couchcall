@@ -566,7 +566,7 @@ test('when the note cannot be written, the title is released before the reply', 
 
 test('the answer goes only to the chat that sent the command', () => {
   const senders = workflow.nodes.filter(({ type }) => type === 'n8n-nodes-base.telegram');
-  assert.equal(senders.length, 3);
+  assert.equal(senders.length, 4);
   for (const { parameters } of senders) {
     assert.equal(parameters.chatId, "={{ $('Settings').first().json.chat_id }}");
   }
@@ -657,22 +657,32 @@ test('/transcribe says that it starts, and that it is already running', async ()
   assert.match((await leave(2)).reply, /already making subtitles for Metropolis \(1927\) from its sound/);
 });
 
-const far = (answer, { runIndex = 1, misses = 0, item = {}, settings = {} } = {}) =>
+const far = (
+  answer,
+  { runIndex = 1, misses = 0, shown = null, item = {}, settings = {}, sent = { result: { message_id: 55 } } } = {},
+) =>
   run('check-the-transcription', {
     input: [answer],
     runIndex,
     nodes: {
       Settings: [{ ...SETTINGS, ...settings }],
       'Find the title': [FILM],
-      'Leave out what is running': [{ media: 'movie', id: 1, series_id: null, ...item }],
-      'Wait for the transcription': [{ state: 'wait', misses }],
+      'Leave out what is running': [{ media: 'movie', id: 1, series_id: null, text: 'Making subtitles.', ...item }],
+      'Wait for the transcription': [{ state: 'wait', misses, shown }],
+      'Say that it starts': [sent],
     },
   }).then((items) => items[0]);
 const job = (body, statusCode = 200) => ({ statusCode, body });
 
 test('a transcription that was accepted is waited for', async () => {
-  assert.deepEqual(await far(job({ id: 'a1', state: 'running' }, 202), { runIndex: 0 }), { state: 'wait', misses: 0 });
-  assert.deepEqual(await far(job({ state: 'running', percent: 40 })), { state: 'wait', misses: 0 });
+  const quiet = { edit: false, message_id: 55, message: 'Making subtitles.' };
+  assert.deepEqual(await far(job({ id: 'a1', state: 'running' }, 202), { runIndex: 0 }), {
+    state: 'wait',
+    misses: 0,
+    shown: null,
+    ...quiet,
+  });
+  assert.deepEqual(await far(job({ state: 'running' })), { state: 'wait', misses: 0, shown: null, ...quiet });
 });
 
 test('a transcription that could not start says why', async () => {
@@ -695,7 +705,9 @@ test('a transcription that could not start says why', async () => {
 
 test('finished subtitles are announced with their language, and Bazarr is told to look', async () => {
   const ready = job({ state: 'done', language: 'de', language_detected: true, subtitle: '/data/m.de.srt' });
-  assert.deepEqual(await far(ready), {
+  const { edit, message_id, message, ...said } = await far(ready);
+  assert.deepEqual([edit, message_id, message], [false, 55, 'Making subtitles.']);
+  assert.deepEqual(said, {
     state: 'done',
     text:
       'German subtitles for Metropolis (1927) are ready. They were made with AI from the sound, which I took to be German, so expect mistakes.\n' +
@@ -732,11 +744,12 @@ test('a transcription that failed or was lost is said to be', async () => {
 
 test('a few answers may be missing before the wait is given up', async () => {
   const none = { error: { message: 'timeout' } };
-  assert.deepEqual(await far(none), { state: 'wait', misses: 1 });
-  assert.deepEqual(await far(job('bad gateway', 502), { misses: 8 }), { state: 'wait', misses: 9 });
+  const count = async (answer, options) => (({ state, misses }) => ({ state, misses }))(await far(answer, options));
+  assert.deepEqual(await count(none), { state: 'wait', misses: 1 });
+  assert.deepEqual(await count(job('bad gateway', 502), { misses: 8 }), { state: 'wait', misses: 9 });
   assert.match((await far(none, { misses: 9 })).text, /lost contact with the transcriber.*It may still finish/);
   // An answer in between starts the count again.
-  assert.deepEqual(await far(job({ state: 'running' }), { misses: 9 }), { state: 'wait', misses: 0 });
+  assert.deepEqual(await count(job({ state: 'running' }), { misses: 9 }), { state: 'wait', misses: 0 });
 });
 
 test('/transcribe has a way of its own through the workflow', () => {
@@ -763,4 +776,55 @@ test('the transcriber is asked with its secret, and any answer of it is read', (
   }
   const settings = node('Settings').parameters.assignments.assignments;
   assert.equal(settings.find(({ name }) => name === 'transcriber_url').value, '={{ $env.TRANSCRIBER_URL }}');
+});
+
+test('how far a transcription is gets written under the message that it started', async () => {
+  const at = (body, options) => far(job({ state: 'running', ...body }), options);
+  const out = await at({ stage: 'transcribing', percent: 43, seconds_left: 700 });
+  assert.deepEqual(
+    [out.state, out.shown, out.edit, out.message_id, out.message],
+    ['wait', '43%, about 12 min left', true, 55, 'Making subtitles.\n43%, about 12 min left'],
+  );
+  for (const [body, line] of [
+    [{ stage: 'extracting', percent: 0 }, 'Taking the sound out of the video'],
+    [{ stage: 'writing', percent: 100 }, 'Saving the subtitle file'],
+    [{ stage: 'transcribing', percent: 0, seconds_left: null }, '0%'],
+    [{ stage: 'transcribing', percent: 50, seconds_left: 30 }, '50%, less than a minute left'],
+    [{ stage: 'transcribing', percent: 5, seconds_left: 7500 }, '5%, about 2 h 5 min left'],
+    [{ stage: 'transcribing', percent: 5, seconds_left: 7200 }, '5%, about 2 h left'],
+    // A guess of more than a day says nothing.
+    [{ stage: 'transcribing', percent: 1, seconds_left: 90000 }, '1%'],
+  ]) {
+    assert.equal((await at(body)).shown, line);
+  }
+});
+
+test('the message is rewritten only when its second line changes', async () => {
+  const same = await far(job({ state: 'running', stage: 'transcribing', percent: 43 }), { shown: '43%' });
+  assert.deepEqual([same.edit, same.shown], [false, '43%']);
+  // An answer that says nothing new, or none at all, keeps the line.
+  assert.deepEqual(
+    [(await far(job({ state: 'running' }), { shown: '43%' })).edit, (await far({ error: {} }, { shown: '43%' })).shown],
+    [false, '43%'],
+  );
+  // Without the first message there is nothing to rewrite.
+  const lost = await far(job({ state: 'running', stage: 'transcribing', percent: 43 }), { sent: { error: {} } });
+  assert.deepEqual([lost.edit, lost.shown, lost.message_id], [false, null, null]);
+});
+
+test('the second line is taken away when the work has ended', async () => {
+  const ended = await far(job({ state: 'done', language: 'de' }), { shown: '96%, about 1 min left' });
+  assert.deepEqual([ended.edit, ended.message], [true, 'Making subtitles.']);
+  const failed = await far(job({ state: 'failed', error: 'no' }), { shown: '10%' });
+  assert.deepEqual([failed.edit, failed.message], [true, 'Making subtitles.']);
+});
+
+test('the progress is written beside the wait, and never holds it up', () => {
+  assert.deepEqual(targets('Check the transcription', 0), ['Ask again?', 'Progress to write?']);
+  assert.deepEqual(targets('Progress to write?', 0), ['Write the progress']);
+  assert.equal(workflow.connections['Write the progress'], undefined);
+  const { parameters, onError } = node('Write the progress');
+  assert.equal(parameters.operation, 'editMessageText');
+  assert.equal(parameters.messageId, '={{ $json.message_id }}');
+  assert.equal(onError, 'continueRegularOutput');
 });
