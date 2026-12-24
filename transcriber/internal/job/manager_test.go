@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -378,6 +379,87 @@ func TestARequestThatCannotBeUsedIsRefused(t *testing.T) {
 	}
 	if got := len(f.speech.asked()); got != 0 {
 		t.Errorf("a refused request was worked on: %d calls", got)
+	}
+}
+
+// link makes a symbolic link, and skips the test where the system does not
+// let this user make one, as Windows does without developer mode.
+func link(t *testing.T, target, name string) {
+	t.Helper()
+	if err := os.Symlink(target, name); err != nil {
+		t.Skipf("cannot make a link here: %v", err)
+	}
+}
+
+func TestALinkThatLeadsOutOfTheRootIsRefused(t *testing.T) {
+	f := newFixture(t, nil)
+	elsewhere := t.TempDir()
+	outside := filepath.Join(elsewhere, "private.mkv")
+	if err := os.WriteFile(outside, []byte("video"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// A folder inside that is a link to a folder outside.
+	folder := filepath.Join(f.root, "linked")
+	link(t, elsewhere, folder)
+	// A file inside that is a link to a file outside.
+	file := filepath.Join(f.root, "Films", "linked.mkv")
+	link(t, outside, file)
+	// A file in the folder outside that is a link back to a video inside:
+	// the video may be read, but its subtitle would be written outside.
+	back := filepath.Join(elsewhere, "back.mkv")
+	link(t, f.video, back)
+
+	for name, video := range map[string]string{
+		"through a linked folder": filepath.Join(folder, "private.mkv"),
+		"a linked file":           file,
+		"out and back in":         filepath.Join(folder, "back.mkv"),
+	} {
+		_, err := f.manager.Start(Request{Video: video, Language: "de"})
+		if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "leads out of") {
+			t.Errorf("%s: got %v, want it refused as a link that leads out", name, err)
+		}
+	}
+	f.manager.Wait()
+	if got := len(f.speech.asked()); got != 0 {
+		t.Errorf("a refused request was worked on: %d calls", got)
+	}
+	if found, _ := filepath.Glob(filepath.Join(elsewhere, "*.srt")); len(found) != 0 {
+		t.Errorf("a subtitle file was written outside the root: %v", found)
+	}
+}
+
+func TestALinkThatStaysInTheRootIsFollowed(t *testing.T) {
+	f := newFixture(t, func(int, call) (Transcript, error) { return said("de", "Guten Tag."), nil })
+	// The library holds a link to the video, as some setups file them.
+	linked := filepath.Join(f.root, "Films", "Linked (1927).mkv")
+	link(t, f.video, linked)
+
+	started, err := f.manager.Start(Request{Video: linked})
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	f.manager.Wait()
+	status, _ := f.manager.Status(started.ID)
+	// The subtitle belongs next to the link, where the library looks for it.
+	want := filepath.Join(f.root, "Films", "Linked (1927).de.srt")
+	if status.State != StateDone || status.Subtitle != want {
+		t.Fatalf("got %s with %q and error %q, want it done with %q", status.State, status.Subtitle, status.Error, want)
+	}
+	if _, err := os.Stat(want); err != nil {
+		t.Errorf("the subtitle file is not there: %v", err)
+	}
+}
+
+func TestARootThatCannotBeFollowedFailsTheRequest(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows shortens such a path before it looks at the folders in it")
+	}
+	f := newFixture(t, nil)
+	// It reads as the root, but leads through a folder that is not there.
+	f.manager.opts.MediaRoot = filepath.Join(f.root, "gone") + "/.."
+	_, err := f.manager.Start(Request{Video: f.video})
+	if err == nil || errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "cannot be read") {
+		t.Errorf("got %v, want the folder of the videos said to be unreadable", err)
 	}
 }
 

@@ -158,6 +158,22 @@ func (m *Manager) check(req Request) (video, language string, err error) {
 	if err != nil || !info.Mode().IsRegular() {
 		return "", "", fmt.Errorf("%w: video %q is not a file", ErrInvalid, req.Video)
 	}
+	// The path only looks as if it were inside: a link on the way can lead
+	// out. So the file that is read, and the folder the subtitle file is
+	// written into, are looked for where they really are. A link that stays
+	// inside is fine, and the subtitle file is saved next to the link.
+	root, err := filepath.EvalSymlinks(m.opts.MediaRoot)
+	if err != nil {
+		return "", "", fmt.Errorf("the folder of the videos cannot be read: %w", err)
+	}
+	if !within(root, video) || !within(root, filepath.Dir(video)) {
+		return "", "", fmt.Errorf(
+			"%w: video %q is a link that leads out of %s",
+			ErrInvalid,
+			req.Video,
+			m.opts.MediaRoot,
+		)
+	}
 
 	if language != "" {
 		if _, err := os.Lstat(subtitlePath(video, language)); err == nil {
@@ -165,6 +181,17 @@ func (m *Manager) check(req Request) (video, language string, err error) {
 		}
 	}
 	return video, language, nil
+}
+
+// within reports whether path is in root once every link in it is followed.
+// root has its own links followed already.
+func within(root, path string) bool {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return false
+	}
+	inside, err := filepath.Rel(root, resolved)
+	return err == nil && filepath.IsLocal(inside)
 }
 
 // forget drops the jobs that ended longer ago than Options.Keep. The caller
