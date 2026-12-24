@@ -77,8 +77,24 @@ func TestSplitTakesOnlyTheNameOfAPartFromTheList(t *testing.T) {
 	}
 }
 
-func TestSplitOfAVideoWithoutSoundHasNoParts(t *testing.T) {
+func TestSplitOfAnEmptyListHasNoParts(t *testing.T) {
 	chunks, _, _, err := splitWith(t, "", nil)
+	if err != nil || len(chunks) != 0 {
+		t.Errorf("got %v and %v, want no parts and no error", chunks, err)
+	}
+}
+
+func TestSplitOfARealVideoWithoutSoundHasNoParts(t *testing.T) {
+	needProgram(t)
+	video := filepath.Join(t.TempDir(), "silent.mkv")
+	made, err := exec.Command(
+		"ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=d=1:s=160x90", "-an", video,
+	).CombinedOutput()
+	if err != nil {
+		t.Fatalf("could not make a video without sound: %v: %s", err, made)
+	}
+
+	chunks, err := New(time.Minute).Split(context.Background(), video, t.TempDir())
 	if err != nil || len(chunks) != 0 {
 		t.Errorf("got %v and %v, want no parts and no error", chunks, err)
 	}

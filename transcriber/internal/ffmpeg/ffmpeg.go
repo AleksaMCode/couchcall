@@ -21,6 +21,9 @@ import (
 // its name and where it starts and ends in the video.
 const listName = "parts.csv"
 
+// errNoSound is what run returns for a video without a sound track.
+var errNoSound = errors.New("the video has no sound track")
+
 // Splitter cuts the sound of a video into parts of the same length.
 type Splitter struct {
 	// Bin is the ffmpeg program: its name, or its path.
@@ -38,7 +41,8 @@ func New(chunk time.Duration) *Splitter {
 }
 
 // Split writes the first sound track of video into dir, as parts of
-// Splitter.Chunk each, and returns them in the order they are heard.
+// Splitter.Chunk each, and returns them in the order they are heard. A video
+// without a sound track has no parts.
 //
 // The parts are small: one channel at 16 kHz, which is what speech
 // recognition listens to anyway, as Opus in an Ogg file. Half an hour is
@@ -59,6 +63,9 @@ func (s *Splitter) Split(ctx context.Context, video, dir string) ([]job.Chunk, e
 		"-segment_list", list, "-segment_list_type", "csv",
 		filepath.Join(dir, "part-%05d.ogg"),
 	)
+	if errors.Is(err, errNoSound) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -101,6 +108,10 @@ func run(ctx context.Context, bin string, args ...string) error {
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		// What ffmpeg says when "-map 0:a:0" finds nothing.
+		if strings.Contains(said.String(), "matches no streams") {
+			return errNoSound
 		}
 		return errors.New(strings.TrimSpace(fmt.Sprintf("ffmpeg: %v: %s", err, tail(said.String()))))
 	}
