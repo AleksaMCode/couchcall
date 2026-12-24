@@ -659,7 +659,16 @@ test('/transcribe says that it starts, and that it is already running', async ()
 
 const far = (
   answer,
-  { runIndex = 1, misses = 0, shown = null, item = {}, settings = {}, sent = { result: { message_id: 55 } } } = {},
+  {
+    runIndex = 1,
+    misses = 0,
+    shown = null,
+    asked,
+    wrote,
+    item = {},
+    settings = {},
+    sent = { result: { message_id: 55 } },
+  } = {},
 ) =>
   run('check-the-transcription', {
     input: [answer],
@@ -668,14 +677,15 @@ const far = (
       Settings: [{ ...SETTINGS, ...settings }],
       'Find the title': [FILM],
       'Leave out what is running': [{ media: 'movie', id: 1, series_id: null, text: 'Making subtitles.', ...item }],
-      'Wait for the transcription': [{ state: 'wait', misses, shown }],
+      'Wait for the transcription': [{ state: 'wait', misses, shown, asked, edit: asked !== undefined }],
       'Say that it starts': [sent],
+      ...(wrote === undefined ? {} : { 'Write the progress': [wrote] }),
     },
   }).then((items) => items[0]);
 const job = (body, statusCode = 200) => ({ statusCode, body });
 
 test('a transcription that was accepted is waited for', async () => {
-  const quiet = { edit: false, message_id: 55, message: 'Making subtitles.' };
+  const quiet = { asked: null, edit: false, message_id: 55, message: 'Making subtitles.' };
   assert.deepEqual(await far(job({ id: 'a1', state: 'running' }, 202), { runIndex: 0 }), {
     state: 'wait',
     misses: 0,
@@ -782,8 +792,8 @@ test('how far a transcription is gets written under the message that it started'
   const at = (body, options) => far(job({ state: 'running', ...body }), options);
   const out = await at({ stage: 'transcribing', percent: 43, seconds_left: 700 });
   assert.deepEqual(
-    [out.state, out.shown, out.edit, out.message_id, out.message],
-    ['wait', '43%, about 12 min left', true, 55, 'Making subtitles.\n43%, about 12 min left'],
+    [out.state, out.shown, out.asked, out.edit, out.message_id, out.message],
+    ['wait', null, '43%, about 12 min left', true, 55, 'Making subtitles.\n43%, about 12 min left'],
   );
   for (const [body, line] of [
     [{ stage: 'extracting', percent: 0 }, 'Taking the sound out of the video'],
@@ -795,7 +805,7 @@ test('how far a transcription is gets written under the message that it started'
     // A guess of more than a day says nothing.
     [{ stage: 'transcribing', percent: 1, seconds_left: 90000 }, '1%'],
   ]) {
-    assert.equal((await at(body)).shown, line);
+    assert.equal((await at(body)).asked, line);
   }
 });
 
@@ -812,6 +822,28 @@ test('the message is rewritten only when its second line changes', async () => {
   assert.deepEqual([lost.edit, lost.shown, lost.message_id], [false, null, null]);
 });
 
+test('a line that Telegram did not take is sent again', async () => {
+  const again = (wrote) =>
+    far(job({ state: 'running', stage: 'extracting' }), { asked: 'Taking the sound out of the video', wrote });
+  const line = 'Taking the sound out of the video';
+  // It failed, or was never tried: the same line is sent once more.
+  for (const wrote of [{ error: 'Bad Gateway' }, undefined]) {
+    const out = await again(wrote);
+    assert.deepEqual([out.state, out.shown, out.asked, out.edit], ['wait', null, line, true]);
+  }
+  // Telegram took it, or says the message already reads so: nothing to send.
+  for (const wrote of [{ ok: true, result: { message_id: 55 } }, { error: 'Bad Request: message is not modified' }]) {
+    const out = await again(wrote);
+    assert.deepEqual([out.shown, out.asked, out.edit], [line, line, false]);
+  }
+  // An older success does not count for a line that was not asked for since.
+  const old = await far(job({ state: 'running', stage: 'transcribing', percent: 43 }), {
+    shown: '42%',
+    wrote: { result: {} },
+  });
+  assert.deepEqual([old.shown, old.asked, old.edit], ['42%', '43%', true]);
+});
+
 test('the second line is taken away when the work has ended', async () => {
   const ended = await far(job({ state: 'done', language: 'de' }), { shown: '96%, about 1 min left' });
   assert.deepEqual([ended.edit, ended.message], [true, 'Making subtitles.']);
@@ -823,6 +855,9 @@ test('the progress is written beside the wait, and never holds it up', () => {
   assert.deepEqual(targets('Check the transcription', 0), ['Ask again?', 'Progress to write?']);
   assert.deepEqual(targets('Progress to write?', 0), ['Write the progress']);
   assert.equal(workflow.connections['Write the progress'], undefined);
+  // n8n runs the upper branch first, so the line is written before the next
+  // check asks whether Telegram took it.
+  assert.ok(node('Progress to write?').position[1] < node('Ask again?').position[1]);
   const { parameters, onError } = node('Write the progress');
   assert.equal(parameters.operation, 'editMessageText');
   assert.equal(parameters.messageId, '={{ $json.message_id }}');
