@@ -17,8 +17,7 @@ const (
 	ReplyHelp        = "Send me the title of a film, or a TV show with a season, and I'll fetch it. For example: \"get me Metropolis\" or \"Lantern Keeper season 2\"."
 	ReplyUnknown     = "I don't know that command. Send /help to see what I can do."
 	// ReplyTranscribeOff answers /transcribe while it is turned off.
-	ReplyTranscribeOff = "Making subtitles from the sound of a video is turned off. " +
-		"To turn it on, set TRANSCRIBE_ENABLED=true in .env and restart the relay."
+	ReplyTranscribeOff = "Making subtitles from the sound of a video is turned off. "
 )
 
 // Incoming is the part of a Telegram message the relay cares about.
