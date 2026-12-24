@@ -39,6 +39,24 @@ func TestLoadValid(t *testing.T) {
 	}
 }
 
+func TestLoadTurnsTranscribeOnOnlyWhenTold(t *testing.T) {
+	for value, want := range map[string]bool{"": false, "false": false, " FALSE ": false, "true": true, " True ": true} {
+		values := valid()
+		values["TRANSCRIBE_ENABLED"] = value
+		cfg, err := Load(env(values))
+		if err != nil || cfg.Transcribe != want {
+			t.Errorf("%q: got %t and %v, want %t", value, cfg.Transcribe, err, want)
+		}
+	}
+	for _, value := range []string{"yes", "1", "on"} {
+		values := valid()
+		values["TRANSCRIBE_ENABLED"] = value
+		if _, err := Load(env(values)); err == nil || !strings.Contains(err.Error(), "must be true or false") {
+			t.Errorf("%q: got %v, want it refused", value, err)
+		}
+	}
+}
+
 func TestLoadEmptyAllowlistIsValid(t *testing.T) {
 	values := valid()
 	values["ALLOWED_CHAT_IDS"] = ""

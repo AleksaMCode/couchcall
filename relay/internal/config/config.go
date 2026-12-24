@@ -20,6 +20,10 @@ type Config struct {
 	CommandsWebhookURL  string
 	SubtitlesWebhookURL string
 	WebhookSecret       string
+	// Transcribe turns the /transcribe command on. It is off unless
+	// TRANSCRIBE_ENABLED says otherwise: the command needs the transcriber
+	// service, and costs money for each video.
+	Transcribe bool
 }
 
 // Load reads the configuration through getenv (os.Getenv in production).
@@ -51,6 +55,14 @@ func Load(getenv func(string) string) (Config, error) {
 		} else if !isHTTPURL(hook.value) {
 			problems = append(problems, hook.name+" must be an http or https URL")
 		}
+	}
+
+	switch value := strings.ToLower(strings.TrimSpace(getenv("TRANSCRIBE_ENABLED"))); value {
+	case "", "false":
+	case "true":
+		cfg.Transcribe = true
+	default:
+		problems = append(problems, fmt.Sprintf("TRANSCRIBE_ENABLED is %q, and must be true or false", value))
 	}
 
 	ids, err := parseChatIDs(getenv("ALLOWED_CHAT_IDS"))

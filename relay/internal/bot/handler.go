@@ -16,6 +16,9 @@ const (
 	ReplyUnavailable = "Couchcall is unavailable right now. Try again later."
 	ReplyHelp        = "Send me the title of a film, or a TV show with a season, and I'll fetch it. For example: \"get me Metropolis\" or \"Lantern Keeper season 2\"."
 	ReplyUnknown     = "I don't know that command. Send /help to see what I can do."
+	// ReplyTranscribeOff answers /transcribe while it is turned off.
+	ReplyTranscribeOff = "Making subtitles from the sound of a video is turned off. " +
+		"To turn it on, set TRANSCRIBE_ENABLED=true in .env and restart the relay."
 )
 
 // Incoming is the part of a Telegram message the relay cares about.
@@ -41,6 +44,16 @@ type TitleCommandForwarder interface {
 	ForwardTitleCommand(ctx context.Context, cmd forward.TitleCommand) error
 }
 
+// Option changes how a Handler behaves.
+type Option func(*Handler)
+
+// WithTranscribe turns the /transcribe command on or off. It is off without
+// this option: the command then answers that it is turned off, and /help does
+// not list it.
+func WithTranscribe(on bool) Option {
+	return func(h *Handler) { h.transcribe = on }
+}
+
 // Handler applies the allowlist, runs commands, and forwards every other
 // accepted message.
 type Handler struct {
@@ -49,6 +62,8 @@ type Handler struct {
 	cmd     CommandForwarder
 	title   TitleCommandForwarder
 	log     *slog.Logger
+	// transcribe says whether /transcribe is turned on.
+	transcribe bool
 
 	// commands is the command table in display order; byName indexes it.
 	commands []commandSpec
@@ -60,12 +75,16 @@ type Handler struct {
 // about the subtitles of a title go to title.
 func NewHandler(
 	allowedChatIDs []int64, fwd Forwarder, cmd CommandForwarder, title TitleCommandForwarder, log *slog.Logger,
+	options ...Option,
 ) *Handler {
 	allowed := make(map[int64]struct{}, len(allowedChatIDs))
 	for _, id := range allowedChatIDs {
 		allowed[id] = struct{}{}
 	}
 	h := &Handler{allowed: allowed, fwd: fwd, cmd: cmd, title: title, log: log}
+	for _, option := range options {
+		option(h)
+	}
 	h.commands = h.commandTable()
 	h.byName = make(map[Command]commandFunc, len(h.commands))
 	for _, spec := range h.commands {

@@ -41,6 +41,17 @@ type commandSpec struct {
 
 // commandTable lists every command, in the order /help shows them.
 func (h *Handler) commandTable() []commandSpec {
+	transcribe := commandSpec{
+		name: CommandTranscribe,
+		summary: "make subtitles from the sound of a film or episode in the library with AI, as /transcribe Metropolis, " +
+			"or /transcribe Metropolis in German to say which language is spoken",
+		run: h.aboutTitle(CommandTranscribe, "which video to make subtitles for, from its sound", false),
+	}
+	if !h.transcribe {
+		// Turned off: not listed, and answered here without asking n8n.
+		transcribe.summary = ""
+		transcribe.run = func(context.Context, Incoming, string) string { return ReplyTranscribeOff }
+	}
 	return []commandSpec{
 		{name: CommandStart, run: h.help},
 		{name: CommandHelp, summary: "show this message", run: h.help},
@@ -65,12 +76,7 @@ func (h *Handler) commandTable() []commandSpec {
 				"or /translate Metropolis from German to use its German subtitles",
 			run: h.aboutTitle(CommandTranslate, "whose subtitles to translate", true),
 		},
-		{
-			name: CommandTranscribe,
-			summary: "make subtitles from the sound of a film or episode in the library with AI, as /transcribe Metropolis, " +
-				"or /transcribe Metropolis in German to say which language is spoken",
-			run: h.aboutTitle(CommandTranscribe, "which video to make subtitles for, from its sound", false),
-		},
+		transcribe,
 	}
 }
 

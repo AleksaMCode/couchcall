@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"strings"
 	"testing"
@@ -35,7 +36,53 @@ func (f *fakeForwarder) ForwardTitleCommand(_ context.Context, cmd forward.Title
 
 func newHandler(fwd *fakeForwarder) (*Handler, *bytes.Buffer) {
 	var logs bytes.Buffer
-	return NewHandler([]int64{100}, fwd, fwd, fwd, slog.New(slog.NewTextHandler(&logs, nil))), &logs
+	log := slog.New(slog.NewTextHandler(&logs, nil))
+	return NewHandler([]int64{100}, fwd, fwd, fwd, log, WithTranscribe(true)), &logs
+}
+
+func TestTranscribeIsOffUnlessTurnedOn(t *testing.T) {
+	fwd := &fakeForwarder{}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	for name, h := range map[string]*Handler{
+		"not said":   NewHandler([]int64{100}, fwd, fwd, fwd, log),
+		"turned off": NewHandler([]int64{100}, fwd, fwd, fwd, log, WithTranscribe(false)),
+	} {
+		for _, text := range []string{"/transcribe Metropolis", "/transcribe", "/Transcribe@couchcall_bot x"} {
+			if reply := h.Handle(context.Background(), Incoming{ChatID: 100, Text: text}); reply != ReplyTranscribeOff {
+				t.Errorf("%s, %s: reply = %q, want %q", name, text, reply, ReplyTranscribeOff)
+			}
+		}
+		if help := h.Handle(
+			context.Background(),
+			Incoming{ChatID: 100, Text: "/help"},
+		); strings.Contains(
+			help,
+			"/transcribe",
+		) {
+			t.Errorf("%s: /help lists the command: %q", name, help)
+		}
+		// The other commands about a title are not affected.
+		if reply := h.Handle(
+			context.Background(),
+			Incoming{ChatID: 100, Text: "/translate Metropolis"},
+		); reply != ReplyAccepted {
+			t.Errorf("%s: /translate answers %q", name, reply)
+		}
+	}
+	if len(fwd.titles) != 2 {
+		t.Errorf("forwarded %+v, want only the two /translate commands", fwd.titles)
+	}
+
+	on, _ := newHandler(&fakeForwarder{})
+	if help := on.Handle(
+		context.Background(),
+		Incoming{ChatID: 100, Text: "/help"},
+	); !strings.Contains(
+		help,
+		"\n/transcribe: ",
+	) {
+		t.Errorf("turned on: /help does not list the command: %q", help)
+	}
 }
 
 func TestHandleForwardsAllowedMessage(t *testing.T) {

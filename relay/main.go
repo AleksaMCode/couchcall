@@ -40,6 +40,7 @@ func main() {
 		forward.New(cfg.CommandsWebhookURL, cfg.WebhookSecret),
 		forward.New(cfg.SubtitlesWebhookURL, cfg.WebhookSecret),
 		log,
+		bot.WithTranscribe(cfg.Transcribe),
 	)
 	if err := bot.Run(ctx, cfg.TelegramToken, handler, log); err != nil {
 		log.Error("relay stopped", "error", err)
