@@ -88,6 +88,10 @@ if (here.length > 1) {
 const [found] = here;
 const { season, episode } = request;
 if (found.media === 'tv' && season === null) {
+  // /transcribe does one episode, so it is not shown a season.
+  if (request.command === 'transcribe') {
+    return fail(`${found.name} is a show. Say which episode, for example "/transcribe ${found.name} S01E03".`);
+  }
   return fail(
     `${found.name} is a show. Say which season or episode, for example "/${request.command} ${found.name} season 1" or "/${request.command} ${found.name} S01E03".`,
   );

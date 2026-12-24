@@ -598,6 +598,12 @@ test('the prompt of /transcribe asks for the language spoken', async () => {
 test('/transcribe does one film or one episode, not a season', async () => {
   const season = await find('Captain Orbit', { command: 'transcribe', media: 'tv', season: 2 });
   assert.match(season.reply, /^One episode at a time.*"\/transcribe Captain Orbit \(2005\) S02E01"/);
+  // Without a season, the example is one it can do.
+  assert.equal(
+    (await find('Captain Orbit', { command: 'transcribe' })).reply,
+    'Captain Orbit (2005) is a show. Say which episode, for example "/transcribe Captain Orbit (2005) S01E03".',
+  );
+  assert.match((await find('Captain Orbit', { command: 'translate' })).reply, /season 1" or "\/translate .* S01E03"/);
   assert.equal((await find('Captain Orbit', { command: 'transcribe', media: 'tv', season: 2, episode: 3 })).ok, true);
   assert.equal((await find('The Gold Rush', { command: 'transcribe' })).ok, true);
 });
