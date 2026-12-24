@@ -21,13 +21,11 @@ const usual = code(settings.translate_from) || 'en';
 const to = code(settings.translate_to);
 // Bazarr lists subtitles under two-letter codes.
 const isCode = (value) => /^[a-z]{2}$/.test(value);
+const SETUP =
+  'Translation is not set up correctly: SUBTITLE_TRANSLATE_FROM and SUBTITLE_TRANSLATE_TO must be two different two-letter codes.';
 if (command === 'translate') {
   if (to === '') return fail('Translation is turned off: SUBTITLE_TRANSLATE_TO is not set.');
-  if (![usual, to].every(isCode) || usual === to) {
-    return fail(
-      'Translation is not set up correctly: SUBTITLE_TRANSLATE_FROM and SUBTITLE_TRANSLATE_TO must be two different two-letter codes.',
-    );
-  }
+  if (!isCode(to)) return fail(SETUP);
 }
 
 if (command === 'transcribe' && String(settings.transcriber_url ?? '').trim() === '') {
@@ -76,6 +74,8 @@ if (season === null && episode !== null) {
 // that was translated from.
 const named = code(answer.from);
 const from = isCode(named) && named !== to ? named : usual;
+// The setting only has to be right when it is the one used.
+if (command === 'translate' && (!isCode(from) || from === to)) return fail(SETUP);
 const language = command === 'transcribe' && isCode(named) ? named : null;
 
 const media = season !== null ? 'tv' : ['movie', 'tv'].includes(answer.media_type) ? answer.media_type : null;

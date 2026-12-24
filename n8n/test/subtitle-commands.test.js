@@ -73,6 +73,18 @@ test('only /translate needs the language settings', async () => {
   assert.equal((await check({}, { command: 'subtitles', translate_to: '' })).ok, true);
 });
 
+test('a language named in the message gets past a setting that cannot be used', async () => {
+  // Translating into English, with nothing set to translate from.
+  assert.equal((await check({ from: 'ja' }, { translate_to: 'en' })).request.from, 'ja');
+  assert.equal((await check({ from: 'ja' }, { translate_from: 'eng' })).request.from, 'ja');
+  // The setting is still needed when the message names none, or one of no use.
+  assert.match((await check({}, { translate_from: 'eng' })).reply, /not set up correctly/);
+  assert.match((await check({ from: 'en' }, { translate_to: 'en' })).reply, /not set up correctly/);
+  assert.match((await check({ from: 'japanese' }, { translate_to: 'en' })).reply, /not set up correctly/);
+  // What is translated into has to be right in any case.
+  assert.match((await check({ from: 'ja' }, { translate_to: 'fre' })).reply, /not set up correctly/);
+});
+
 test('a language named in the message is translated from, in place of the setting', async () => {
   assert.equal((await check({ from: 'ja' })).request.from, 'ja');
   assert.equal((await check({ from: ' JA ' })).request.from, 'ja');
