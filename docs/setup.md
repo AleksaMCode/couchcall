@@ -629,7 +629,7 @@ If something goes wrong:
 
 A third command is for a film or episode that has no subtitle to download at all. It is optional, and costs money for each video: a speech-to-text model listens to the whole sound track. What a minute of sound costs is on the page of the model at [openrouter.ai/models](https://openrouter.ai/models); try a short video first.
 
-The work is done by the transcriber, a service of its own in the stack (`transcriber/`). It cuts the sound out of the video with ffmpeg, in parts of five minutes, sends each part to the model, and puts the answers together into one subtitle file, named after the video and the language: `Metropolis (1927).de.srt`. Only the sound leaves the server, and only to OpenRouter.
+The work is done by the transcriber, a service of its own in the stack (`transcriber/`). It cuts the sound out of the video with ffmpeg, in parts of five minutes, sends each part to the model, and puts the answers together into one subtitle file, named after the video and the language: `Metropolis (1927).de.srt`. Of the video, only the sound leaves the server, and only to OpenRouter. The text of the command goes there too, as with `/subtitles` and `/translate`: a model reads from it which title is meant.
 
 | Command | What it does |
 | --- | --- |
