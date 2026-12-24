@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - `/translate <title> from <language>` translates from the subtitle in that language instead of the one set in SUBTITLE_TRANSLATE_FROM`.
-- The core of the transcriber, a service that will make subtitles from the sound of a video: the job flow, the progress of a job and its HTTP endpoints. It is not part of the stack yet.
+- Optional: the transcriber, a service in the stack that makes subtitles from the sound of a video. ffmpeg cuts the sound into parts, and a speech-to-text model, reached through OpenRouter, writes each part down. The subtitle file is saved next to the video, named with the language that was heard or given. No command uses it yet.
 
 ## [1.0.0] - 2026-12-20
 
