@@ -56,6 +56,7 @@ func run(ctx context.Context, cfg config.Config, audio job.Audio, log *slog.Logg
 		Addr:              cfg.Addr,
 		Handler:           api.New(jobs, cfg.Secret, log),
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
 	}
 
 	failed := make(chan error, 1)
