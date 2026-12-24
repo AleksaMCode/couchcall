@@ -340,6 +340,25 @@ func TestASubtitleFileThatIsThereIsNotReplaced(t *testing.T) {
 	}
 }
 
+func TestAJobThatJustSavedItsFileIsStillTheJobOfTheVideo(t *testing.T) {
+	f := newFixture(t, func(int, call) (Transcript, error) { return said("en", "Hello."), nil })
+	var again Status
+	var err error
+	// The file is there, and the job has not yet noted that it is done.
+	f.manager.create = func(path string) (io.WriteCloser, error) {
+		file, failed := createNew(path)
+		again, err = f.manager.Start(Request{Video: f.video, Language: "en"})
+		return file, failed
+	}
+	status := f.finish(t, "en")
+	if err != nil || again.ID != status.ID || again.State != StateRunning {
+		t.Errorf("got job %q (%s) and %v, want the running job %q", again.ID, again.State, err, status.ID)
+	}
+	if status.State != StateDone {
+		t.Errorf("the job ended as %s: %s", status.State, status.Error)
+	}
+}
+
 func TestAFileThatCannotBeSavedFails(t *testing.T) {
 	var f *fixture
 	f = newFixture(t, func(number int, _ call) (Transcript, error) {

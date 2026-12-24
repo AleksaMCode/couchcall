@@ -120,6 +120,12 @@ func (m *Manager) Start(req Request) (Status, error) {
 			return m.snapshot(known), nil
 		}
 	}
+	// Only now: a job at work may have just saved the file itself.
+	if language != "" {
+		if _, err := os.Lstat(subtitlePath(video, language)); err == nil {
+			return Status{}, fmt.Errorf("%w: %s", ErrExists, subtitlePath(video, language))
+		}
+	}
 
 	started := &entry{status: Status{
 		ID:       newID(),
@@ -187,12 +193,6 @@ func (m *Manager) check(req Request) (video, language string, err error) {
 			req.Video,
 			m.opts.MediaRoot,
 		)
-	}
-
-	if language != "" {
-		if _, err := os.Lstat(subtitlePath(video, language)); err == nil {
-			return "", "", fmt.Errorf("%w: %s", ErrExists, subtitlePath(video, language))
-		}
 	}
 	return video, language, nil
 }
