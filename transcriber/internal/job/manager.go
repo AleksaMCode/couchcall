@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -66,6 +67,8 @@ type Manager struct {
 	speech Speech
 	log    *slog.Logger
 	opts   Options
+	// create opens a new subtitle file for writing (createNew in production).
+	create func(path string) (io.WriteCloser, error)
 
 	mu      sync.Mutex
 	jobs    map[string]*entry
@@ -83,7 +86,10 @@ type entry struct {
 
 // NewManager returns a Manager whose jobs stop when ctx ends.
 func NewManager(ctx context.Context, audio Audio, speech Speech, log *slog.Logger, opts Options) *Manager {
-	return &Manager{ctx: ctx, audio: audio, speech: speech, log: log, opts: opts, jobs: map[string]*entry{}}
+	return &Manager{
+		ctx: ctx, audio: audio, speech: speech, log: log, opts: opts,
+		create: createNew, jobs: map[string]*entry{},
+	}
 }
 
 // Start begins a job and returns at once, with the job as it is then. The
@@ -308,7 +314,7 @@ func (m *Manager) work(id, video, language string) (string, error) {
 
 	m.update(id, func(known *entry) { known.status.Stage = StageWriting })
 	subtitle := subtitlePath(video, language)
-	if err := save(subtitle, text); err != nil {
+	if err := save(m.create, subtitle, text); err != nil {
 		if errors.Is(err, fs.ErrExist) {
 			return "", fmt.Errorf("%s is already there, and was not replaced", subtitle)
 		}
@@ -355,19 +361,30 @@ func subtitlePath(video, language string) string {
 	return strings.TrimSuffix(video, filepath.Ext(video)) + "." + language + ".srt"
 }
 
-// save writes a new file, and fails when there already is one: a subtitle
-// that someone made or downloaded is never replaced.
-func save(path, text string) error {
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+// createNew opens a new file for writing, and fails when there already is
+// one: a subtitle that someone made or downloaded is never replaced.
+func createNew(path string) (io.WriteCloser, error) {
+	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+}
+
+// save writes text into a new file that create opens. A file that could not
+// be written whole is removed again, so that it is not taken for subtitles
+// and does not stand in the way of the next try. That includes a failure of
+// the close: some file systems only then say that the disk is full. Only the
+// file made here is ever removed: when create fails, there is none.
+func save(create func(path string) (io.WriteCloser, error), path, text string) error {
+	file, err := create(path)
 	if err != nil {
 		return err
 	}
-	if _, err := file.WriteString(text); err != nil {
-		file.Close()
-		os.Remove(path)
-		return err
+	_, err = io.WriteString(file, text)
+	if closing := file.Close(); err == nil {
+		err = closing
 	}
-	return file.Close()
+	if err != nil {
+		_ = os.Remove(path)
+	}
+	return err
 }
 
 // newID returns a name for a job that cannot be guessed.

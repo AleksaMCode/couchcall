@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -346,6 +347,57 @@ func TestAFileThatCannotBeSavedFails(t *testing.T) {
 		return said("en", "Hello."), nil
 	})
 	wantFailure(t, f.finish(t, ""), StageWriting, "could not save the subtitle file")
+}
+
+// brokenFile is a file that was made as usual, and then fails where it is
+// told to.
+type brokenFile struct {
+	io.WriteCloser
+	writing, closing error
+}
+
+func (f brokenFile) Write(text []byte) (int, error) {
+	if f.writing != nil {
+		return 0, f.writing
+	}
+	return f.WriteCloser.Write(text)
+}
+
+func (f brokenFile) Close() error {
+	if err := f.WriteCloser.Close(); err != nil {
+		return err
+	}
+	return f.closing
+}
+
+func TestASubtitleFileThatCouldNotBeWrittenWholeIsRemoved(t *testing.T) {
+	full := errors.New("no space left on device")
+	for name, broken := range map[string]brokenFile{
+		"the write fails": {writing: full},
+		// Some file systems only say so when the file is closed.
+		"the close fails": {closing: full},
+	} {
+		f := newFixture(t, func(int, call) (Transcript, error) { return said("en", "Hello."), nil })
+		f.manager.create = func(path string) (io.WriteCloser, error) {
+			file, err := createNew(path)
+			broken.WriteCloser = file
+			return broken, err
+		}
+		status := f.finish(t, "")
+		wantFailure(t, status, StageWriting, "could not save the subtitle file: no space left on device")
+		if _, err := os.Lstat(f.subtitle("en")); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s: the file was left behind: %v", name, err)
+		}
+
+		// So the next try, with the language given too, is not turned away.
+		f.manager.create = createNew
+		if again := f.finish(t, "en"); again.State != StateDone {
+			t.Errorf("%s: the next try ended as %s: %s", name, again.State, again.Error)
+		}
+		if saved, _ := os.ReadFile(f.subtitle("en")); !strings.Contains(string(saved), "Hello.") {
+			t.Errorf("%s: the next try saved %q", name, saved)
+		}
+	}
 }
 
 func TestAFolderForTheSoundThatCannotBeMadeFails(t *testing.T) {
