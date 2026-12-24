@@ -24,6 +24,9 @@ services:
       N8N_COMMANDS_WEBHOOK_URL: http://n8n:5678/webhook/couchcall-commands
       N8N_SUBTITLES_WEBHOOK_URL: http://n8n:5678/webhook/couchcall-subtitle-commands
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:?set N8N_WEBHOOK_SECRET in .env}
+      # Whether the /transcribe command is on. While it is off, the relay
+      # answers the command itself and /help does not list it.
+      TRANSCRIBE_ENABLED: ${TRANSCRIBE_ENABLED:-false}
     depends_on:
       - n8n
     restart: unless-stopped
