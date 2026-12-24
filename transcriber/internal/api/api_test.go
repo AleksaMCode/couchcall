@@ -113,7 +113,7 @@ func TestARequestThatCannotBeStartedSaysWhy(t *testing.T) {
 		"cannot be used": {fmt.Errorf("%w: video is not a file", job.ErrInvalid), http.StatusBadRequest, "video is not a file"},
 		"file is there":  {fmt.Errorf("%w: /data/M.en.srt", job.ErrExists), http.StatusConflict, "/data/M.en.srt"},
 		"too many jobs":  {fmt.Errorf("%w: 2 already", job.ErrFull), http.StatusTooManyRequests, "2 already"},
-		"video is busy":  {fmt.Errorf("%w: /data/M.mkv, as de", job.ErrBusy), http.StatusConflict, "as de"},
+		"video is busy":  {fmt.Errorf("%w: /data/M.mkv, as de", job.ErrBusy), http.StatusLocked, "as de"},
 		"anything else":  {errors.New("disk on fire"), http.StatusInternalServerError, "could not be started"},
 	} {
 		code, body := ask(t, &fakeJobs{err: tc.err}, http.MethodPost, "/jobs", `{"video":"/data/M.mkv"}`, secret)

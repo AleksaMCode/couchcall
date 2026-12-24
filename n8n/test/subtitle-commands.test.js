@@ -718,6 +718,10 @@ test('a transcription that could not start says why', async () => {
   assert.match(await start({ error: { message: 'ECONNREFUSED' } }), /couldn't reach the transcriber/);
   assert.match(await start(job({ error: 'the secret is missing or wrong' }, 401)), /does not match TRANSCRIBER_SECRET/);
   assert.match(
+    await start(job({ error: 'video is being transcribed: /data/m.mkv, as de' }, 423)),
+    /^Subtitles for Metropolis \(1927\) are still being made, by an earlier command/,
+  );
+  assert.match(
     await start(job({ error: 'the subtitle file is there: /data/m.de.srt' }, 409)),
     /already has these subtitles: the subtitle file is there: \/data\/m\.de\.srt\.$/,
   );

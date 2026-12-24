@@ -87,8 +87,11 @@ func (h *handler) start(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, job.ErrInvalid):
 		h.write(w, http.StatusBadRequest, failure{err.Error()})
-	case errors.Is(err, job.ErrExists), errors.Is(err, job.ErrBusy):
+	case errors.Is(err, job.ErrExists):
 		h.write(w, http.StatusConflict, failure{err.Error()})
+	case errors.Is(err, job.ErrBusy):
+		// Its own status, so that it is not taken for a file that is there.
+		h.write(w, http.StatusLocked, failure{err.Error()})
 	case errors.Is(err, job.ErrFull):
 		h.write(w, http.StatusTooManyRequests, failure{err.Error()})
 	case err != nil:

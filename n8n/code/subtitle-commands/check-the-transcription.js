@@ -83,6 +83,11 @@ const SECRET = `The transcriber refused the request: the credential "Transcriber
 if ($runIndex === 0) {
   if (!Number.isInteger(status)) return done(UNREACHABLE);
   if (status === 401) return done(SECRET);
+  if (status === 423) {
+    return done(
+      `Subtitles for ${found.name} are still being made, by an earlier command that asked for another language. Send the command again when they are ready.`,
+    );
+  }
   if (status === 409) return done(`${found.name} already has these subtitles: ${said('the file is there')}`);
   if (status !== 202 || !body.id) {
     return done(`I couldn't start making subtitles for ${found.name}: ${said(`the transcriber answered ${status}`)}`);
