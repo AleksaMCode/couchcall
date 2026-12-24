@@ -526,6 +526,34 @@ func TestALinkThatStaysInTheRootIsFollowed(t *testing.T) {
 	}
 }
 
+func TestAVideoNamedThroughALinkIsTheSameVideo(t *testing.T) {
+	release := make(chan struct{})
+	f := newFixture(t, func(int, call) (Transcript, error) {
+		<-release
+		return said("en", "Hello."), nil
+	})
+	link(t, filepath.Join(f.root, "Films"), filepath.Join(f.root, "alias"))
+	other := filepath.Join(f.root, "alias", "Metropolis (1927)", filepath.Base(f.video))
+
+	first, err := f.manager.Start(Request{Video: f.video, Language: "en"})
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	again, err := f.manager.Start(Request{Video: other, Language: "en"})
+	if err != nil || again.ID != first.ID {
+		t.Errorf("the same video by another path: got job %q and %v, want job %q", again.ID, err, first.ID)
+	}
+	if _, err := f.manager.Start(Request{Video: other, Language: "ja"}); !errors.Is(err, ErrBusy) {
+		t.Errorf("another language by another path: got %v, want ErrBusy", err)
+	}
+
+	close(release)
+	f.manager.Wait()
+	if got := len(f.speech.asked()); got != 3 {
+		t.Errorf("the video was listened to in %d calls, want the 3 of one job", got)
+	}
+}
+
 func TestARootThatCannotBeFollowedFailsTheRequest(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows shortens such a path before it looks at the folders in it")

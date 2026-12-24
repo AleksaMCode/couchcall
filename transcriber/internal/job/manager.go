@@ -89,6 +89,8 @@ type Manager struct {
 // entry is a job as the Manager keeps it.
 type entry struct {
 	status Status
+	// file is where the video really is, with every link followed.
+	file string
 	// asked is the language the request named, or empty.
 	asked string
 	// transcribingSince is when the first part was given to the Speech.
@@ -113,7 +115,7 @@ func NewManager(ctx context.Context, audio Audio, speech Speech, log *slog.Logge
 // ErrInvalid when the request cannot be used, and ErrExists when the
 // subtitle file it asks for is already there.
 func (m *Manager) Start(req Request) (Status, error) {
-	video, language, err := m.check(req)
+	video, file, language, err := m.check(req)
 	if err != nil {
 		return Status{}, err
 	}
@@ -127,7 +129,7 @@ func (m *Manager) Start(req Request) (Status, error) {
 			continue
 		}
 		atWork++
-		if known.status.Video != video {
+		if known.file != file {
 			continue
 		}
 		// The job at work answers only a request for the same thing.
@@ -146,7 +148,7 @@ func (m *Manager) Start(req Request) (Status, error) {
 		}
 	}
 
-	started := &entry{asked: language, status: Status{
+	started := &entry{file: file, asked: language, status: Status{
 		ID:       newID(),
 		State:    StateRunning,
 		Stage:    StageExtracting,
@@ -178,25 +180,25 @@ func (m *Manager) Wait() {
 	m.running.Wait()
 }
 
-// check reads a request: the path of the video, cleaned, and the language
-// in lower case.
-func (m *Manager) check(req Request) (video, language string, err error) {
+// check reads a request: the path of the video, cleaned, where that file
+// really is, and the language in lower case.
+func (m *Manager) check(req Request) (video, file, language string, err error) {
 	language = strings.ToLower(strings.TrimSpace(req.Language))
 	if language != "" && !IsLanguageCode(language) {
-		return "", "", fmt.Errorf("%w: language %q is not a two-letter code", ErrInvalid, req.Language)
+		return "", "", "", fmt.Errorf("%w: language %q is not a two-letter code", ErrInvalid, req.Language)
 	}
 
 	if !filepath.IsAbs(req.Video) {
-		return "", "", fmt.Errorf("%w: video %q is not a full path", ErrInvalid, req.Video)
+		return "", "", "", fmt.Errorf("%w: video %q is not a full path", ErrInvalid, req.Video)
 	}
 	video = filepath.Clean(req.Video)
 	inside, err := filepath.Rel(m.opts.MediaRoot, video)
 	if err != nil || !filepath.IsLocal(inside) {
-		return "", "", fmt.Errorf("%w: video %q is not in %s", ErrInvalid, req.Video, m.opts.MediaRoot)
+		return "", "", "", fmt.Errorf("%w: video %q is not in %s", ErrInvalid, req.Video, m.opts.MediaRoot)
 	}
 	info, err := os.Stat(video)
 	if err != nil || !info.Mode().IsRegular() {
-		return "", "", fmt.Errorf("%w: video %q is not a file", ErrInvalid, req.Video)
+		return "", "", "", fmt.Errorf("%w: video %q is not a file", ErrInvalid, req.Video)
 	}
 	// The path only looks as if it were inside: a link on the way can lead
 	// out. So the file that is read, and the folder the subtitle file is
@@ -204,28 +206,29 @@ func (m *Manager) check(req Request) (video, language string, err error) {
 	// inside is fine, and the subtitle file is saved next to the link.
 	root, err := filepath.EvalSymlinks(m.opts.MediaRoot)
 	if err != nil {
-		return "", "", fmt.Errorf("the folder of the videos cannot be read: %w", err)
+		return "", "", "", fmt.Errorf("the folder of the videos cannot be read: %w", err)
 	}
-	if !within(root, video) || !within(root, filepath.Dir(video)) {
-		return "", "", fmt.Errorf(
+	file, inRoot := within(root, video)
+	if _, dirInRoot := within(root, filepath.Dir(video)); !inRoot || !dirInRoot {
+		return "", "", "", fmt.Errorf(
 			"%w: video %q is a link that leads out of %s",
 			ErrInvalid,
 			req.Video,
 			m.opts.MediaRoot,
 		)
 	}
-	return video, language, nil
+	return video, file, language, nil
 }
 
-// within reports whether path is in root once every link in it is followed.
-// root has its own links followed already.
-func within(root, path string) bool {
+// within follows every link in path, and reports where it leads and whether
+// that is in root. root has its own links followed already.
+func within(root, path string) (resolved string, ok bool) {
 	resolved, err := filepath.EvalSymlinks(path)
 	if err != nil {
-		return false
+		return "", false
 	}
 	inside, err := filepath.Rel(root, resolved)
-	return err == nil && filepath.IsLocal(inside)
+	return resolved, err == nil && filepath.IsLocal(inside)
 }
 
 // spoken says which language a job was asked for.
