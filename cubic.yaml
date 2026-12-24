@@ -1,0 +1,5 @@
+version: 1
+reviews:
+  # use `@cubic-dev-ai review this PR` for manually triggered reviews
+  enabled: false
+  incremental_commits: false
