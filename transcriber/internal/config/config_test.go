@@ -90,11 +90,22 @@ func TestLoadRejectsAnAddressThatIsNone(t *testing.T) {
 }
 
 func TestLoadKeepsThePartsWithinWhatWorks(t *testing.T) {
-	for seconds, ok := range map[string]bool{"30": true, "1200": true, "29": false, "1201": false, "-300": false, "5m": false} {
+	for seconds, ok := range map[string]bool{
+		"30": true, "1200": true, "29": false, "1201": false, "-300": false, "5m": false, "0": false,
+		// As nanoseconds these wrap around to a time within the range: about
+		// 30 seconds, and exactly 300.
+		"18446744104": false, "18446744374": false, "-18446743774": false,
+		// Too large for a number at all.
+		"99999999999999999999": false,
+	} {
 		values := valid()
 		values["TRANSCRIBE_CHUNK_SECONDS"] = seconds
-		if _, err := Load(env(values)); (err == nil) != ok {
+		cfg, err := Load(env(values))
+		if (err == nil) != ok {
 			t.Errorf("%s seconds: got %v", seconds, err)
+		}
+		if want, _ := time.ParseDuration(seconds + "s"); ok && cfg.Chunk != want {
+			t.Errorf("%s seconds: parts of %s", seconds, cfg.Chunk)
 		}
 	}
 }

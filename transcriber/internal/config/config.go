@@ -16,9 +16,10 @@ const usualAPI = "https://openrouter.ai/api/v1/audio/transcriptions"
 // The shortest and the longest part the sound may be cut into. A shorter
 // part cuts more sentences in two; a longer one may take the service behind
 // OpenRouter more than the minute it is given.
+// They are counted in seconds, as the setting is.
 const (
-	minChunk = 30 * time.Second
-	maxChunk = 20 * time.Minute
+	minChunkSeconds = 30
+	maxChunkSeconds = 1200
 )
 
 // Config holds everything the transcriber needs to run.
@@ -80,12 +81,15 @@ func Load(getenv func(string) string) (Config, error) {
 		problems = append(problems, "TRANSCRIBE_API_URL must be an http or https URL")
 	}
 
+	// The number is checked as it was written. As a time.Duration it counts
+	// nanoseconds, and a huge number would wrap around into the range.
 	seconds, err := strconv.Atoi(get("TRANSCRIBE_CHUNK_SECONDS", "300"))
-	cfg.Chunk = time.Duration(seconds) * time.Second
-	if err != nil || cfg.Chunk < minChunk || cfg.Chunk > maxChunk {
+	if err != nil || seconds < minChunkSeconds || seconds > maxChunkSeconds {
 		problems = append(problems, fmt.Sprintf(
-			"TRANSCRIBE_CHUNK_SECONDS must be a number from %.0f to %.0f", minChunk.Seconds(), maxChunk.Seconds(),
+			"TRANSCRIBE_CHUNK_SECONDS must be a number from %d to %d", minChunkSeconds, maxChunkSeconds,
 		))
+	} else {
+		cfg.Chunk = time.Duration(seconds) * time.Second
 	}
 
 	if len(problems) > 0 {
