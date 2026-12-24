@@ -4,13 +4,14 @@
 // message does not say), year, season, episode, and for /translate the
 // languages from and to. from is the language the message names, and the
 // setting SUBTITLE_TRANSLATE_FROM when it names none or one that cannot be
-// used.
+// used. For /transcribe it has language, the one the message says is spoken
+// in the video, or null: the transcriber then works it out from the sound.
 
 const settings = $('Settings').first().json;
 const fail = (reply) => [{ json: { ok: false, reply } }];
 
 const { command } = settings;
-if (command !== 'subtitles' && command !== 'translate') return fail("I don't know that command.");
+if (!['subtitles', 'translate', 'transcribe'].includes(command)) return fail("I don't know that command.");
 
 const code = (value) =>
   String(value ?? '')
@@ -27,6 +28,10 @@ if (command === 'translate') {
       'Translation is not set up correctly: SUBTITLE_TRANSLATE_FROM and SUBTITLE_TRANSLATE_TO must be two different two-letter codes.',
     );
   }
+}
+
+if (command === 'transcribe' && String(settings.transcriber_url ?? '').trim() === '') {
+  return fail('Making subtitles from the sound of a video is turned off: TRANSCRIBER_URL is not set.');
 }
 
 const UNCLEAR = `I couldn't tell which title you mean. Try, for example, "/${command} Metropolis".`;
@@ -71,13 +76,14 @@ if (season === null && episode !== null) {
 // that was translated from.
 const named = code(answer.from);
 const from = isCode(named) && named !== to ? named : usual;
+const language = command === 'transcribe' && isCode(named) ? named : null;
 
 const media = season !== null ? 'tv' : ['movie', 'tv'].includes(answer.media_type) ? answer.media_type : null;
 return [
   {
     json: {
       ok: true,
-      request: { command, titles, media, year, season, episode, from, to },
+      request: { command, titles, media, year, season, episode, from, to, language },
     },
   },
 ];

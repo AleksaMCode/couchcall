@@ -259,6 +259,7 @@ func TestTitleCommandsAreForwarded(t *testing.T) {
 	for text, want := range map[string]forward.TitleCommand{
 		"/subtitles  Metropolis ":                        {Name: "subtitles", Text: "Metropolis"},
 		"/Translate@couchcall_bot Lantern Keeper S02E03": {Name: "translate", Text: "Lantern Keeper S02E03"},
+		"/transcribe Metropolis in German":               {Name: "transcribe", Text: "Metropolis in German"},
 	} {
 		fwd := &fakeForwarder{}
 		h, _ := newHandler(fwd)
@@ -278,13 +279,17 @@ func TestTitleCommandsAreForwarded(t *testing.T) {
 }
 
 func TestTitleCommandsNeedATitle(t *testing.T) {
-	for _, name := range []string{"/subtitles", "/translate"} {
+	for name, seasons := range map[string]bool{"/subtitles": true, "/translate": true, "/transcribe": false} {
 		fwd := &fakeForwarder{}
 		h, _ := newHandler(fwd)
 
 		reply := h.Handle(context.Background(), Incoming{ChatID: 100, Text: name + "  "})
-		if !strings.Contains(reply, name+" Metropolis:") {
+		if !strings.Contains(reply, name+" Metropolis:") || !strings.Contains(reply, name+" Lantern Keeper S02E03:") {
 			t.Errorf("%s: reply %q does not show an example", name, reply)
+		}
+		// Only a command that takes a whole season shows one.
+		if strings.Contains(reply, "season 2") != seasons {
+			t.Errorf("%s: reply %q, want a season shown: %t", name, reply, seasons)
 		}
 		if len(fwd.titles) != 0 {
 			t.Errorf("%s: was forwarded", name)

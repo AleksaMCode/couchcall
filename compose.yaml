@@ -87,6 +87,9 @@ services:
       SUBTITLE_TRANSLATE_MODEL: ${SUBTITLE_TRANSLATE_MODEL:-anthropic/claude-sonnet-5.5}
       SUBTITLE_TRANSLATE_WAIT_MINUTES: ${SUBTITLE_TRANSLATE_WAIT_MINUTES:-5}
       SUBTITLE_TRANSLATE_ENTRIES_PER_CALL: ${SUBTITLE_TRANSLATE_ENTRIES_PER_CALL:-300}
+      # Where the /transcribe command reaches the transcriber, which runs only
+      # with COMPOSE_PROFILES=transcriber. Its secret is a credential in n8n.
+      TRANSCRIBER_URL: http://transcriber:8080
       # Where the workflow's lock step reaches Valkey. That step runs as code
       # and opens the connection itself, which n8n only allows when the
       # `net` module is permitted.

@@ -93,6 +93,13 @@ if (found.media === 'tv' && season === null) {
   );
 }
 
+// A video takes long to transcribe and costs money, so only one is done.
+if (request.command === 'transcribe' && found.media === 'tv' && episode === null) {
+  return fail(
+    `One episode at a time, please: say which one, for example "/transcribe ${found.name} S${String(season).padStart(2, '0')}E01".`,
+  );
+}
+
 const two = (number) => String(number).padStart(2, '0');
 const part = found.media === 'movie' ? '' : episode === null ? ` season ${season}` : ` S${two(season)}E${two(episode)}`;
 const bazarr = String(settings.bazarr_url ?? '').replace(/\/+$/, '');

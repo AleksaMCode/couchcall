@@ -13,6 +13,7 @@ const SETTINGS = {
   translate_from: 'en',
   translate_to: 'fr',
   bazarr_url: 'http://bazarr:6767/',
+  transcriber_url: 'http://transcriber:8080',
 };
 const run = (name, options) => runNode(`subtitle-commands/${name}.js`, options);
 
@@ -48,6 +49,7 @@ test('the answer of the model becomes a request with both titles', async () => {
       episode: null,
       from: 'en',
       to: 'fr',
+      language: null,
     },
   });
   assert.equal((await check({ season: 2 })).request.media, 'tv');
@@ -568,4 +570,197 @@ test('the answer goes only to the chat that sent the command', () => {
   for (const { parameters } of senders) {
     assert.equal(parameters.chatId, "={{ $('Settings').first().json.chat_id }}");
   }
+});
+
+// --- /transcribe ------------------------------------------------------------
+
+test('/transcribe takes the language spoken only when the message names it', async () => {
+  const transcribe = { command: 'transcribe', translate_to: '' };
+  assert.equal((await check({}, transcribe)).request.language, null);
+  assert.equal((await check({ from: ' DE ' }, transcribe)).request.language, 'de');
+  // The language to translate to may well be the one spoken.
+  assert.equal((await check({ from: 'fr' }, { command: 'transcribe' })).request.language, 'fr');
+  for (const from of ['german', 'deu', 7]) assert.equal((await check({ from }, transcribe)).request.language, null);
+  // The other commands have no use for it.
+  assert.equal((await check({ from: 'de' })).request.language, null);
+  assert.match((await check({}, { ...transcribe, transcriber_url: ' ' })).reply, /TRANSCRIBER_URL is not set/);
+});
+
+test('the prompt of /transcribe asks for the language spoken', async () => {
+  const prompt = async (command) =>
+    (await run('prompt-and-answer-format', { nodes: { Settings: [{ ...SETTINGS, command }] } }))[0].body.messages[0]
+      .content;
+  assert.match(await prompt('transcribe'), /^- from: the language spoken in the video.*Never guess\.$/m);
+  assert.match(await prompt('translate'), /^- from: the language the message asks to translate/m);
+  assert.match(await prompt('subtitles'), /^- from: the language the message asks to translate/m);
+});
+
+test('/transcribe does one film or one episode, not a season', async () => {
+  const season = await find('Captain Orbit', { command: 'transcribe', media: 'tv', season: 2 });
+  assert.match(season.reply, /^One episode at a time.*"\/transcribe Captain Orbit \(2005\) S02E01"/);
+  assert.equal((await find('Captain Orbit', { command: 'transcribe', media: 'tv', season: 2, episode: 3 })).ok, true);
+  assert.equal((await find('The Gold Rush', { command: 'transcribe' })).ok, true);
+});
+
+const listen = (language, data, found = FILM) =>
+  run('choose-what-to-do', {
+    nodes: {
+      'Check the answer': [{ request: { command: 'transcribe', from: 'en', to: 'fr', language } }],
+      'Find the title': [found],
+      'Ask Bazarr about the title': [{ data }],
+      'Ask Bazarr for the profile': [{ data: [{}] }],
+    },
+  }).then((items) => items[0]);
+
+test('/transcribe is given the video file, and the language when one was named', async () => {
+  const video = '/data/Media/Films/Metropolis (1927)/Metropolis.mkv';
+  const data = [{ ...film([sub('en')])[0], path: video }];
+  const out = await listen(null, data);
+  assert.deepEqual(
+    [out.video, out.language, out.language_name, out.lock_key],
+    [video, null, null, 'couchcall:subtitle-command:transcribe:movie:1'],
+  );
+  assert.ok(out.lock_seconds > 6 * 3600);
+  assert.deepEqual([(await listen('de', data)).language, (await listen('de', data)).language_name], ['de', 'German']);
+
+  const one = await listen(null, [{ ...episode(3, []), path: '/data/e3.mkv' }, episode(4, [])], {
+    ...SEASON,
+    name: 'Lantern Keeper (2022) S02E03',
+    episode: 3,
+  });
+  assert.deepEqual([one.video, one.id, one.series_id], ['/data/e3.mkv', 203, 5]);
+});
+
+test('/transcribe is refused without a video, or when the subtitle file is there', async () => {
+  assert.match((await listen(null, film([]))).reply, /does not say where the video/);
+  const data = [{ ...film([sub('de'), sub('ja', null)])[0], path: '/data/m.mkv' }];
+  assert.match((await listen('de', data)).reply, /already has German subtitles/);
+  // One inside the video does not stand in the way of a file.
+  assert.equal((await listen('ja', data)).ok, true);
+});
+
+test('/transcribe says that it starts, and that it is already running', async () => {
+  const leave = (count, language_name = null) =>
+    run('leave-out-what-is-running', {
+      input: [{ key: count }],
+      nodes: {
+        'Check the answer': [{ request: { command: 'transcribe' } }],
+        'Find the title': [FILM],
+        'Choose what to do': [{ id: 1, lock_key: 'key', language_name }],
+      },
+    }).then((items) => items[0]);
+  assert.equal(
+    (await leave(1)).text,
+    "Making subtitles for Metropolis (1927) with AI, from its sound. This takes a while. I'll tell you when they are ready.",
+  );
+  assert.match((await leave(1, 'German')).text, /from its sound, which I'm told is in German\./);
+  assert.match((await leave(2)).reply, /already making subtitles for Metropolis \(1927\) from its sound/);
+});
+
+const far = (answer, { runIndex = 1, misses = 0, item = {}, settings = {} } = {}) =>
+  run('check-the-transcription', {
+    input: [answer],
+    runIndex,
+    nodes: {
+      Settings: [{ ...SETTINGS, ...settings }],
+      'Find the title': [FILM],
+      'Leave out what is running': [{ media: 'movie', id: 1, series_id: null, ...item }],
+      'Wait for the transcription': [{ state: 'wait', misses }],
+    },
+  }).then((items) => items[0]);
+const job = (body, statusCode = 200) => ({ statusCode, body });
+
+test('a transcription that was accepted is waited for', async () => {
+  assert.deepEqual(await far(job({ id: 'a1', state: 'running' }, 202), { runIndex: 0 }), { state: 'wait', misses: 0 });
+  assert.deepEqual(await far(job({ state: 'running', percent: 40 })), { state: 'wait', misses: 0 });
+});
+
+test('a transcription that could not start says why', async () => {
+  const start = async (answer) => (await far(answer, { runIndex: 0 })).text;
+  assert.match(await start({ error: { message: 'ECONNREFUSED' } }), /couldn't reach the transcriber/);
+  assert.match(await start(job({ error: 'the secret is missing or wrong' }, 401)), /does not match TRANSCRIBER_SECRET/);
+  assert.match(
+    await start(job({ error: 'the subtitle file is there: /data/m.de.srt' }, 409)),
+    /already has these subtitles: the subtitle file is there: \/data\/m\.de\.srt\.$/,
+  );
+  assert.match(
+    await start(job({ error: 'video "/x" is not in /data' }, 400)),
+    /couldn't start making subtitles for Metropolis \(1927\): video "\/x" is not in \/data\.$/,
+  );
+  assert.match(await start(job('oops', 500)), /the transcriber answered 500\.$/);
+  // Accepted, but without the name of the job there is nothing to ask for.
+  assert.match(await start(job({}, 202)), /couldn't start/);
+  assert.equal((await far(job({}, 500), { runIndex: 0 })).saved, false);
+});
+
+test('finished subtitles are announced with their language, and Bazarr is told to look', async () => {
+  const ready = job({ state: 'done', language: 'de', language_detected: true, subtitle: '/data/m.de.srt' });
+  assert.deepEqual(await far(ready), {
+    state: 'done',
+    text:
+      'German subtitles for Metropolis (1927) are ready. They were made with AI from the sound, which I took to be German, so expect mistakes.\n' +
+      'Send "/translate Metropolis (1927) from German" to translate them into French.',
+    saved: true,
+    scan_url: 'http://bazarr:6767/api/movies?radarrid=1&action=scan-disk',
+  });
+
+  const told = job({ state: 'done', language: 'en', language_detected: false });
+  // English is what /translate takes without being told.
+  assert.match(
+    (await far(told)).text,
+    /from the sound, so expect mistakes\.\nSend "\/translate Metropolis \(1927\)" to/,
+  );
+  // Nothing to translate into, or already in that language.
+  assert.doesNotMatch((await far(told, { settings: { translate_to: '' } })).text, /translate/);
+  assert.doesNotMatch((await far(told, { settings: { translate_to: 'en' } })).text, /\/translate/);
+
+  const episode = await far(ready, { item: { media: 'tv', id: 203, series_id: 5 } });
+  assert.equal(episode.scan_url, 'http://bazarr:6767/api/series?seriesid=5&action=scan-disk');
+});
+
+test('a transcription that failed or was lost is said to be', async () => {
+  const failed = await far(job({ state: 'failed', error: 'the video has no sound' }));
+  assert.deepEqual(
+    [failed.text, failed.saved],
+    ["I couldn't make subtitles for Metropolis (1927): the video has no sound.", false],
+  );
+  assert.match((await far(job({ state: 'failed' }))).text, /: it failed\.$/);
+  assert.match((await far(job({ error: 'unknown job' }, 404))).text, /was interrupted: the transcriber was restarted/);
+  assert.match((await far(job({}, 401))).text, /does not match TRANSCRIBER_SECRET/);
+  assert.match((await far(job({ state: 'running' }), { runIndex: 720 })).text, /takes longer than I wait for/);
+});
+
+test('a few answers may be missing before the wait is given up', async () => {
+  const none = { error: { message: 'timeout' } };
+  assert.deepEqual(await far(none), { state: 'wait', misses: 1 });
+  assert.deepEqual(await far(job('bad gateway', 502), { misses: 8 }), { state: 'wait', misses: 9 });
+  assert.match((await far(none, { misses: 9 })).text, /lost contact with the transcriber.*It may still finish/);
+  // An answer in between starts the count again.
+  assert.deepEqual(await far(job({ state: 'running' }), { misses: 9 }), { state: 'wait', misses: 0 });
+});
+
+test('/transcribe has a way of its own through the workflow', () => {
+  assert.deepEqual(targets('Say that it starts', 0), ['Transcribe?']);
+  assert.deepEqual(targets('Transcribe?', 0), ['Start the transcription']);
+  assert.deepEqual(targets('Transcribe?', 1), ['Search or translate?']);
+  assert.deepEqual(targets('Start the transcription', 0), ['Check the transcription']);
+  assert.deepEqual(targets('Ask again?', 0), ['Wait for the transcription']);
+  assert.deepEqual(targets('Wait for the transcription', 0), ['Ask how far it is']);
+  assert.deepEqual(targets('Ask how far it is', 0), ['Check the transcription']);
+  // The chat is told whatever comes of telling Bazarr.
+  assert.deepEqual(targets('Ask again?', 1), ['Say how it went', 'Subtitle made?']);
+  assert.deepEqual(targets('Subtitle made?', 0), ['Tell Bazarr to look']);
+  assert.equal(node('Tell Bazarr to look').onError, 'continueRegularOutput');
+});
+
+test('the transcriber is asked with its secret, and any answer of it is read', () => {
+  for (const name of ['Start the transcription', 'Ask how far it is']) {
+    const { parameters, credentials, onError } = node(name);
+    assert.deepEqual(credentials.httpHeaderAuth, { id: 'couchcallTranscriber', name: 'Transcriber secret' });
+    assert.deepEqual(parameters.options.response.response, { fullResponse: true, neverError: true });
+    assert.equal(onError, 'continueRegularOutput');
+    assert.match(parameters.url, /^=\{\{ \$\('Settings'\)\.first\(\)\.json\.transcriber_url/);
+  }
+  const settings = node('Settings').parameters.assignments.assignments;
+  assert.equal(settings.find(({ name }) => name === 'transcriber_url').value, '={{ $env.TRANSCRIBER_URL }}');
 });

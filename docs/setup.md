@@ -625,6 +625,41 @@ If something goes wrong:
 - **"I'm already translating…", but nothing is.** The earlier command broke off. Its mark expires by itself, an hour or more after the last time the command was sent. To remove the marks at once: `docker compose exec valkey sh -c "valkey-cli --scan --pattern 'couchcall:subtitle-command:*' | xargs -r valkey-cli del"`.
 - **"Cannot publish workflow: … references workflow couchcallSubtitles".** Import and publish `subtitles.json` first.
 
+### Subtitles from the sound of a video
+
+A third command is for a film or episode that has no subtitle to download at all. It is optional, and costs money for each video: a speech-to-text model listens to the whole sound track.
+
+| Command | What it does |
+| --- | --- |
+| `/transcribe Metropolis` | Subtitles are made from the sound, in the language that is spoken, and saved next to the video. Nothing is translated |
+| `/transcribe Metropolis in German` | The same, and the model is told that German is spoken instead of working it out |
+| `/transcribe Lantern Keeper S02E03` | One episode. A whole season is not taken |
+
+1. In `.env`, add the line `COMPOSE_PROFILES=transcriber` and set `TRANSCRIBER_SECRET` and `OPENROUTER_API_KEY`; `.env.example` explains them. Then start the service: `docker compose up -d --build`.
+2. In n8n, create one more credential. The name must match exactly.
+
+   | Credential name | Credential type | Values |
+   | --- | --- | --- |
+   | `Transcriber secret` | Header Auth | Name: `X-Couchcall-Secret`. Value: `TRANSCRIBER_SECRET` from `.env` |
+
+3. Import and publish `subtitle-commands.json` again, with the two commands of "Subtitles on command" above, and restart the relay so that it knows the command: `docker compose up -d --build relay`.
+4. Test it: send `/transcribe` with a short video you have. The bot says that it starts, and later that the subtitles are ready and in which language.
+
+Things to know:
+
+- **The subtitles are in the language that is spoken.** To have them in yours, send `/translate` afterwards; the message that they are ready says how.
+- **The language is taken from the first part of the video in which someone speaks.** If it is heard wrong, delete the subtitle file and send the command again with the language: "in German", "na nemačkom".
+- **A subtitle file that is already there is never replaced.** Delete it first if you want a new one.
+- **A film takes a while**, and the bot waits up to six hours. Only one command runs for a title at a time.
+- **If the transcriber is restarted, the work is lost** and the bot says that it was interrupted. Send the command again.
+- **The subtitles are machine-made.** Expect wrong words, above all in names, songs and noisy scenes.
+
+If something goes wrong:
+
+- **"I couldn't reach the transcriber."** It is not running, or the `Transcriber secret` credential is missing in n8n. `docker compose ps transcriber` shows whether it runs, and `docker compose logs transcriber` why not.
+- **"…does not match TRANSCRIBER_SECRET."** The value of the credential in n8n differs from the one in `.env`.
+- **Bazarr does not show the new subtitle.** Open the title in Bazarr and choose **Scan Disk**. Bazarr only lists languages it knows a subtitle file name for.
+
 ## 15. Do not block boot when the drive is missing (recommended)
 
 Without `nofail`, a boot with the drive unplugged can stop in emergency mode, which on a headless server means no SSH. Stop your media server and the stack so nothing is using the drive. Replace `<media-server>` with the name of your media server's service:
