@@ -562,6 +562,11 @@ func TestAVideoIsWorkedOnOnceAtATime(t *testing.T) {
 		t.Errorf("a second job %s was started beside %s", again.ID, first.ID)
 	}
 
+	// Another language is another request: it does not get this job.
+	if _, err := f.manager.Start(Request{Video: f.video, Language: "ja"}); !errors.Is(err, ErrBusy) {
+		t.Errorf("a request for ja while the job runs: got %v, want ErrBusy", err)
+	}
+
 	close(release)
 	f.manager.Wait()
 

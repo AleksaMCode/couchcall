@@ -86,6 +86,8 @@ type Manager struct {
 // entry is a job as the Manager keeps it.
 type entry struct {
 	status Status
+	// asked is the language the request named, or empty.
+	asked string
 	// transcribingSince is when the first part was given to the Speech.
 	transcribingSince time.Time
 	// finished is when the job ended. It is zero while the job runs.
@@ -104,8 +106,9 @@ func NewManager(ctx context.Context, audio Audio, speech Speech, log *slog.Logge
 // work goes on in the background; Status tells how far it is.
 //
 // A request for a video that a job is already at work on returns that job.
-// The error is ErrInvalid when the request cannot be used, and ErrExists
-// when the subtitle file it asks for is already there.
+// One that names another language is refused with ErrBusy. The error is
+// ErrInvalid when the request cannot be used, and ErrExists when the
+// subtitle file it asks for is already there.
 func (m *Manager) Start(req Request) (Status, error) {
 	video, language, err := m.check(req)
 	if err != nil {
@@ -116,9 +119,14 @@ func (m *Manager) Start(req Request) (Status, error) {
 	defer m.mu.Unlock()
 	m.forget()
 	for _, known := range m.jobs {
-		if known.status.Video == video && known.status.State == StateRunning {
-			return m.snapshot(known), nil
+		if known.status.Video != video || known.status.State != StateRunning {
+			continue
 		}
+		// The job at work answers only a request for the same thing.
+		if known.asked != language {
+			return Status{}, fmt.Errorf("%w: %s, %s", ErrBusy, video, spoken(known.asked))
+		}
+		return m.snapshot(known), nil
 	}
 	// Only now: a job at work may have just saved the file itself.
 	if language != "" {
@@ -127,7 +135,7 @@ func (m *Manager) Start(req Request) (Status, error) {
 		}
 	}
 
-	started := &entry{status: Status{
+	started := &entry{asked: language, status: Status{
 		ID:       newID(),
 		State:    StateRunning,
 		Stage:    StageExtracting,
@@ -207,6 +215,14 @@ func within(root, path string) bool {
 	}
 	inside, err := filepath.Rel(root, resolved)
 	return err == nil && filepath.IsLocal(inside)
+}
+
+// spoken says which language a job was asked for.
+func spoken(language string) string {
+	if language == "" {
+		return "in the language it is heard to be"
+	}
+	return "as " + language
 }
 
 // forget drops the jobs that ended longer ago than Options.Keep. The caller

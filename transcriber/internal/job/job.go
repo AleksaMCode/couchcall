@@ -19,6 +19,9 @@ var (
 	ErrInvalid = errors.New("invalid request")
 	// ErrExists marks a request for a subtitle file that is already there.
 	ErrExists = errors.New("subtitle file exists")
+	// ErrBusy marks a request for a video that a job is at work on in
+	// another language.
+	ErrBusy = errors.New("video is being transcribed")
 	// ErrPermanent marks a failure of a Speech that trying again cannot
 	// mend, such as a request the service refuses.
 	ErrPermanent = errors.New("permanent failure")
