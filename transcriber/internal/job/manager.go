@@ -19,9 +19,17 @@ import (
 	"github.com/AleksaMCode/couchcall/transcriber/internal/srt"
 )
 
-// languageCode is the form of a language: the two-letter code of ISO 639-1,
-// which is also what a subtitle file is named with.
+// languageCode is the form of a language: the two-letter code of ISO 639-1.
 var languageCode = regexp.MustCompile(`^[a-z]{2}$`)
+
+// IsLanguageCode reports whether language is written the one way a job takes
+// and gives it: as the two-letter code of ISO 639-1, in lower case. A request
+// names the language that way, a Speech has to tell it that way, and the
+// subtitle file is named with it, which is how Bazarr and the rest of the
+// stack know a language. One that has no such code cannot be used.
+func IsLanguageCode(language string) bool {
+	return languageCode.MatchString(language)
+}
 
 // Options are the settings of a Manager.
 type Options struct {
@@ -148,7 +156,7 @@ func (m *Manager) Wait() {
 // in lower case.
 func (m *Manager) check(req Request) (video, language string, err error) {
 	language = strings.ToLower(strings.TrimSpace(req.Language))
-	if language != "" && !languageCode.MatchString(language) {
+	if language != "" && !IsLanguageCode(language) {
 		return "", "", fmt.Errorf("%w: language %q is not a two-letter code", ErrInvalid, req.Language)
 	}
 
@@ -289,8 +297,11 @@ func (m *Manager) work(id, video, language string) (string, error) {
 		// so that one with little speech in it is not taken for another.
 		if language == "" && hasSpeech(heard) {
 			language = strings.ToLower(strings.TrimSpace(heard.Language))
-			if !languageCode.MatchString(language) {
-				return "", fmt.Errorf("could not tell the language of the video: got %q", heard.Language)
+			if !IsLanguageCode(language) {
+				return "", fmt.Errorf(
+					"the language of the video was heard as %q, which has no two-letter code to name the subtitle file with",
+					heard.Language,
+				)
 			}
 		}
 		for _, segment := range heard.Segments {

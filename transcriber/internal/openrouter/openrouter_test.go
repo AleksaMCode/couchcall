@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -130,7 +129,7 @@ func TestAGivenLanguageIsSentAndKept(t *testing.T) {
 
 func TestALanguageToldByNameBecomesItsCode(t *testing.T) {
 	for told, want := range map[string]string{
-		"english": "en", "Japanese": "ja", "serbian": "sr", "ja": "ja", "EN": "en",
+		"english": "en", "German": "de", "serbian": "sr", "ja": "ja", "EN": "en",
 		// What is not known is passed on, for the job to refuse.
 		"klingon": "klingon", "": "",
 	} {
@@ -145,11 +144,26 @@ func TestALanguageToldByNameBecomesItsCode(t *testing.T) {
 	}
 }
 
-func TestEveryLanguageOfWhisperHasACode(t *testing.T) {
-	code := regexp.MustCompile(`^[a-z]{2,3}$`)
+func TestEveryLanguageOfWhisperHasACodeAJobTakes(t *testing.T) {
 	for name, value := range whisperLanguages {
-		if name != strings.ToLower(name) || !code.MatchString(value) {
-			t.Errorf("%q: %q", name, value)
+		if name != strings.ToLower(name) || !job.IsLanguageCode(value) {
+			t.Errorf("%q: %q is not a code a job takes", name, value)
+		}
+	}
+}
+
+func TestALanguageThatIsNotInTheListIsLeftAsHeard(t *testing.T) {
+	for heard, usable := range map[string]bool{
+		// The list has the European languages only. Another one is taken
+		// when the service tells its code, and refused when it tells a name.
+		"ja": true, "japanese": false, "hawaiian": false, "haw": false, "klingon": false,
+	} {
+		got := languageCode(heard)
+		if got != heard {
+			t.Errorf("%q became %q", heard, got)
+		}
+		if job.IsLanguageCode(got) != usable {
+			t.Errorf("%q: taken by a job: %t, want %t", heard, !usable, usable)
 		}
 	}
 }

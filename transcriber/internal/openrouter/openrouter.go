@@ -164,9 +164,9 @@ func seconds(value float64) time.Duration {
 }
 
 // languageCode returns the two-letter code of a language as the endpoint
-// names it. Depending on the service behind it, that is the code itself or
-// the English name in lower case, as the Whisper models write it. A name
-// that is not known is returned as it is, and the job then fails with it.
+// names it: the code itself, or the English name, as the Whisper models
+// write it. A name that is not in the list is returned as it is, and the job
+// then fails and says what was heard.
 func languageCode(name string) string {
 	name = strings.ToLower(strings.TrimSpace(name))
 	if code, ok := whisperLanguages[name]; ok {
@@ -175,26 +175,16 @@ func languageCode(name string) string {
 	return name
 }
 
-// whisperLanguages are the languages the Whisper models know, by the names
-// they give them.
+// whisperLanguages are the European languages the Whisper models know, by
+// the names the models give them. Every code is one a job takes.
 var whisperLanguages = map[string]string{
-	"afrikaans": "af", "albanian": "sq", "amharic": "am", "arabic": "ar", "armenian": "hy", "assamese": "as",
-	"azerbaijani": "az", "bashkir": "ba", "basque": "eu", "belarusian": "be", "bengali": "bn", "bosnian": "bs",
-	"breton": "br", "bulgarian": "bg", "burmese": "my", "cantonese": "yue", "castilian": "es", "catalan": "ca",
-	"chinese": "zh", "croatian": "hr", "czech": "cs", "danish": "da", "dutch": "nl", "english": "en",
-	"estonian": "et", "faroese": "fo", "finnish": "fi", "flemish": "nl", "french": "fr", "galician": "gl",
-	"georgian": "ka", "german": "de", "greek": "el", "gujarati": "gu", "haitian": "ht", "haitian creole": "ht",
-	"hausa": "ha", "hawaiian": "haw", "hebrew": "he", "hindi": "hi", "hungarian": "hu", "icelandic": "is",
-	"indonesian": "id", "italian": "it", "japanese": "ja", "javanese": "jw", "kannada": "kn", "kazakh": "kk",
-	"khmer": "km", "korean": "ko", "lao": "lo", "latin": "la", "latvian": "lv", "letzeburgesch": "lb",
-	"lingala": "ln", "lithuanian": "lt", "luxembourgish": "lb", "macedonian": "mk", "malagasy": "mg", "malay": "ms",
-	"malayalam": "ml", "maltese": "mt", "mandarin": "zh", "maori": "mi", "marathi": "mr", "moldavian": "ro",
-	"moldovan": "ro", "mongolian": "mn", "myanmar": "my", "nepali": "ne", "norwegian": "no", "nynorsk": "nn",
-	"occitan": "oc", "panjabi": "pa", "pashto": "ps", "persian": "fa", "polish": "pl", "portuguese": "pt",
-	"punjabi": "pa", "pushto": "ps", "romanian": "ro", "russian": "ru", "sanskrit": "sa", "serbian": "sr",
-	"shona": "sn", "sindhi": "sd", "sinhala": "si", "sinhalese": "si", "slovak": "sk", "slovenian": "sl",
-	"somali": "so", "spanish": "es", "sundanese": "su", "swahili": "sw", "swedish": "sv", "tagalog": "tl",
-	"tajik": "tg", "tamil": "ta", "tatar": "tt", "telugu": "te", "thai": "th", "tibetan": "bo", "turkish": "tr",
-	"turkmen": "tk", "ukrainian": "uk", "urdu": "ur", "uzbek": "uz", "valencian": "ca", "vietnamese": "vi",
-	"welsh": "cy", "yiddish": "yi", "yoruba": "yo",
+	"albanian": "sq", "basque": "eu", "belarusian": "be", "bosnian": "bs", "breton": "br", "bulgarian": "bg",
+	"castilian": "es", "catalan": "ca", "croatian": "hr", "czech": "cs", "danish": "da", "dutch": "nl",
+	"english": "en", "estonian": "et", "faroese": "fo", "finnish": "fi", "flemish": "nl", "french": "fr",
+	"galician": "gl", "german": "de", "greek": "el", "hungarian": "hu", "icelandic": "is", "italian": "it",
+	"latin": "la", "latvian": "lv", "letzeburgesch": "lb", "lithuanian": "lt", "luxembourgish": "lb",
+	"macedonian": "mk", "maltese": "mt", "moldavian": "ro", "moldovan": "ro", "norwegian": "no", "nynorsk": "nn",
+	"occitan": "oc", "polish": "pl", "portuguese": "pt", "romanian": "ro", "russian": "ru", "serbian": "sr",
+	"slovak": "sk", "slovenian": "sl", "spanish": "es", "swedish": "sv", "turkish": "tr", "ukrainian": "uk",
+	"valencian": "ca", "welsh": "cy", "yiddish": "yi",
 }

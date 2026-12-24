@@ -313,7 +313,12 @@ func TestAVideoInWhichNothingIsSaidFails(t *testing.T) {
 
 func TestALanguageThatIsNoCodeFails(t *testing.T) {
 	f := newFixture(t, func(int, call) (Transcript, error) { return said("japanese", "こんにちは"), nil })
-	wantFailure(t, f.finish(t, ""), StageTranscribing, `could not tell the language of the video: got "japanese"`)
+	wantFailure(
+		t,
+		f.finish(t, ""),
+		StageTranscribing,
+		`the language of the video was heard as "japanese", which has no two-letter code`,
+	)
 }
 
 func TestASubtitleFileThatIsThereIsNotReplaced(t *testing.T) {
