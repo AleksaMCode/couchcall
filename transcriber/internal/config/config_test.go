@@ -109,3 +109,17 @@ func TestLoadKeepsThePartsWithinWhatWorks(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadTakesOnlyAHostAndAPortToListenOn(t *testing.T) {
+	for addr, ok := range map[string]bool{
+		":8080": true, "127.0.0.1:9000": true, "localhost:8080": true, "[::1]:8080": true, ":0": true,
+		"8080": false, "http://localhost:8080": false, "localhost:": false, "localhost:http": false,
+		":99999": false, ":-1": false, "::1:8080": false, "local host:8080": false, "a/b:8080": false,
+	} {
+		values := valid()
+		values["TRANSCRIBER_ADDR"] = addr
+		if _, err := Load(env(values)); (err == nil) != ok {
+			t.Errorf("%s: got %v", addr, err)
+		}
+	}
+}

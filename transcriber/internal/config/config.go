@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"strconv"
 	"strings"
@@ -72,7 +73,7 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.OpenRouterKey == "" {
 		problems = append(problems, "OPENROUTER_API_KEY is not set")
 	}
-	if !strings.Contains(cfg.Addr, ":") {
+	if !listenable(cfg.Addr) {
 		problems = append(problems, "TRANSCRIBER_ADDR must be an address to listen on, such as :8080")
 	}
 
@@ -96,4 +97,15 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, errors.New(strings.Join(problems, "; "))
 	}
 	return cfg, nil
+}
+
+// listenable reports whether addr is a host, which may be empty, and a port
+// number.
+func listenable(addr string) bool {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil || strings.ContainsAny(host, "/ ") {
+		return false
+	}
+	number, err := strconv.Atoi(port)
+	return err == nil && number >= 0 && number <= 65535
 }
