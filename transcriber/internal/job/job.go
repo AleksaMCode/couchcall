@@ -22,6 +22,9 @@ var (
 	// ErrBusy marks a request for a video that a job is at work on in
 	// another language.
 	ErrBusy = errors.New("video is being transcribed")
+	// ErrFull marks a request that comes while as many jobs are at work as
+	// may be at once.
+	ErrFull = errors.New("too many videos are being transcribed")
 	// ErrPermanent marks a failure of a Speech that trying again cannot
 	// mend, such as a request the service refuses.
 	ErrPermanent = errors.New("permanent failure")

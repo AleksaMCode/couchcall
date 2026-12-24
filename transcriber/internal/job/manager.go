@@ -45,6 +45,8 @@ type Options struct {
 	// Backoff returns how long to wait after the given failed attempt
 	// (1 for the first).
 	Backoff func(attempt int) time.Duration
+	// Jobs is how many jobs may be at work at once. Zero means any number.
+	Jobs int
 	// Keep is how long a finished job can still be asked about.
 	Keep time.Duration
 	// Now tells the time (time.Now in production).
@@ -52,8 +54,8 @@ type Options struct {
 }
 
 // DefaultOptions returns the settings used in production: three attempts for
-// a part, waiting 2s and 4s between them, and a day to ask about a finished
-// job.
+// a part, waiting 2s and 4s between them, two jobs at once, and a day to ask
+// about a finished job.
 func DefaultOptions(mediaRoot, workDir string) Options {
 	return Options{
 		MediaRoot: mediaRoot,
@@ -62,6 +64,7 @@ func DefaultOptions(mediaRoot, workDir string) Options {
 		Backoff: func(attempt int) time.Duration {
 			return 2 * time.Second << (attempt - 1)
 		},
+		Jobs: 2,
 		Keep: 24 * time.Hour,
 		Now:  time.Now,
 	}
@@ -118,8 +121,13 @@ func (m *Manager) Start(req Request) (Status, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.forget()
+	atWork := 0
 	for _, known := range m.jobs {
-		if known.status.Video != video || known.status.State != StateRunning {
+		if known.status.State != StateRunning {
+			continue
+		}
+		atWork++
+		if known.status.Video != video {
 			continue
 		}
 		// The job at work answers only a request for the same thing.
@@ -127,6 +135,9 @@ func (m *Manager) Start(req Request) (Status, error) {
 			return Status{}, fmt.Errorf("%w: %s, %s", ErrBusy, video, spoken(known.asked))
 		}
 		return m.snapshot(known), nil
+	}
+	if m.opts.Jobs > 0 && atWork >= m.opts.Jobs {
+		return Status{}, fmt.Errorf("%w: %d already, try again when one is done", ErrFull, atWork)
 	}
 	// Only now: a job at work may have just saved the file itself.
 	if language != "" {

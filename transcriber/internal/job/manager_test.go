@@ -584,6 +584,42 @@ func TestAVideoIsWorkedOnOnceAtATime(t *testing.T) {
 	f.manager.Wait()
 }
 
+func TestOnlySoManyVideosAreWorkedOnAtOnce(t *testing.T) {
+	release := make(chan struct{})
+	f := newFixture(t, func(int, call) (Transcript, error) {
+		<-release
+		return said("en", "Hello."), nil
+	})
+	videos := []string{f.video}
+	for _, name := range []string{"second.mkv", "third.mkv"} {
+		video := filepath.Join(f.root, "Films", name)
+		if err := os.WriteFile(video, []byte("video"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		videos = append(videos, video)
+	}
+
+	for _, video := range videos[:2] {
+		if _, err := f.manager.Start(Request{Video: video}); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+	}
+	if _, err := f.manager.Start(Request{Video: videos[2]}); !errors.Is(err, ErrFull) {
+		t.Errorf("a third job: got %v, want ErrFull", err)
+	}
+	// One that is at work is still answered.
+	if _, err := f.manager.Start(Request{Video: videos[0]}); err != nil {
+		t.Errorf("asking for a video at work: %v", err)
+	}
+
+	close(release)
+	f.manager.Wait()
+	if _, err := f.manager.Start(Request{Video: videos[2]}); err != nil {
+		t.Errorf("a job after the others ended: %v", err)
+	}
+	f.manager.Wait()
+}
+
 func TestAJobThatIsNotKnown(t *testing.T) {
 	f := newFixture(t, nil)
 	if status, ok := f.manager.Status("nope"); ok {

@@ -654,6 +654,7 @@ Things to know:
 - **The language is taken from the first part of the video in which someone speaks.** If it is heard wrong, delete the subtitle file and send the command again with the language: "in German", "na nemačkom".
 - **A subtitle file that is already there is never replaced.** Delete it first if you want a new one.
 - **A film takes a while**, and the bot waits up to six hours. Until then, the message that the work started says how far it is, for example "43%, about 12 min left", and is brought up to date every half minute. Only one command runs for a title at a time.
+- **Two videos at a time.** A third `/transcribe` is refused until one of them is done.
 - **If the transcriber is restarted, the work is lost** and the bot says that it was interrupted. Send the command again.
 - **The subtitles are machine-made.** Expect wrong words, above all in names, songs and noisy scenes.
 

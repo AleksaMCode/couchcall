@@ -247,7 +247,7 @@ services:
     # The parts of the sound, while a video is worked on: about 5 MB for
     # half an hour.
     tmpfs:
-      - /tmp
+      - /tmp:size=256m
     restart: unless-stopped
 
 # App settings and databases. Named volumes live in Docker's own storage on the SSD.

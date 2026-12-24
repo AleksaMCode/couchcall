@@ -89,6 +89,8 @@ func (h *handler) start(w http.ResponseWriter, r *http.Request) {
 		h.write(w, http.StatusBadRequest, failure{err.Error()})
 	case errors.Is(err, job.ErrExists), errors.Is(err, job.ErrBusy):
 		h.write(w, http.StatusConflict, failure{err.Error()})
+	case errors.Is(err, job.ErrFull):
+		h.write(w, http.StatusTooManyRequests, failure{err.Error()})
 	case err != nil:
 		h.log.Error("could not start a job", "error", err)
 		h.write(w, http.StatusInternalServerError, failure{"the job could not be started"})
