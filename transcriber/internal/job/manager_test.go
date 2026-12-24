@@ -680,6 +680,22 @@ func TestAFinishedJobIsForgottenAfterAWhile(t *testing.T) {
 	}
 }
 
+func TestAFinishedJobIsForgottenEvenWhenNoOtherIsStarted(t *testing.T) {
+	now := time.Date(2026, 12, 22, 20, 0, 0, 0, time.UTC)
+	f := newFixture(t, func(int, call) (Transcript, error) { return said("en", "Hello."), nil })
+	f.manager.opts.Now = func() time.Time { return now }
+	old := f.finish(t, "")
+
+	now = now.Add(24 * time.Hour)
+	if _, ok := f.manager.Status(old.ID); !ok {
+		t.Error("the job was forgotten within a day")
+	}
+	now = now.Add(time.Second)
+	if _, ok := f.manager.Status(old.ID); ok {
+		t.Error("the job is still known after more than a day")
+	}
+}
+
 func TestStoppingTheServiceEndsAJob(t *testing.T) {
 	var f *fixture
 	f = newFixture(t, func(int, call) (Transcript, error) {

@@ -146,6 +146,7 @@ func (m *Manager) Start(req Request) (Status, error) {
 func (m *Manager) Status(id string) (Status, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.forget()
 	known, ok := m.jobs[id]
 	if !ok {
 		return Status{}, false
