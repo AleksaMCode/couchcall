@@ -35,6 +35,34 @@ jobs:
           disable_search: true
           fail_ci_if_error: true
 
+  shared:
+    name: Shared unit tests
+    runs-on: ubuntu-26.04
+    defaults:
+      run:
+        working-directory: shared
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: shared/go.mod
+          # The shared module uses the standard library only, so it has no
+          # go.sum to name here.
+          cache-dependency-path: shared/go.mod
+      - name: Test
+        id: test
+        run: go test -race -covermode=atomic -coverprofile=coverage.txt ./...
+
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: shared/coverage.txt
+          flags: shared
+          disable_search: true
+          fail_ci_if_error: true
+
   transcriber:
     name: Transcriber unit tests
     runs-on: ubuntu-26.04
@@ -123,7 +151,8 @@ jobs:
           N8N_ENCRYPTION_KEY: placeholder
         run: docker compose --env-file .env.example --profile transcriber config --quiet
       - name: Build the relay image
-        run: docker build ./relay
+        # From the root of the repository: the relay uses the shared module.
+        run: docker build -f relay/Dockerfile .
       - name: Build the transcriber image
         run: docker build -t couchcall-transcriber:test ./transcriber
       - name: Check that the image has what the transcriber needs
