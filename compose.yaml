@@ -14,7 +14,10 @@ services:
   # Long-polls Telegram and forwards each message to n8n. It only makes
   # outbound connections, so it publishes no ports.
   relay:
-    build: ./relay
+    # Built from the root of the repository: the relay uses the shared module.
+    build:
+      context: .
+      dockerfile: relay/Dockerfile
     environment:
       TELEGRAM_TOKEN: ${TELEGRAM_TOKEN:?set TELEGRAM_TOKEN in .env}
       # May be empty at first: the relay then ignores every message and logs
