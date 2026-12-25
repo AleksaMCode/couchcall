@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"strings"
 
-	"github.com/AleksaMCode/couchcall/relay/internal/forward"
+	"github.com/AleksaMCode/couchcall/shared/forward"
 )
 
 // Replies sent to the chat.

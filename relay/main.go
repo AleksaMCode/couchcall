@@ -13,7 +13,7 @@ import (
 
 	"github.com/AleksaMCode/couchcall/relay/internal/bot"
 	"github.com/AleksaMCode/couchcall/relay/internal/config"
-	"github.com/AleksaMCode/couchcall/relay/internal/forward"
+	"github.com/AleksaMCode/couchcall/shared/forward"
 )
 
 func main() {

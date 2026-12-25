@@ -1,0 +1,13 @@
+# The image is built from the root of the repository, because the relay uses
+# the shared module. Only the two modules are sent to the build, so local
+# settings and secrets (.env) never are.
+*
+!relay/
+!shared/
+
+# Not needed to build the binary.
+**/Dockerfile*
+**/.golangci.yml
+**/*_test.go
+**/coverage.txt
+relay/bin/

@@ -16,7 +16,7 @@ import (
 
 	tele "gopkg.in/telebot.v4"
 
-	"github.com/AleksaMCode/couchcall/relay/internal/forward"
+	"github.com/AleksaMCode/couchcall/shared/forward"
 )
 
 const (
