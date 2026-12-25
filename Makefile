@@ -2,6 +2,7 @@
 
 RELAY_DIR := relay
 RELAY_BIN := bin/relay
+SHARED_DIR := shared
 TRANSCRIBER_DIR := transcriber
 
 # The formatter for the workflow's JavaScript. It is fetched by npx when first
@@ -9,26 +10,29 @@ TRANSCRIBER_DIR := transcriber
 # that everyone, and the pipeline, formats the same way.
 PRETTIER := npx --yes prettier@3.10.2
 
-.PHONY: build run test test-relay test-transcriber test-workflow
-.PHONY: coverage coverage-relay coverage-transcriber coverage-workflow
-.PHONY: fmt fmt-relay fmt-transcriber fmt-workflow fmt-check-workflow lint lint-relay lint-transcriber
+.PHONY: build run test test-relay test-shared test-transcriber test-workflow
+.PHONY: coverage coverage-relay coverage-shared coverage-transcriber coverage-workflow
+.PHONY: fmt fmt-relay fmt-shared fmt-transcriber fmt-workflow fmt-check-workflow
+.PHONY: lint lint-relay lint-shared lint-transcriber
 .PHONY: audit workflow up down destroy destroy-all
 
 # --- Everything -------------------------------------------------------------
 
-# Run all tests: the relay's, the transcriber's and the workflow's.
-test: test-relay test-transcriber test-workflow
+# Run all tests: the relay's, the shared module's, the transcriber's and the
+# workflow's.
+test: test-relay test-shared test-transcriber test-workflow
 
 # Run all tests and report how much of the code they cover.
-coverage: coverage-relay coverage-transcriber coverage-workflow
+coverage: coverage-relay coverage-shared coverage-transcriber coverage-workflow
 
-# Format all code: the relay's, the transcriber's and the workflow's.
-fmt: fmt-relay fmt-transcriber fmt-workflow
+# Format all code: the relay's, the shared module's, the transcriber's and
+# the workflow's.
+fmt: fmt-relay fmt-shared fmt-transcriber fmt-workflow
 
-# Lint the code. The relay and the transcriber have a linter; the workflow's
+# Lint the code. The Go modules have a linter; the workflow's
 # JavaScript has a formatter, and `make fmt-check-workflow` reports what is
 # not formatted.
-lint: lint-relay lint-transcriber
+lint: lint-relay lint-shared lint-transcriber
 
 # --- Relay (Go) -------------------------------------------------------------
 
@@ -67,10 +71,34 @@ fmt-relay:
 lint-relay:
 	cd $(RELAY_DIR) && golangci-lint run ./...
 
-# Check the relay and the transcriber for known vulnerabilities (govulncheck).
+# Check the Go modules for known vulnerabilities (govulncheck).
 audit:
 	cd $(RELAY_DIR) && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+	cd $(SHARED_DIR) && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 	cd $(TRANSCRIBER_DIR) && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+# --- Shared (Go) ------------------------------------------------------------
+
+# The module that the relay and the MCP server both use: the client of the
+# n8n webhooks, and the commands.
+
+# Run the shared module's tests.
+test-shared:
+	cd $(SHARED_DIR) && go test ./...
+
+# Run the shared module's tests and report how much of its code they cover, as
+# `coverage-relay` does. The details are written to shared/coverage.txt.
+coverage-shared:
+	cd $(SHARED_DIR) && go test -covermode=atomic -coverprofile=coverage.txt ./...
+	cd $(SHARED_DIR) && go tool cover -func=coverage.txt | tail -n 1
+
+# Format the shared module's code (gofumpt, goimports, golines).
+fmt-shared:
+	cd $(SHARED_DIR) && golangci-lint fmt
+
+# Lint the shared module's code and report unformatted files.
+lint-shared:
+	cd $(SHARED_DIR) && golangci-lint run ./...
 
 # --- Transcriber (Go) -------------------------------------------------------
 
