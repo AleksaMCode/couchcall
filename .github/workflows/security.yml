@@ -23,8 +23,10 @@ jobs:
         include:
           - module: relay
             sums: relay/go.sum
-          # The transcriber uses the standard library only, so it has no
-          # go.sum.
+          # The shared module and the transcriber use the standard library
+          # only, so they have no go.sum.
+          - module: shared
+            sums: shared/go.mod
           - module: transcriber
             sums: transcriber/go.mod
 
@@ -85,7 +87,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [relay, transcriber]
+        include:
+          # The relay uses the shared module, so its image is built from the
+          # root of the repository.
+          - module: relay
+            context: .
+          - module: transcriber
+            context: ./transcriber
 
     env:
       TRIVY_VERSION: "0.77.0"
@@ -95,7 +103,11 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Build the image
-        run: docker build -t couchcall-${{ matrix.module }}:scan ./${{ matrix.module }}
+        run: >
+          docker build
+          -t couchcall-${{ matrix.module }}:scan
+          -f ${{ matrix.module }}/Dockerfile
+          ${{ matrix.context }}
 
       # Covers what govulncheck does not: the base image's system packages.
       # Fails on HIGH or CRITICAL vulnerabilities that have a fix available.

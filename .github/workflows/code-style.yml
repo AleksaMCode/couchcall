@@ -27,6 +27,23 @@ jobs:
           version: v2.15
           working-directory: relay
 
+  shared:
+    name: Shared lint and formatting
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: shared/go.mod
+          cache-dependency-path: shared/go.mod
+      # The same linters and formatters as the relay, configured in
+      # shared/.golangci.yml.
+      - name: Lint and check formatting
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.15
+          working-directory: shared
+
   transcriber:
     name: Transcriber lint and formatting
     runs-on: ubuntu-26.04

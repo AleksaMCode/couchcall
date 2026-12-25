@@ -3,11 +3,11 @@ package bot
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 	"unicode"
 
-	"github.com/AleksaMCode/couchcall/relay/internal/forward"
+	"github.com/AleksaMCode/couchcall/shared/command"
+	"github.com/AleksaMCode/couchcall/shared/forward"
 )
 
 // Command is a slash command. The relay answers it itself, or checks it and
@@ -15,15 +15,16 @@ import (
 type Command string
 
 // The known commands. To add one: declare it here, write its function, and
-// list it in Handler.commandTable.
+// list it in Handler.commandTable. Those that n8n answers take their name
+// from the shared module.
 const (
 	CommandStart      Command = "/start"
 	CommandHelp       Command = "/help"
-	CommandFilms      Command = "/films"
-	CommandTV         Command = "/tv"
-	CommandSubtitles  Command = "/subtitles"
-	CommandTranslate  Command = "/translate"
-	CommandTranscribe Command = "/transcribe"
+	CommandFilms      Command = "/" + Command(command.Films)
+	CommandTV         Command = "/" + Command(command.TV)
+	CommandSubtitles  Command = "/" + Command(command.Subtitles)
+	CommandTranslate  Command = "/" + Command(command.Translate)
+	CommandTranscribe Command = "/" + Command(command.Transcribe)
 )
 
 // commandFunc runs a command and returns the reply for the chat. args is the
@@ -115,7 +116,7 @@ func parseCommand(text string) (cmd Command, args string, ok bool) {
 // goes to n8n, which sends the list; the relay itself then says nothing.
 func (h *Handler) library(name Command, what string) commandFunc {
 	return func(ctx context.Context, in Incoming, args string) string {
-		action, count, ok := parseLibraryArgs(args)
+		action, count, ok := command.ParseListing(args)
 		if !ok {
 			return libraryUsage(name, what)
 		}
@@ -133,20 +134,6 @@ func (h *Handler) library(name Command, what string) commandFunc {
 		h.log.Info("forwarded command", "chat_id", in.ChatID, "command", string(name), "action", action)
 		return ""
 	}
-}
-
-// parseLibraryArgs reads what follows /films or /tv: "all", "count", "status", or
-// how many of the latest items to list. count is 0 unless a number was given.
-func parseLibraryArgs(args string) (action string, count int, ok bool) {
-	switch args = strings.ToLower(args); args {
-	case forward.ActionAll, forward.ActionCount, forward.ActionStatus:
-		return args, 0, true
-	}
-	n, err := strconv.Atoi(args)
-	if err != nil || n < 1 {
-		return "", 0, false
-	}
-	return forward.ActionLatest, n, true
 }
 
 // aboutTitle returns the function of a command that is about one title in the

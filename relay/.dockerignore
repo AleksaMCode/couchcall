@@ -1,9 +1,0 @@
-# Never send local settings or secrets to the image build.
-.env
-.env.*
-
-# Not needed to build the binary.
-Dockerfile
-.dockerignore
-.golangci.yml
-*_test.go
