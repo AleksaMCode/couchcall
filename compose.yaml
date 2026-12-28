@@ -60,9 +60,9 @@ services:
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:?set N8N_WEBHOOK_SECRET in .env}
     # The only port of the stack that is there for programs and not for a
     # web UI. A client must send MCP_TOKEN with every call. Open on every
-    # address of the host: put the LAN address in front to narrow it.
+    # address of the host unless MCP_BIND names one.
     ports:
-      - ${MCP_PORT:-8090}:8090
+      - ${MCP_BIND:-0.0.0.0}:${MCP_PORT:-8090}:8090
     depends_on:
       - n8n
     restart: unless-stopped
