@@ -4,6 +4,8 @@
 *
 !mcp/
 !shared/
+**/.env
+**/.env.*
 
 # Not needed to build the binary.
 **/Dockerfile*
