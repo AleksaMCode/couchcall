@@ -11,6 +11,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `/translate <title> from <language>` translates from the subtitle in that language instead of the one set in `SUBTITLE_TRANSLATE_FROM`.
 - Optional: the transcriber, a service in the stack that makes subtitles from the sound of a video. ffmpeg cuts the sound into parts, and a speech-to-text model, reached through OpenRouter, writes each part down. The subtitle file is saved next to the video, named with the language that was heard or given.
 - `/transcribe <title>` has the transcriber make subtitles for a film or one episode in the library, for when there are none to download. The language is heard from the sound, or named in the message: `/transcribe Metropolis in German`. The chat is told when it starts, how far it is, and how it ended, and Bazarr is told to look at the files again. Nothing is translated: send `/translate` afterwards for that. The command is off until `TRANSCRIBE_ENABLED=true` is set.
+- Optional: an MCP server, a service in the stack that lets an LLM client on the local network, such as the Code tab of the Claude desktop app, do what the bot does. Its tools list the library and the downloads (`list_films`, `list_shows`, `list_downloads`), ask for a film, a season or an episode (`request_download`), and have subtitles looked for, translated or made from the sound (`find_subtitles`, `translate_subtitles`, `transcribe`). `job_status` says how far the work on subtitles is. A client must send the token set in `MCP_TOKEN`. The answers go back to the client: nothing the MCP server starts is written to Telegram, unless a chat asked for the same title.
+
+### Changed
+
+- The relay and the MCP server share one Go module, `shared/`, for the calls to n8n. Their Docker images are built from the root of the repository.
+
+### Fixed
+
+- `/translate` no longer stays silent, and no longer keeps the title locked, when the subtitle file could not be read or there was nothing to translate after all.
 
 ## [1.0.0] - 2026-12-20
 
