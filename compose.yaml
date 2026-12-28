@@ -34,6 +34,31 @@ services:
       - n8n
     restart: unless-stopped
 
+  # Lets an LLM client on the local network do what the bot does in the chat,
+  # over MCP. It asks the n8n workflows itself and never contacts the relay,
+  # and nothing it does is written to a Telegram chat. It is optional and only
+  # starts with the "mcp" profile: add COMPOSE_PROFILES=mcp to .env.
+  mcp:
+    # Built from the root of the repository: it uses the shared module.
+    build:
+      context: .
+      dockerfile: mcp/Dockerfile
+    profiles:
+      - mcp
+    environment:
+      # Must be set for the service to start. It is not marked as required
+      # here, so that a stack without the profile does not need it.
+      MCP_TOKEN: ${MCP_TOKEN:-}
+      N8N_COMMANDS_WEBHOOK_URL: http://n8n:5678/webhook/couchcall-commands-mcp
+      N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:?set N8N_WEBHOOK_SECRET in .env}
+    # The only port of the stack that is there for programs and not for a
+    # web UI. A client must send MCP_TOKEN with every call.
+    ports:
+      - ${MCP_PORT:-8090}:8090
+    depends_on:
+      - n8n
+    restart: unless-stopped
+
   n8n:
     image: docker.n8n.io/n8nio/n8n:3.4.3
     environment:
