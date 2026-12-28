@@ -1219,11 +1219,6 @@
       "main": [
         [
           {
-            "node": "Choose the chats",
-            "type": "main",
-            "index": 0
-          },
-          {
             "node": "Translate?",
             "type": "main",
             "index": 0
@@ -1235,12 +1230,23 @@
       "main": [
         [
           {
+            "node": "Choose the chats",
+            "type": "main",
+            "index": 0
+          },
+          {
             "node": "Split into calls",
             "type": "main",
             "index": 0
           }
         ],
-        []
+        [
+          {
+            "node": "Choose the chats",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Split into calls": {

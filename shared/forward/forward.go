@@ -85,6 +85,48 @@ type requestBody struct {
 	Request   Request `json:"request"`
 }
 
+// Title names a film, a season or an episode that is in the library. A field
+// that is nil was not stated.
+type Title struct {
+	Title string `json:"title"`
+	// MediaType is MediaMovie or MediaTV, to tell a film and a show of the
+	// same name apart.
+	MediaType *string `json:"media_type"`
+	Year      *int    `json:"year"`
+	Season    *int    `json:"season"`
+	Episode   *int    `json:"episode"`
+	// Language is a two-letter code: the language to translate from, or the
+	// one spoken in the video.
+	Language *string `json:"language"`
+}
+
+// Job is a command about subtitles from a caller that knows which title it
+// means, and does not need a model to read it. The workflow answers at once
+// and does the work afterwards. What it would tell a chat it notes under ID,
+// where AskJobs finds it.
+type Job struct {
+	ID string
+	// Command is the command without the slash, such as "translate".
+	Command string
+	Title   Title
+}
+
+// jobBody carries a Job the way the subtitle commands workflow reads it: next
+// to the fields of a chat message, which are empty.
+type jobBody struct {
+	ChatID    int64  `json:"chat_id"`
+	MessageID int    `json:"message_id"`
+	Command   string `json:"command"`
+	Text      string `json:"text"`
+	Job       string `json:"job"`
+	Title     Title  `json:"title"`
+}
+
+// jobsQuery asks for the job with ID, or for all jobs when it is empty.
+type jobsQuery struct {
+	ID string `json:"id"`
+}
+
 // maxAnswer is how much of an answer is read. A list of a large library is
 // well below it.
 const maxAnswer = 8 << 20
@@ -143,6 +185,18 @@ func (c *Client) AskCommand(ctx context.Context, cmd Command) ([]byte, error) {
 // returns that answer. See send for how failures are handled.
 func (c *Client) AskRequest(ctx context.Context, req Request) ([]byte, error) {
 	return c.send(ctx, requestBody{Request: req})
+}
+
+// StartJob posts job. See send for how failures are handled.
+func (c *Client) StartJob(ctx context.Context, job Job) error {
+	_, err := c.send(ctx, jobBody{Command: job.Command, Job: job.ID, Title: job.Title})
+	return err
+}
+
+// AskJobs asks a webhook that answers in its response for the job with id,
+// or for all jobs when id is empty, and returns that answer.
+func (c *Client) AskJobs(ctx context.Context, id string) ([]byte, error) {
+	return c.send(ctx, jobsQuery{ID: id})
 }
 
 // ForwardTitleCommand posts cmd. See send for how failures are handled.

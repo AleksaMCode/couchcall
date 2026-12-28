@@ -24,6 +24,9 @@ import (
 // until Sonarr has read its episodes.
 const askTimeout = 3 * time.Minute
 
+// Starting a job and reading the jobs are both answered quickly.
+const jobTimeout = 30 * time.Second
+
 func main() {
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
@@ -56,9 +59,27 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	// Never sent twice: the first try may have started the download.
 	requests.Attempts = 1
 
+	// A command about subtitles is answered at once, and never sent twice:
+	// the first try may have started the work.
+	starter := forward.New(cfg.SubtitleCommandsWebhookURL, cfg.WebhookSecret)
+	starter.HTTP.Timeout = jobTimeout
+	starter.Attempts = 1
+
+	jobs := forward.New(cfg.JobsWebhookURL, cfg.WebhookSecret)
+	jobs.HTTP.Timeout = jobTimeout
+	jobs.Attempts = 2
+
+	mcpServer := server.New(server.Options{
+		Commands:   commands,
+		Requests:   requests,
+		Starter:    starter,
+		Jobs:       jobs,
+		Transcribe: cfg.TranscribeEnabled,
+		Log:        log,
+	})
 	srv := &http.Server{
 		Addr:              cfg.ListenAddr,
-		Handler:           server.Handler(server.New(commands, requests, log), cfg.Token),
+		Handler:           server.Handler(mcpServer, cfg.Token),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

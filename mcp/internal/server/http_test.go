@@ -30,7 +30,10 @@ func (h headers) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func newHTTPServer(t *testing.T, asker *fakeAsker) *httptest.Server {
 	t.Helper()
-	s := New(asker, asker, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
+	s := New(Options{
+		Commands: asker, Requests: asker, Starter: asker, Jobs: asker,
+		Log: slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)),
+	})
 	srv := httptest.NewServer(Handler(s, testToken))
 	t.Cleanup(srv.Close)
 	return srv

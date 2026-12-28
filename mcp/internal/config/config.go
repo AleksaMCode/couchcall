@@ -27,7 +27,15 @@ type Config struct {
 	// something. Both check WebhookSecret.
 	RequestsWebhookURL string
 	CommandsWebhookURL string
-	WebhookSecret      string
+	// SubtitleCommandsWebhookURL is the n8n webhook that starts the work on
+	// subtitles, and JobsWebhookURL the one that says how far that work is.
+	SubtitleCommandsWebhookURL string
+	JobsWebhookURL             string
+	WebhookSecret              string
+	// TranscribeEnabled says whether the tool that makes subtitles from the
+	// sound of a video is offered. It needs the transcriber, an optional
+	// part of the stack.
+	TranscribeEnabled bool
 }
 
 // Load reads the configuration through getenv (os.Getenv in production).
@@ -41,6 +49,9 @@ func Load(getenv func(string) string) (Config, error) {
 		RequestsWebhookURL: strings.TrimSpace(getenv("N8N_WEBHOOK_URL")),
 		CommandsWebhookURL: strings.TrimSpace(getenv("N8N_COMMANDS_WEBHOOK_URL")),
 		WebhookSecret:      strings.TrimSpace(getenv("N8N_WEBHOOK_SECRET")),
+
+		SubtitleCommandsWebhookURL: strings.TrimSpace(getenv("N8N_SUBTITLE_COMMANDS_WEBHOOK_URL")),
+		JobsWebhookURL:             strings.TrimSpace(getenv("N8N_JOBS_WEBHOOK_URL")),
 	}
 
 	if cfg.ListenAddr == "" {
@@ -62,12 +73,22 @@ func Load(getenv func(string) string) (Config, error) {
 	for _, hook := range []struct{ name, value string }{
 		{"N8N_WEBHOOK_URL", cfg.RequestsWebhookURL},
 		{"N8N_COMMANDS_WEBHOOK_URL", cfg.CommandsWebhookURL},
+		{"N8N_SUBTITLE_COMMANDS_WEBHOOK_URL", cfg.SubtitleCommandsWebhookURL},
+		{"N8N_JOBS_WEBHOOK_URL", cfg.JobsWebhookURL},
 	} {
 		if hook.value == "" {
 			problems = append(problems, hook.name+" is not set")
 		} else if !isHTTPURL(hook.value) {
 			problems = append(problems, hook.name+" must be an http or https URL")
 		}
+	}
+
+	switch value := strings.ToLower(strings.TrimSpace(getenv("TRANSCRIBE_ENABLED"))); value {
+	case "", "false":
+	case "true":
+		cfg.TranscribeEnabled = true
+	default:
+		problems = append(problems, fmt.Sprintf("TRANSCRIBE_ENABLED is %q, and must be true or false", value))
 	}
 
 	if len(problems) > 0 {

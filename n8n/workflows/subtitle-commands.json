@@ -4,7 +4,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## 1. Which title\nThe relay posts `/subtitles`, `/translate` and `/transcribe` here with what was typed after them. A model reads the title from it, and the film or show is then looked for among what Radarr and Sonarr already have. Nothing is ever added or downloaded there.",
+        "content": "## 1. Which title\nThe relay posts `/subtitles`, `/translate` and `/transcribe` here with what was typed after them. A model reads the title from it, and the film or show is then looked for among what Radarr and Sonarr already have. Nothing is ever added or downloaded there.\n\nThe MCP server posts to a webhook of its own. Its command names the title in fields, so no model is asked. Nothing of it is sent to Telegram: each step that would write to the chat notes the same text in Valkey under the id of the job.",
         "height": 1480,
         "width": 2300,
         "color": 5
@@ -158,6 +158,24 @@
               "id": "7f60a6d6-de70-4958-8464-0652f9646233",
               "name": "transcriber_url",
               "value": "={{ $env.TRANSCRIBER_URL }}",
+              "type": "string"
+            },
+            {
+              "id": "55153862-5607-48c6-86f4-fded2bcbd6a7",
+              "name": "source",
+              "value": "={{ $('Command from MCP').isExecuted ? 'mcp' : 'chat' }}",
+              "type": "string"
+            },
+            {
+              "id": "5fa6cca6-72fe-44db-bbf0-2e28e677b536",
+              "name": "job",
+              "value": "={{ $json.body.job ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "dbd4db22-015a-43be-8ac6-23359465179c",
+              "name": "started_at",
+              "value": "={{ $now.toUTC().toISO() }}",
               "type": "string"
             }
           ]
@@ -886,7 +904,7 @@
     },
     {
       "parameters": {
-        "url": "={{ $('Settings').first().json.bazarr_url }}/api/subtitles/contents?subtitlePath={{ encodeURIComponent($json.path) }}",
+        "url": "={{ $('Settings').first().json.bazarr_url }}/api/subtitles/contents?subtitlePath={{ encodeURIComponent($('One at a time').first(1).json.path) }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -1055,7 +1073,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Checks how far the transcriber is with the subtitles it makes from the\n// sound of a video.\n//\n// The transcriber only says that it accepted the work, and does it in the\n// background. So it is asked every half minute until it is done or has\n// failed. It keeps what it knows about a job in its memory: after it was\n// restarted it no longer knows the job, and the work has to be started again.\n//\n// The first run reads the answer to the start, the later ones the answer to\n// the question how far it is. Both come with their HTTP status; an answer\n// without one means the transcriber could not be reached.\n//\n// While it waits, the message that said the work started gets a second line\n// with how far it is, such as \"43%, about 12 min left\", like the message of a\n// download. The line is taken away again when the work has ended.\n// Output: { state: 'wait', misses, shown, asked } to ask again, or { state: 'done',\n// text, saved, scan_url }. saved says whether a subtitle file was written, and\n// scan_url is where Bazarr is told to look at the files of the title again.\n// Both also have edit, message_id and message: whether the first message is\n// to be rewritten, which one it is, and what it then says. shown is the\n// second line Telegram took last, asked the one it is given now.\n\nconst settings = $('Settings').first().json;\nconst found = $('Find the title').first().json;\nconst item = $('Leave out what is running').first().json;\nconst answer = $input.first()?.json ?? {};\nconst status = Number(answer.statusCode);\nconst body = answer.body !== null && typeof answer.body === 'object' ? answer.body : {};\n\nconst bazarr = String(settings.bazarr_url ?? '').replace(/\\/+$/, '');\nconst scan_url =\n  item.media === 'movie'\n    ? `${bazarr}/api/movies?radarrid=${item.id}&action=scan-disk`\n    : `${bazarr}/api/series?seriesid=${item.series_id}&action=scan-disk`;\n\n// What the last check left behind comes back through the wait.\nconst before = $runIndex === 0 ? {} : ($('Wait for the transcription').last().json ?? {});\n// A line counts as shown once Telegram took it, so one that failed is sent\n// again with the next check.\nconst written = () => {\n  const node = $('Write the progress');\n  const result = node.isExecuted ? (node.last()?.json ?? {}) : {};\n  return result.result !== undefined || /not modified/i.test(JSON.stringify(result.error ?? ''));\n};\nconst shown = (before.edit === true && written() ? before.asked : before.shown) ?? null;\n// The message that said the work started. Without it nothing is rewritten.\nconst message_id = $('Say that it starts').first().json?.result?.message_id ?? null;\nconst rewrite = (line) => ({\n  edit: message_id !== null && line !== shown,\n  message_id,\n  message: line === null ? item.text : `${item.text}\\n${line}`,\n});\n\nconst done = (text, saved = false) => [{ json: { state: 'done', text, saved, scan_url, ...rewrite(null) } }];\n// Without a new line the message keeps the one it has.\nconst wait = (misses = 0, line = shown) => [{ json: { state: 'wait', misses, shown, asked: line, ...rewrite(line) } }];\n\n// \"12 min\", \"2 h 5 min\", as in the message of a download.\nconst duration = (seconds) => {\n  if (!Number.isFinite(seconds) || seconds === null || seconds >= 86400) return null;\n  if (seconds < 60) return 'less than a minute';\n  const minutes = Math.ceil(seconds / 60);\n  if (minutes < 60) return `about ${minutes} min`;\n  const rest = minutes % 60;\n  return `about ${Math.floor(minutes / 60)} h${rest === 0 ? '' : ` ${rest} min`}`;\n};\nconst progress = () => {\n  if (body.stage === 'extracting') return 'Taking the sound out of the video';\n  if (body.stage === 'writing') return 'Saving the subtitle file';\n  const percent = Number.isInteger(body.percent) ? `${body.percent}%` : null;\n  const left = duration(body.seconds_left);\n  return [percent, left === null ? null : `${left} left`].filter(Boolean).join(', ') || shown;\n};\n// What the transcriber said went wrong, as a sentence.\nconst said = (fallback) => {\n  const text = String(body.error ?? '').trim() || fallback;\n  return /[.!?]$/.test(text) ? text : `${text}.`;\n};\n\nconst UNREACHABLE = `I couldn't reach the transcriber. It is an optional part of the stack: check that it is running and that n8n has the credential \"Transcriber secret\", then try again.`;\nconst SECRET = `The transcriber refused the request: the credential \"Transcriber secret\" in n8n does not match TRANSCRIBER_SECRET.`;\n\nif ($runIndex === 0) {\n  if (!Number.isInteger(status)) return done(UNREACHABLE);\n  if (status === 401) return done(SECRET);\n  if (status === 423) {\n    return done(\n      `Subtitles for ${found.name} are still being made, by an earlier command that asked for another language. Send the command again when they are ready.`,\n    );\n  }\n  if (status === 409) return done(`${found.name} already has these subtitles: ${said('the file is there')}`);\n  if (status !== 202 || !body.id) {\n    return done(`I couldn't start making subtitles for ${found.name}: ${said(`the transcriber answered ${status}`)}`);\n  }\n  return wait();\n}\n\n// Two tries a minute, for six hours.\nconst TRIES = 720;\n// This many answers in a row may be missing before the wait is given up.\nconst MISSES = 10;\nconst STILL = `It may still finish: the subtitle then appears next to the video.`;\n\nif (status === 404) {\n  return done(\n    `Making subtitles for ${found.name} was interrupted: the transcriber was restarted. Send the command again.`,\n  );\n}\nif (status === 401) return done(SECRET);\nif (status !== 200) {\n  const misses = Number(before.misses ?? 0) + 1;\n  if (misses >= MISSES) {\n    return done(`I lost contact with the transcriber while it made subtitles for ${found.name}. ${STILL}`);\n  }\n  return wait(misses);\n}\n\nif (body.state === 'failed') return done(`I couldn't make subtitles for ${found.name}: ${said('it failed')}`);\nif (body.state !== 'done') {\n  if ($runIndex >= TRIES) {\n    return done(`Making subtitles for ${found.name} takes longer than I wait for. ${STILL}`);\n  }\n  return wait(0, progress());\n}\n\nconst languageName = (code) => {\n  try {\n    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code;\n  } catch {\n    return code;\n  }\n};\nconst code = (value) =>\n  String(value ?? '')\n    .trim()\n    .toLowerCase();\nconst language = code(body.language);\nconst name = languageName(language);\nconst heard = body.language_detected === true ? `, which I took to be ${name}` : '';\nlet text = `${name} subtitles for ${found.name} are ready. They were made with AI from the sound${heard}, so expect mistakes.`;\n\n// What to send next to have them translated, when translation is set up.\nconst to = code(settings.translate_to);\nif (to !== '' && to !== language) {\n  const from = language === (code(settings.translate_from) || 'en') ? '' : ` from ${name}`;\n  text += `\\nSend \"/translate ${found.name}${from}\" to translate them into ${languageName(to)}.`;\n}\nreturn done(text, true);\n"
+        "jsCode": "// Checks how far the transcriber is with the subtitles it makes from the\n// sound of a video.\n//\n// The transcriber only says that it accepted the work, and does it in the\n// background. So it is asked every half minute until it is done or has\n// failed. It keeps what it knows about a job in its memory: after it was\n// restarted it no longer knows the job, and the work has to be started again.\n//\n// The first run reads the answer to the start, the later ones the answer to\n// the question how far it is. Both come with their HTTP status; an answer\n// without one means the transcriber could not be reached.\n//\n// While it waits, the message that said the work started gets a second line\n// with how far it is, such as \"43%, about 12 min left\", like the message of a\n// download. The line is taken away again when the work has ended.\n// Output: { state: 'wait', misses, shown, asked } to ask again, or { state: 'done',\n// text, saved, scan_url }. saved says whether a subtitle file was written, and\n// scan_url is where Bazarr is told to look at the files of the title again.\n// Both also have edit, message_id and message: whether the first message is\n// to be rewritten, which one it is, and what it then says. shown is the\n// second line Telegram took last, asked the one it is given now.\n//\n// For the MCP server there is no message. The line is noted with its job\n// while the work goes on, and how it ended is noted after this step.\n\nconst settings = $('Settings').first().json;\nconst found = $('Find the title').first().json;\nconst item = $('Leave out what is running').first().json;\nconst answer = $input.first()?.json ?? {};\nconst status = Number(answer.statusCode);\nconst body = answer.body !== null && typeof answer.body === 'object' ? answer.body : {};\n\nconst bazarr = String(settings.bazarr_url ?? '').replace(/\\/+$/, '');\nconst scan_url =\n  item.media === 'movie'\n    ? `${bazarr}/api/movies?radarrid=${item.id}&action=scan-disk`\n    : `${bazarr}/api/series?seriesid=${item.series_id}&action=scan-disk`;\n\n// What the last check left behind comes back through the wait.\nconst before = $runIndex === 0 ? {} : ($('Wait for the transcription').last().json ?? {});\nconst mcp = settings.source === 'mcp';\n// A line counts as shown once Telegram took it, so one that failed is sent\n// again with the next check.\nconst written = () => {\n  if (mcp) return true;\n  const node = $('Write the progress');\n  const result = node.isExecuted ? (node.last()?.json ?? {}) : {};\n  return result.result !== undefined || /not modified/i.test(JSON.stringify(result.error ?? ''));\n};\nconst shown = (before.edit === true && written() ? before.asked : before.shown) ?? null;\n// The message that said the work started. Without it nothing is rewritten.\nconst message_id = mcp ? null : ($('Say that it starts').first().json?.result?.message_id ?? null);\nconst rewrite = (line, waiting) => ({\n  edit: (mcp ? waiting : message_id !== null) && line !== shown,\n  message_id,\n  message: line === null ? item.text : `${item.text}\\n${line}`,\n});\n\nconst done = (text, saved = false) => [{ json: { state: 'done', text, saved, scan_url, ...rewrite(null, false) } }];\n// Without a new line the message keeps the one it has.\nconst wait = (misses = 0, line = shown) => [\n  { json: { state: 'wait', misses, shown, asked: line, ...rewrite(line, true) } },\n];\n\n// \"12 min\", \"2 h 5 min\", as in the message of a download.\nconst duration = (seconds) => {\n  if (!Number.isFinite(seconds) || seconds === null || seconds >= 86400) return null;\n  if (seconds < 60) return 'less than a minute';\n  const minutes = Math.ceil(seconds / 60);\n  if (minutes < 60) return `about ${minutes} min`;\n  const rest = minutes % 60;\n  return `about ${Math.floor(minutes / 60)} h${rest === 0 ? '' : ` ${rest} min`}`;\n};\nconst progress = () => {\n  if (body.stage === 'extracting') return 'Taking the sound out of the video';\n  if (body.stage === 'writing') return 'Saving the subtitle file';\n  const percent = Number.isInteger(body.percent) ? `${body.percent}%` : null;\n  const left = duration(body.seconds_left);\n  return [percent, left === null ? null : `${left} left`].filter(Boolean).join(', ') || shown;\n};\n// What the transcriber said went wrong, as a sentence.\nconst said = (fallback) => {\n  const text = String(body.error ?? '').trim() || fallback;\n  return /[.!?]$/.test(text) ? text : `${text}.`;\n};\n\nconst UNREACHABLE = `I couldn't reach the transcriber. It is an optional part of the stack: check that it is running and that n8n has the credential \"Transcriber secret\", then try again.`;\nconst SECRET = `The transcriber refused the request: the credential \"Transcriber secret\" in n8n does not match TRANSCRIBER_SECRET.`;\n\nif ($runIndex === 0) {\n  if (!Number.isInteger(status)) return done(UNREACHABLE);\n  if (status === 401) return done(SECRET);\n  if (status === 423) {\n    return done(\n      `Subtitles for ${found.name} are still being made, by an earlier command that asked for another language. Send the command again when they are ready.`,\n    );\n  }\n  if (status === 409) return done(`${found.name} already has these subtitles: ${said('the file is there')}`);\n  if (status !== 202 || !body.id) {\n    return done(`I couldn't start making subtitles for ${found.name}: ${said(`the transcriber answered ${status}`)}`);\n  }\n  return wait();\n}\n\n// Two tries a minute, for six hours.\nconst TRIES = 720;\n// This many answers in a row may be missing before the wait is given up.\nconst MISSES = 10;\nconst STILL = `It may still finish: the subtitle then appears next to the video.`;\n\nif (status === 404) {\n  return done(\n    `Making subtitles for ${found.name} was interrupted: the transcriber was restarted. Send the command again.`,\n  );\n}\nif (status === 401) return done(SECRET);\nif (status !== 200) {\n  const misses = Number(before.misses ?? 0) + 1;\n  if (misses >= MISSES) {\n    return done(`I lost contact with the transcriber while it made subtitles for ${found.name}. ${STILL}`);\n  }\n  return wait(misses);\n}\n\nif (body.state === 'failed') return done(`I couldn't make subtitles for ${found.name}: ${said('it failed')}`);\nif (body.state !== 'done') {\n  if ($runIndex >= TRIES) {\n    return done(`Making subtitles for ${found.name} takes longer than I wait for. ${STILL}`);\n  }\n  return wait(0, progress());\n}\n\nconst languageName = (code) => {\n  try {\n    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code;\n  } catch {\n    return code;\n  }\n};\nconst code = (value) =>\n  String(value ?? '')\n    .trim()\n    .toLowerCase();\nconst language = code(body.language);\nconst name = languageName(language);\nconst heard = body.language_detected === true ? `, which I took to be ${name}` : '';\nlet text = `${name} subtitles for ${found.name} are ready. They were made with AI from the sound${heard}, so expect mistakes.`;\n\n// What to send next to have them translated, when translation is set up.\nconst to = code(settings.translate_to);\nif (to !== '' && to !== language) {\n  const from = language === (code(settings.translate_from) || 'en') ? '' : ` from ${name}`;\n  text += `\\nSend \"/translate ${found.name}${from}\" to translate them into ${languageName(to)}.`;\n}\nreturn done(text, true);\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1115,7 +1133,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        5600,
+        5820,
         480
       ],
       "id": "d4286196-8810-4785-aece-3d0c1f7e2bd8",
@@ -1449,7 +1467,7 @@
           "conditions": [
             {
               "id": "8b1cdecf-d3be-486c-8b72-16ca833e5028",
-              "leftValue": "={{ $('Say how it went').isExecuted }}",
+              "leftValue": "={{ $('Say how it went').isExecuted || $('Note how it went').isExecuted }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -1471,6 +1489,506 @@
       "id": "dbadc773-8869-4a36-80cf-14e48378cf87",
       "name": "Broken off?",
       "executeOnce": true
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "couchcall-subtitle-commands-mcp",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        300
+      ],
+      "id": "f3f4fe9b-1289-4b2e-9768-d31ed91b045e",
+      "name": "Command from MCP",
+      "webhookId": "2d2a4971-bba8-45c6-8e3a-b867395e8a8e",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallWebhook",
+          "name": "Couchcall webhook secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "couchcall-jobs-mcp",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        1100
+      ],
+      "id": "8fb27e29-986a-4e59-9924-a06e11ca2fa7",
+      "name": "Jobs from MCP",
+      "webhookId": "eb475d78-8cee-4e21-a225-6ec80766c6fd",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallWebhook",
+          "name": "Couchcall webhook secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "keys",
+        "keyPattern": "couchcall:job:*",
+        "getValues": true
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        220,
+        1100
+      ],
+      "id": "1c546e15-f46c-4cee-84f7-55933c3e2027",
+      "name": "Read the jobs",
+      "credentials": {
+        "redis": {
+          "id": "couchcallValkey",
+          "name": "Valkey"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Lists the jobs of the MCP server: the commands about subtitles it started,\n// each as its last note says it stands. A note expires a day after it was\n// last written.\n// Output: { ok: true, jobs }, the newest first, or only the job with the id\n// that was asked for. { ok: false, text } when Valkey could not be read.\n\nconst wanted = String($('Jobs from MCP').first().json.body?.id ?? '').trim();\nconst read = $input.first()?.json ?? {};\nif (read.error !== undefined) {\n  return [{ json: { ok: false, text: \"I couldn't reach Valkey, which keeps track of the jobs. Try again later.\" } }];\n}\n\nconst parse = (value) => {\n  if (typeof value !== 'string') return value;\n  try {\n    return JSON.parse(value);\n  } catch {\n    return null;\n  }\n};\nconst jobs = Object.entries(read)\n  .filter(([key]) => key.startsWith('couchcall:job:'))\n  .map(([, value]) => parse(value))\n  .filter((job) => job !== null && typeof job === 'object' && typeof job.id === 'string')\n  .filter((job) => wanted === '' || job.id === wanted)\n  .sort((a, b) => String(b.started_at).localeCompare(String(a.started_at)));\n\nreturn [{ json: { ok: true, jobs } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        1100
+      ],
+      "id": "7023295b-f785-42e7-9aaf-c743171701bd",
+      "name": "List the jobs"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "85a77d2a-dde2-4a5a-a7d7-42cc07309bc5",
+              "leftValue": "={{ $('Settings').first().json.source }}",
+              "rightValue": "mcp",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        440,
+        -200
+      ],
+      "id": "9ca5ca1f-5a3e-43dd-b195-a3444bff869c",
+      "name": "Asked through MCP?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Puts a command of the MCP server into the form of the model's answer.\n//\n// In the chat a model reads which title the message names. The MCP server is\n// called by a model already, and gets the title and the rest as fields of\n// their own. They are handed to \"Check the answer\" the way the model's answer\n// is, so the same rules apply to both.\n// language is the one to translate from, or the one spoken in the video.\n// Output: { choices: [{ message: { content } }] }, as OpenRouter answers.\n\nconst fields = $('Command from MCP').first().json.body?.title;\nconst given = fields !== null && typeof fields === 'object' && !Array.isArray(fields) ? fields : {};\nconst or = (value) => value ?? null;\n\nconst answer = {\n  title: or(given.title),\n  written: null,\n  media_type: or(given.media_type),\n  year: or(given.year),\n  season: or(given.season),\n  episode: or(given.episode),\n  from: or(given.language),\n  several: false,\n};\n\nreturn [{ json: { choices: [{ message: { content: JSON.stringify(answer) } }] } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -200
+      ],
+      "id": "a2ce125e-23ee-42c0-8a3a-f17fce2b6d42",
+      "name": "Read the fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9fe162c5-7af3-42e9-a3c9-5215004e73b0",
+              "leftValue": "={{ $('Settings').first().json.source }}",
+              "rightValue": "mcp",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        4060,
+        480
+      ],
+      "id": "04b577a8-a3aa-4ce8-a3dd-0b867f934e73",
+      "name": "Reply to MCP?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Notes, for the MCP server, why a command started nothing: the title is not\n// in the library, there is nothing to do, or something could not be reached.\n// The text is the reply the chat would get.\n// Output: { key, value }: where the job is kept in Valkey, and what is kept,\n// as JSON: { id, command, title, state, text, progress, started_at,\n// updated_at }.\n\nconst settings = $('Settings').first().json;\nconst found = $('Find the title').isExecuted ? $('Find the title').first().json : {};\n// The title as the library has it, or as it was asked for.\nconst title = found.ok ? found.name : String($('Command from MCP').first().json.body?.title?.title ?? '');\n\nconst state = 'not_started';\nconst text = String($input.first().json.reply ?? '');\nconst progress = null;\n\nreturn [\n  {\n    json: {\n      key: `couchcall:job:${settings.job}`,\n      value: JSON.stringify({\n        id: settings.job,\n        command: settings.command,\n        title,\n        state,\n        text,\n        progress,\n        started_at: settings.started_at,\n        updated_at: new Date().toISOString(),\n      }),\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4280,
+        660
+      ],
+      "id": "7a16717d-163b-4599-a756-cf67549a8d1d",
+      "name": "Note that nothing started"
+    },
+    {
+      "parameters": {
+        "operation": "set",
+        "key": "={{ $json.key }}",
+        "value": "={{ $json.value }}",
+        "keyType": "string",
+        "expire": true,
+        "ttl": 86400
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        4500,
+        660
+      ],
+      "id": "7236fae4-82e9-4c37-99f8-1d272b1cbb9a",
+      "name": "Save that nothing started",
+      "credentials": {
+        "redis": {
+          "id": "couchcallValkey",
+          "name": "Valkey"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2019301d-2bd6-4740-ab2e-a239a2254235",
+              "leftValue": "={{ $('Settings').first().json.source }}",
+              "rightValue": "mcp",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        4060,
+        -200
+      ],
+      "id": "f64de30b-b9e4-4903-a055-17ecc4471705",
+      "name": "Start for MCP?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Notes, for the MCP server, that the work of a command started. The text is\n// what the chat would be told.\n// Output: { key, value }: where the job is kept in Valkey, and what is kept,\n// as JSON: { id, command, title, state, text, progress, started_at,\n// updated_at }.\n\nconst settings = $('Settings').first().json;\nconst found = $('Find the title').isExecuted ? $('Find the title').first().json : {};\n// The title as the library has it, or as it was asked for.\nconst title = found.ok ? found.name : String($('Command from MCP').first().json.body?.title?.title ?? '');\n\nconst state = 'running';\nconst { text } = $('Leave out what is running').first().json;\nconst progress = null;\n\nreturn [\n  {\n    json: {\n      key: `couchcall:job:${settings.job}`,\n      value: JSON.stringify({\n        id: settings.job,\n        command: settings.command,\n        title,\n        state,\n        text,\n        progress,\n        started_at: settings.started_at,\n        updated_at: new Date().toISOString(),\n      }),\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4280,
+        -200
+      ],
+      "id": "5b37117d-8b6b-49b5-abb2-80a3915fb08f",
+      "name": "Note that it started"
+    },
+    {
+      "parameters": {
+        "operation": "set",
+        "key": "={{ $json.key }}",
+        "value": "={{ $json.value }}",
+        "keyType": "string",
+        "expire": true,
+        "ttl": 86400
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        4500,
+        -200
+      ],
+      "id": "1f3f150d-7562-4bc8-b0cd-f48606ace2f3",
+      "name": "Save the start",
+      "credentials": {
+        "redis": {
+          "id": "couchcallValkey",
+          "name": "Valkey"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6ce4aeb4-ed2e-438d-8356-1e456aa990a8",
+              "leftValue": "={{ $('Settings').first().json.source }}",
+              "rightValue": "mcp",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        5600,
+        480
+      ],
+      "id": "1a1e1553-0dcd-40fb-ae82-363fbdf1cfea",
+      "name": "Progress for MCP?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Notes, for the MCP server, how far the transcriber is: what the chat would\n// see as the second line of the message that said the work started.\n// Output: { key, value }: where the job is kept in Valkey, and what is kept,\n// as JSON: { id, command, title, state, text, progress, started_at,\n// updated_at }.\n\nconst settings = $('Settings').first().json;\nconst found = $('Find the title').isExecuted ? $('Find the title').first().json : {};\n// The title as the library has it, or as it was asked for.\nconst title = found.ok ? found.name : String($('Command from MCP').first().json.body?.title?.title ?? '');\n\nconst state = 'running';\nconst { text } = $('Leave out what is running').first().json;\nconst progress = $input.first().json.asked ?? null;\n\nreturn [\n  {\n    json: {\n      key: `couchcall:job:${settings.job}`,\n      value: JSON.stringify({\n        id: settings.job,\n        command: settings.command,\n        title,\n        state,\n        text,\n        progress,\n        started_at: settings.started_at,\n        updated_at: new Date().toISOString(),\n      }),\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5820,
+        600
+      ],
+      "id": "039204df-cbef-4403-a1d5-abb1e385d510",
+      "name": "Note how far it is"
+    },
+    {
+      "parameters": {
+        "operation": "set",
+        "key": "={{ $json.key }}",
+        "value": "={{ $json.value }}",
+        "keyType": "string",
+        "expire": true,
+        "ttl": 86400
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        6040,
+        600
+      ],
+      "id": "121ea63e-5b6f-451a-b7b4-a96b52e484af",
+      "name": "Save the progress",
+      "credentials": {
+        "redis": {
+          "id": "couchcallValkey",
+          "name": "Valkey"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e1f668c7-b86b-4ab5-8511-b9a88b543e30",
+              "leftValue": "={{ $('Settings').first().json.source }}",
+              "rightValue": "mcp",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        4940,
+        400
+      ],
+      "id": "598eda94-4ce4-4497-805b-ab580a1b5186",
+      "name": "Episode for MCP?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Notes, for the MCP server, which file is being translated, and for a season\n// how many of its episodes are done. This runs before each translation.\n// Output: { key, value }: where the job is kept in Valkey, and what is kept,\n// as JSON: { id, command, title, state, text, progress, started_at,\n// updated_at }.\n\nconst settings = $('Settings').first().json;\nconst found = $('Find the title').isExecuted ? $('Find the title').first().json : {};\n// The title as the library has it, or as it was asked for.\nconst title = found.ok ? found.name : String($('Command from MCP').first().json.body?.title?.title ?? '');\n\nconst state = 'running';\nconst items = $('Leave out what is running').all();\nconst { text } = items[0].json;\nconst { short } = $('One at a time').first(1).json;\nconst progress = items.length > 1 ? `${$runIndex} of ${items.length} episodes done, now ${short}` : null;\n\nreturn [\n  {\n    json: {\n      key: `couchcall:job:${settings.job}`,\n      value: JSON.stringify({\n        id: settings.job,\n        command: settings.command,\n        title,\n        state,\n        text,\n        progress,\n        started_at: settings.started_at,\n        updated_at: new Date().toISOString(),\n      }),\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4940,
+        560
+      ],
+      "id": "9ac7ccd1-1438-4b5e-94b7-42c35eca7b88",
+      "name": "Note the episode"
+    },
+    {
+      "parameters": {
+        "operation": "set",
+        "key": "={{ $json.key }}",
+        "value": "={{ $json.value }}",
+        "keyType": "string",
+        "expire": true,
+        "ttl": 86400
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        5160,
+        560
+      ],
+      "id": "f9d7f3e7-7ff4-4da5-b4cf-e5bbda97d53b",
+      "name": "Save the episode",
+      "credentials": {
+        "redis": {
+          "id": "couchcallValkey",
+          "name": "Valkey"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7ef9bf89-0cdf-4b4d-94a6-fc41c078d5bd",
+              "leftValue": "={{ $('Settings').first().json.source }}",
+              "rightValue": "mcp",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        6520,
+        0
+      ],
+      "id": "84a7630a-58f9-4f64-bb0a-c9eb0e39f5d4",
+      "name": "Outcome for MCP?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Notes, for the MCP server, how the work of a command ended. The text is what\n// the chat would be told.\n// Output: { key, value }: where the job is kept in Valkey, and what is kept,\n// as JSON: { id, command, title, state, text, progress, started_at,\n// updated_at }.\n\nconst settings = $('Settings').first().json;\nconst found = $('Find the title').isExecuted ? $('Find the title').first().json : {};\n// The title as the library has it, or as it was asked for.\nconst title = found.ok ? found.name : String($('Command from MCP').first().json.body?.title?.title ?? '');\n\nconst state = 'done';\nconst text = String($input.first().json.text ?? '');\nconst progress = null;\n\nreturn [\n  {\n    json: {\n      key: `couchcall:job:${settings.job}`,\n      value: JSON.stringify({\n        id: settings.job,\n        command: settings.command,\n        title,\n        state,\n        text,\n        progress,\n        started_at: settings.started_at,\n        updated_at: new Date().toISOString(),\n      }),\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6700,
+        180
+      ],
+      "id": "435a0864-131c-4d12-a3b1-4423892f5237",
+      "name": "Note how it went"
+    },
+    {
+      "parameters": {
+        "operation": "set",
+        "key": "={{ $json.key }}",
+        "value": "={{ $json.value }}",
+        "keyType": "string",
+        "expire": true,
+        "ttl": 86400
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        6880,
+        180
+      ],
+      "id": "4f096d32-965c-4cd7-9994-c2a8c30ded8c",
+      "name": "Save the outcome",
+      "credentials": {
+        "redis": {
+          "id": "couchcallValkey",
+          "name": "Valkey"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "content": "## The jobs of the MCP server\nThe MCP server asks here how far its commands are. What they noted is read from Valkey and given back in the response. A note is kept for a day.",
+        "height": 1480,
+        "width": 700
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        920
+      ],
+      "id": "d60dc635-5578-498d-ade9-86c9c02251bd",
+      "name": "Note: the jobs"
     }
   ],
   "connections": {
@@ -1489,7 +2007,7 @@
       "main": [
         [
           {
-            "node": "Count this message",
+            "node": "Asked through MCP?",
             "type": "main",
             "index": 0
           }
@@ -1576,7 +2094,7 @@
         ],
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -1627,7 +2145,7 @@
         ],
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -1692,7 +2210,7 @@
         ],
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -1732,14 +2250,14 @@
       "main": [
         [
           {
-            "node": "Say that it starts",
+            "node": "Start for MCP?",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -1881,7 +2399,7 @@
         ],
         [
           {
-            "node": "Say how it went",
+            "node": "Outcome for MCP?",
             "type": "main",
             "index": 0
           }
@@ -1910,7 +2428,7 @@
         ],
         [
           {
-            "node": "Get the subtitle",
+            "node": "Episode for MCP?",
             "type": "main",
             "index": 0
           }
@@ -1921,7 +2439,7 @@
       "main": [
         [
           {
-            "node": "Say how it went",
+            "node": "Outcome for MCP?",
             "type": "main",
             "index": 0
           }
@@ -1998,7 +2516,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -2009,7 +2527,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -2020,7 +2538,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -2105,7 +2623,7 @@
         ],
         [
           {
-            "node": "Say how it went",
+            "node": "Outcome for MCP?",
             "type": "main",
             "index": 0
           },
@@ -2154,7 +2672,247 @@
       "main": [
         [
           {
+            "node": "Progress for MCP?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Command from MCP": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Jobs from MCP": {
+      "main": [
+        [
+          {
+            "node": "Read the jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the jobs": {
+      "main": [
+        [
+          {
+            "node": "List the jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Asked through MCP?": {
+      "main": [
+        [
+          {
+            "node": "Read the fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Count this message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the fields": {
+      "main": [
+        [
+          {
+            "node": "Check the answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply to MCP?": {
+      "main": [
+        [
+          {
+            "node": "Note that nothing started",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Note that nothing started": {
+      "main": [
+        [
+          {
+            "node": "Save that nothing started",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start for MCP?": {
+      "main": [
+        [
+          {
+            "node": "Note that it started",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Say that it starts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Note that it started": {
+      "main": [
+        [
+          {
+            "node": "Save the start",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save the start": {
+      "main": [
+        [
+          {
+            "node": "Transcribe?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Progress for MCP?": {
+      "main": [
+        [
+          {
+            "node": "Note how far it is",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
             "node": "Write the progress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Note how far it is": {
+      "main": [
+        [
+          {
+            "node": "Save the progress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Episode for MCP?": {
+      "main": [
+        [
+          {
+            "node": "Note the episode",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get the subtitle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Note the episode": {
+      "main": [
+        [
+          {
+            "node": "Save the episode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save the episode": {
+      "main": [
+        [
+          {
+            "node": "Get the subtitle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Outcome for MCP?": {
+      "main": [
+        [
+          {
+            "node": "Note how it went",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Say how it went",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Note how it went": {
+      "main": [
+        [
+          {
+            "node": "Save the outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save the outcome": {
+      "main": [
+        [
+          {
+            "node": "What to release",
             "type": "main",
             "index": 0
           }

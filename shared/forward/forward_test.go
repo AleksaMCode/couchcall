@@ -271,3 +271,52 @@ func TestAskRequestSendsTheFieldsAndReturnsTheAnswer(t *testing.T) {
 		t.Errorf("payload = %s, want %s", body, want)
 	}
 }
+
+func TestStartJobSendsTheCommandTheIDAndTheTitle(t *testing.T) {
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		body = string(raw)
+		_, _ = io.WriteString(w, `{"message":"Workflow was started"}`)
+	}))
+	defer srv.Close()
+
+	season, language := 2, "de"
+	job := Job{
+		ID:      "a1b2c3d4",
+		Command: "translate",
+		Title:   Title{Title: "Lantern Keeper", Season: &season, Language: &language},
+	}
+	if err := newClient(srv).StartJob(context.Background(), job); err != nil {
+		t.Fatalf("StartJob: %v", err)
+	}
+	want := `{"chat_id":0,"message_id":0,"command":"translate","text":"","job":"a1b2c3d4",` +
+		`"title":{"title":"Lantern Keeper","media_type":null,"year":null,"season":2,"episode":null,"language":"de"}}`
+	if body != want {
+		t.Errorf("payload = %s, want %s", body, want)
+	}
+}
+
+func TestAskJobsSendsTheIDAndReturnsTheAnswer(t *testing.T) {
+	var bodies []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, string(raw))
+		_, _ = io.WriteString(w, `{"ok":true,"jobs":[]}`)
+	}))
+	defer srv.Close()
+
+	client := newClient(srv)
+	for _, id := range []string{"a1b2c3d4", ""} {
+		answer, err := client.AskJobs(context.Background(), id)
+		if err != nil {
+			t.Fatalf("AskJobs(%q): %v", id, err)
+		}
+		if string(answer) != `{"ok":true,"jobs":[]}` {
+			t.Errorf("AskJobs(%q) = %s, want the answer", id, answer)
+		}
+	}
+	if want := []string{`{"id":"a1b2c3d4"}`, `{"id":""}`}; strings.Join(bodies, " ") != strings.Join(want, " ") {
+		t.Errorf("payloads = %v, want %v", bodies, want)
+	}
+}

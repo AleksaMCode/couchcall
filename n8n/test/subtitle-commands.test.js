@@ -558,8 +558,9 @@ test('the subtitles workflow looks for the note before it does anything', () => 
 });
 
 test('both ways end in the outcome, and the title is released after it', () => {
-  assert.deepEqual(targets('Look again?', 1), ['Say how it went']);
-  assert.deepEqual(targets('Sum up the translations', 0), ['Say how it went']);
+  assert.deepEqual(targets('Look again?', 1), ['Outcome for MCP?']);
+  assert.deepEqual(targets('Sum up the translations', 0), ['Outcome for MCP?']);
+  assert.deepEqual(targets('Outcome for MCP?', 1), ['Say how it went']);
   assert.deepEqual(targets('Say how it went', 0), ['What to release']);
   assert.equal(node('Say how it went').onError, 'continueRegularOutput');
 });
@@ -571,7 +572,7 @@ test('when the note cannot be written, the title is released before the reply', 
   assert.equal(node('Release it').onError, 'continueRegularOutput');
   assert.deepEqual(targets('Release it', 0), ['Broken off?']);
   const [condition] = node('Broken off?').parameters.conditions.conditions;
-  assert.equal(condition.leftValue, "={{ $('Say how it went').isExecuted }}");
+  assert.equal(condition.leftValue, "={{ $('Say how it went').isExecuted || $('Note how it went').isExecuted }}");
   assert.equal(condition.operator.operation, 'false');
   assert.deepEqual(targets('Broken off?', 0), ['Reply: Valkey failed']);
 });
@@ -785,6 +786,8 @@ test('a few answers may be missing before the wait is given up', async () => {
 });
 
 test('/transcribe has a way of its own through the workflow', () => {
+  assert.deepEqual(targets('Anything left?', 0), ['Start for MCP?']);
+  assert.deepEqual(targets('Start for MCP?', 1), ['Say that it starts']);
   assert.deepEqual(targets('Say that it starts', 0), ['Transcribe?']);
   assert.deepEqual(targets('Transcribe?', 0), ['Start the transcription']);
   assert.deepEqual(targets('Transcribe?', 1), ['Search or translate?']);
@@ -793,7 +796,7 @@ test('/transcribe has a way of its own through the workflow', () => {
   assert.deepEqual(targets('Wait for the transcription', 0), ['Ask how far it is']);
   assert.deepEqual(targets('Ask how far it is', 0), ['Check the transcription']);
   // The chat is told whatever comes of telling Bazarr.
-  assert.deepEqual(targets('Ask again?', 1), ['Say how it went', 'Subtitle made?']);
+  assert.deepEqual(targets('Ask again?', 1), ['Outcome for MCP?', 'Subtitle made?']);
   assert.deepEqual(targets('Subtitle made?', 0), ['Tell Bazarr to look']);
   assert.equal(node('Tell Bazarr to look').onError, 'continueRegularOutput');
 });
@@ -875,7 +878,8 @@ test('the second line is taken away when the work has ended', async () => {
 
 test('the progress is written beside the wait, and never holds it up', () => {
   assert.deepEqual(targets('Check the transcription', 0), ['Ask again?', 'Progress to write?']);
-  assert.deepEqual(targets('Progress to write?', 0), ['Write the progress']);
+  assert.deepEqual(targets('Progress to write?', 0), ['Progress for MCP?']);
+  assert.deepEqual(targets('Progress for MCP?', 1), ['Write the progress']);
   assert.equal(workflow.connections['Write the progress'], undefined);
   // n8n runs the upper branch first, so the line is written before the next
   // check asks whether Telegram took it.

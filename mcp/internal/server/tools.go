@@ -3,6 +3,8 @@
 //
 // A tool does what a command of the bot does in the chat. It asks n8n, which
 // answers in the response of its webhook, and gives that answer to the client.
+// Work on subtitles takes long: its tools start a job and come back, and
+// another tool says how far a job is.
 // Nothing a tool does is written to a Telegram chat.
 package server
 
@@ -13,6 +15,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -89,16 +92,39 @@ type RequestInput struct {
 // defaultLatest is how many items show 'latest' lists when no count is given.
 const defaultLatest = 10
 
-// New returns the MCP server with its tools. They ask n8n: the tools that
-// list something through commands, and the one that starts a download
-// through requests.
-func New(commands CommandAsker, requests RequestAsker, log *slog.Logger) *mcp.Server {
+// Options is what New needs. The tools ask n8n: the ones that list something
+// through Commands, the one that starts a download through Requests, and the
+// ones about subtitles through Starter and Jobs.
+type Options struct {
+	Commands CommandAsker
+	Requests RequestAsker
+	Starter  JobStarter
+	Jobs     JobAsker
+	// Transcribe says whether the tool that makes subtitles from the sound
+	// of a video is offered.
+	Transcribe bool
+	Log        *slog.Logger
+
+	// StartWait is how long a tool that starts a job waits for n8n to say
+	// what it did, and StartPoll how often it asks. Both have defaults.
+	StartWait time.Duration
+	StartPoll time.Duration
+	// Now is the clock. time.Now when nil.
+	Now func() time.Time
+}
+
+// New returns the MCP server with its tools.
+func New(o Options) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: Name, Title: "Couchcall", Version: Version}, &mcp.ServerOptions{
 		Instructions: "Couchcall manages the films and TV shows of a home media server. " +
 			"Use these tools to see what is in the library and what is being downloaded, " +
-			"and to have a film, a season or an episode downloaded.",
+			"and to have a film, a season or an episode downloaded. " +
+			"For what is in the library, they also look for subtitles, translate them, " +
+			"or make them from the sound of the video. That work runs as a job: job_status says how far it is. " +
+			"An answer can name a command of the chat bot: /subtitles is find_subtitles, " +
+			"/translate is translate_subtitles and /transcribe is transcribe.",
 	})
-	t := &tools{commands: commands, requests: requests, log: log}
+	t := newTools(o)
 
 	closed := false
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &closed}
@@ -133,13 +159,36 @@ func New(commands CommandAsker, requests RequestAsker, log *slog.Logger) *mcp.Se
 		// request for the same thing is refused for a while.
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: &closed, IdempotentHint: true},
 	}, t.request)
+	t.addJobTools(s, o.Transcribe)
 	return s
 }
 
 type tools struct {
-	commands CommandAsker
-	requests RequestAsker
-	log      *slog.Logger
+	commands  CommandAsker
+	requests  RequestAsker
+	starter   JobStarter
+	jobs      JobAsker
+	log       *slog.Logger
+	startWait time.Duration
+	startPoll time.Duration
+	now       func() time.Time
+}
+
+func newTools(o Options) *tools {
+	t := &tools{
+		commands: o.Commands, requests: o.Requests, starter: o.Starter, jobs: o.Jobs, log: o.Log,
+		startWait: o.StartWait, startPoll: o.StartPoll, now: o.Now,
+	}
+	if t.startWait == 0 {
+		t.startWait = defaultStartWait
+	}
+	if t.startPoll == 0 {
+		t.startPoll = defaultStartPoll
+	}
+	if t.now == nil {
+		t.now = time.Now
+	}
+	return t
 }
 
 // list returns the tool that lists the library of films or of TV shows.

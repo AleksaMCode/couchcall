@@ -53,6 +53,10 @@ services:
       # answers in its response.
       N8N_WEBHOOK_URL: http://n8n:5678/webhook/couchcall-mcp
       N8N_COMMANDS_WEBHOOK_URL: http://n8n:5678/webhook/couchcall-commands-mcp
+      N8N_SUBTITLE_COMMANDS_WEBHOOK_URL: http://n8n:5678/webhook/couchcall-subtitle-commands-mcp
+      N8N_JOBS_WEBHOOK_URL: http://n8n:5678/webhook/couchcall-jobs-mcp
+      # The tool that makes subtitles from sound needs the transcriber.
+      TRANSCRIBE_ENABLED: ${TRANSCRIBE_ENABLED:-false}
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:?set N8N_WEBHOOK_SECRET in .env}
     # The only port of the stack that is there for programs and not for a
     # web UI. A client must send MCP_TOKEN with every call.

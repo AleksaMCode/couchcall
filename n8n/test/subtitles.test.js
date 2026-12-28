@@ -634,3 +634,20 @@ test('a wanted language that arrived while the model worked drops the translatio
     });
   }
 });
+
+test('a run that translates nothing still ends with its message', () => {
+  // A workflow that is called gives back what its last step gave. On command
+  // that must be the message, also when there is nothing to translate: the
+  // check runs before the chats are chosen, and not beside it.
+  const workflow = require('../workflows/subtitles.json');
+  const targets = (name, output) => workflow.connections[name].main[output].map((to) => to.node);
+  const node = (name) => workflow.nodes.find((candidate) => candidate.name === name);
+  assert.deepEqual(targets('Only if it was requested', 0), ['Translate?']);
+  assert.deepEqual(targets('Translate?', 0), ['Choose the chats', 'Split into calls']);
+  assert.deepEqual(targets('Translate?', 1), ['Choose the chats']);
+  // n8n runs the upper branch first: the chat hears of the start before the
+  // translation is asked for.
+  assert.ok(node('Choose the chats').position[1] < node('Split into calls').position[1]);
+  assert.deepEqual(targets('Choose the chats', 0), ['On command?']);
+  assert.deepEqual(targets('On command?', 0), ['Answer the command']);
+});

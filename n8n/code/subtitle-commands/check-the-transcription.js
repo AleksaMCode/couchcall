@@ -19,6 +19,9 @@
 // Both also have edit, message_id and message: whether the first message is
 // to be rewritten, which one it is, and what it then says. shown is the
 // second line Telegram took last, asked the one it is given now.
+//
+// For the MCP server there is no message. The line is noted with its job
+// while the work goes on, and how it ended is noted after this step.
 
 const settings = $('Settings').first().json;
 const found = $('Find the title').first().json;
@@ -35,25 +38,29 @@ const scan_url =
 
 // What the last check left behind comes back through the wait.
 const before = $runIndex === 0 ? {} : ($('Wait for the transcription').last().json ?? {});
+const mcp = settings.source === 'mcp';
 // A line counts as shown once Telegram took it, so one that failed is sent
 // again with the next check.
 const written = () => {
+  if (mcp) return true;
   const node = $('Write the progress');
   const result = node.isExecuted ? (node.last()?.json ?? {}) : {};
   return result.result !== undefined || /not modified/i.test(JSON.stringify(result.error ?? ''));
 };
 const shown = (before.edit === true && written() ? before.asked : before.shown) ?? null;
 // The message that said the work started. Without it nothing is rewritten.
-const message_id = $('Say that it starts').first().json?.result?.message_id ?? null;
-const rewrite = (line) => ({
-  edit: message_id !== null && line !== shown,
+const message_id = mcp ? null : ($('Say that it starts').first().json?.result?.message_id ?? null);
+const rewrite = (line, waiting) => ({
+  edit: (mcp ? waiting : message_id !== null) && line !== shown,
   message_id,
   message: line === null ? item.text : `${item.text}\n${line}`,
 });
 
-const done = (text, saved = false) => [{ json: { state: 'done', text, saved, scan_url, ...rewrite(null) } }];
+const done = (text, saved = false) => [{ json: { state: 'done', text, saved, scan_url, ...rewrite(null, false) } }];
 // Without a new line the message keeps the one it has.
-const wait = (misses = 0, line = shown) => [{ json: { state: 'wait', misses, shown, asked: line, ...rewrite(line) } }];
+const wait = (misses = 0, line = shown) => [
+  { json: { state: 'wait', misses, shown, asked: line, ...rewrite(line, true) } },
+];
 
 // "12 min", "2 h 5 min", as in the message of a download.
 const duration = (seconds) => {

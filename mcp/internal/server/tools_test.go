@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -22,6 +23,33 @@ type fakeAsker struct {
 	err           error
 	asked         []forward.Command
 	requested     []forward.Request
+
+	// jobAnswers are what the jobs webhook answers, one for each call; the
+	// last one is given again after that. startErr fails the start of a job.
+	jobAnswers []string
+	startErr   error
+	started    []forward.Job
+	jobsAsked  []string
+	// transcribe says whether the server offers the transcribe tool.
+	transcribe bool
+}
+
+func (f *fakeAsker) StartJob(_ context.Context, job forward.Job) error {
+	f.started = append(f.started, job)
+	return f.startErr
+}
+
+func (f *fakeAsker) AskJobs(_ context.Context, id string) ([]byte, error) {
+	f.jobsAsked = append(f.jobsAsked, id)
+	if f.err != nil {
+		return nil, f.err
+	}
+	if len(f.jobAnswers) == 0 {
+		return []byte(`{"ok":true,"jobs":[]}`), nil
+	}
+	answer := f.jobAnswers[min(len(f.jobsAsked), len(f.jobAnswers))-1]
+	// The workflow gives back the job that was asked for.
+	return []byte(strings.ReplaceAll(answer, "JOBID", id)), nil
 }
 
 func (f *fakeAsker) AskRequest(_ context.Context, req forward.Request) ([]byte, error) {
@@ -45,7 +73,12 @@ func (f *fakeAsker) AskCommand(_ context.Context, cmd forward.Command) ([]byte, 
 func connect(t *testing.T, asker *fakeAsker) (*mcp.ClientSession, *bytes.Buffer) {
 	t.Helper()
 	logs := &bytes.Buffer{}
-	s := New(asker, asker, slog.New(slog.NewTextHandler(logs, nil)))
+	s := New(Options{
+		Commands: asker, Requests: asker, Starter: asker, Jobs: asker, Transcribe: asker.transcribe,
+		Log:       slog.New(slog.NewTextHandler(logs, nil)),
+		StartWait: 200 * time.Millisecond, StartPoll: time.Millisecond,
+		Now: func() time.Time { return testNow },
+	})
 	serverSide, clientSide := mcp.NewInMemoryTransports()
 	if _, err := s.Connect(t.Context(), serverSide, nil); err != nil {
 		t.Fatalf("connect the server: %v", err)
@@ -88,14 +121,17 @@ func TestTheToolsThatListAreOfferedAsReadOnly(t *testing.T) {
 	for _, tool := range listed.Tools {
 		names = append(names, tool.Name)
 		readOnly := tool.Annotations != nil && tool.Annotations.ReadOnlyHint
-		if want := strings.HasPrefix(tool.Name, "list_"); readOnly != want {
+		if want := strings.HasPrefix(tool.Name, "list_") || tool.Name == "job_status"; readOnly != want {
 			t.Errorf("%s: read-only = %v, want %v", tool.Name, readOnly, want)
 		}
 		if tool.Description == "" {
 			t.Errorf("%s has no description", tool.Name)
 		}
 	}
-	if got, want := strings.Join(names, " "), "list_downloads list_films list_shows request_download"; got != want {
+	if got, want := strings.Join(
+		names,
+		" ",
+	), "find_subtitles job_status list_downloads list_films list_shows request_download translate_subtitles"; got != want {
 		t.Errorf("tools = %q, want %q", got, want)
 	}
 }
@@ -265,8 +301,6 @@ func TestAToolHidesWhyN8nCouldNotBeAsked(t *testing.T) {
 		}
 	}
 }
-
-func ptr[T any](value T) *T { return &value }
 
 func TestRequestDownloadSendsTheFieldsAndGivesTheReply(t *testing.T) {
 	t.Parallel()
