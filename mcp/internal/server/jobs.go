@@ -146,12 +146,24 @@ func (t *tools) start(
 	}
 
 	id := newJobID()
-	if err := t.starter.StartJob(ctx, forward.Job{ID: id, Command: string(name), Title: title}); err != nil {
-		t.log.Error("could not ask n8n", "command", name, "job", id, "error", err)
-		return nil, nil, errUnavailable
+	startErr := t.starter.StartJob(ctx, forward.Job{ID: id, Command: string(name), Title: title})
+	if startErr != nil {
+		t.log.Error("could not ask n8n", "command", name, "job", id, "error", startErr)
+		// n8n refused the call, so nothing was started.
+		if errors.Is(startErr, forward.ErrRejected) {
+			return nil, nil, errUnavailable
+		}
 	}
 
+	// After any other failure the work may have started all the same: n8n
+	// can take the call and its answer get lost. The note of the job tells.
 	j, ok := t.await(ctx, id)
+	if !ok && startErr != nil {
+		return nil, nil, fmt.Errorf(
+			"%w It is not known whether the work started: ask job_status about job %s before you try again",
+			errUnavailable, id,
+		)
+	}
 	if !ok {
 		t.log.Warn("n8n has not said what it did", "command", name, "job", id)
 		return textResult(fmt.Sprintf(

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -164,6 +165,44 @@ func TestAJobThatCouldNotBeStartedHidesWhy(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), "172.18.0.5") {
 		t.Errorf("the log does not hold the cause: %s", logs)
+	}
+	// The start may have reached n8n, so the client gets the id to ask about.
+	if len(asker.started) != 1 || !strings.Contains(text, "job_status about job "+asker.started[0].ID) {
+		t.Errorf("answer = %q, want the id of the job that may have started", text)
+	}
+	if len(asker.jobsAsked) == 0 {
+		t.Error("did not look whether the job started all the same")
+	}
+}
+
+func TestAJobThatStartedThoughItsStartFailedIsReported(t *testing.T) {
+	t.Parallel()
+	// n8n took the call, and its answer was lost.
+	asker := &fakeAsker{
+		startErr: errors.New("context deadline exceeded"),
+		jobAnswers: []string{
+			`{"ok":true,"jobs":[]}`,
+			`{"ok":true,"jobs":[{"id":"JOBID","state":"running","text":"Looking for subtitles for Metropolis (1927)."}]}`,
+		},
+	}
+	session, _ := connect(t, asker)
+
+	text, isError := call(t, session, "find_subtitles", map[string]any{"title": "Metropolis"})
+	if isError || !strings.Contains(text, "Looking for subtitles") ||
+		!strings.Contains(text, "This is job "+asker.started[0].ID) {
+		t.Errorf("answer = (%q, error %v), want what the job says and its id", text, isError)
+	}
+}
+
+func TestAJobThatN8nRefusedIsNotLookedFor(t *testing.T) {
+	t.Parallel()
+	asker := &fakeAsker{startErr: fmt.Errorf("%w: status 403", forward.ErrRejected)}
+	session, _ := connect(t, asker)
+
+	text, isError := call(t, session, "find_subtitles", map[string]any{"title": "Metropolis"})
+	if !isError || !strings.Contains(text, "Couchcall is unavailable right now") ||
+		strings.Contains(text, "job_status") {
+		t.Errorf("answer = (%q, error %v), want only that Couchcall is unavailable", text, isError)
 	}
 	if len(asker.jobsAsked) != 0 {
 		t.Errorf("asked for jobs %v, want nothing", asker.jobsAsked)
