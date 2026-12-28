@@ -1,0 +1,57 @@
+# Optional: sends qBittorrent through a VPN. This file is read on top of
+# compose.yaml and only holds what differs. To turn it on, add this line to
+# .env and set the VPN settings there:
+#
+#   COMPOSE_FILE=compose.yaml:compose.vpn.yaml
+#
+# Without that line the stack runs as before. Setup steps are in
+# docs/setup.md, step 17.
+
+services:
+  # The VPN client. qBittorrent has no network of its own while this file is
+  # on: it uses this container's, so what it sends leaves through the tunnel,
+  # and nothing leaves while the tunnel is down.
+  gluetun:
+    image: qmcgaw/gluetun:v3.41.4
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      TZ: ${TZ}
+      # Which VPN service, by the name Gluetun knows it under, and what it
+      # needs to log in. .env.example explains each.
+      VPN_SERVICE_PROVIDER: ${VPN_SERVICE_PROVIDER:?set VPN_SERVICE_PROVIDER in .env}
+      VPN_TYPE: ${VPN_TYPE:-openvpn}
+      OPENVPN_USER: ${OPENVPN_USER:-}
+      OPENVPN_PASSWORD: ${OPENVPN_PASSWORD:-}
+      WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY:-}
+      WIREGUARD_ADDRESSES: ${WIREGUARD_ADDRESSES:-}
+      SERVER_COUNTRIES: ${SERVER_COUNTRIES:-}
+    volumes:
+      # The list of the VPN servers, which Gluetun keeps up to date.
+      - gluetun-data:/gluetun
+    # qBittorrent's Web UI, which is now reached through this container. The
+    # torrent port is not opened: peers reach qBittorrent through the VPN,
+    # not through the server.
+    ports:
+      - ${QBT_WEBUI_PORT}:${QBT_WEBUI_PORT}
+    networks:
+      default:
+        # Radarr and Sonarr keep reaching qBittorrent under its own name.
+        aliases:
+          - qbittorrent
+    restart: unless-stopped
+
+  qbittorrent:
+    network_mode: service:gluetun
+    # A container without a network of its own cannot open ports.
+    ports: !reset []
+    depends_on:
+      gluetun:
+        condition: service_started
+        # Recreated with Gluetun, or it would keep a network that is gone.
+        restart: true
+
+volumes:
+  gluetun-data:
