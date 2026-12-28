@@ -285,7 +285,8 @@ test('every way to Telegram passes a check that turns a command of MCP away', ()
       main.flatMap((output, index) => ((output ?? []).some((to) => to.node === sender) ? [`${from}:${index}`] : [])),
     );
     assert.deepEqual(leading, [`${check}:1`], sender);
-    const [{ leftValue, rightValue }] = node(check).parameters.conditions.conditions;
+    const [{ leftValue, rightValue, operator }] = node(check).parameters.conditions.conditions;
+    assert.deepEqual(operator, { type: 'string', operation: 'equals' });
     assert.equal(leftValue, "={{ $('Settings').first().json.source }}");
     assert.equal(rightValue, 'mcp');
     // In place of the message, the same text is noted, and the run goes on
@@ -328,4 +329,27 @@ test('the episode is noted inside the loop, before its file is fetched', () => {
     node('Get the subtitle').parameters.url,
     /encodeURIComponent\(\$\('One at a time'\)\.first\(1\)\.json\.path\)/,
   );
+});
+
+// Its first output is the one for MCP only while the check is "equals".
+test('every check for MCP is true only for a call that came through MCP', () => {
+  const checks = workflow.nodes.filter(({ type, name }) => type === 'n8n-nodes-base.if' && name.endsWith('MCP?'));
+  assert.equal(checks.length, 6);
+  for (const { name, parameters } of checks) {
+    assert.deepEqual(
+      parameters.conditions.conditions.map(({ leftValue, rightValue, operator }) => ({
+        leftValue,
+        rightValue,
+        operator,
+      })),
+      [
+        {
+          leftValue: "={{ $('Settings').first().json.source }}",
+          rightValue: 'mcp',
+          operator: { type: 'string', operation: 'equals' },
+        },
+      ],
+      name,
+    );
+  }
 });

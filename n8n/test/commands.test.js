@@ -340,7 +340,8 @@ test('a command from MCP is answered in the response, and one from the relay in 
     ['Asked through MCP?', 'Write the messages'],
     ['Failed for MCP?', 'One at a time'],
   ]) {
-    const [{ leftValue, rightValue }] = node(check).parameters.conditions.conditions;
+    const [{ leftValue, rightValue, operator }] = node(check).parameters.conditions.conditions;
+    assert.deepEqual(operator, { type: 'string', operation: 'equals' });
     assert.equal(leftValue, "={{ $('Settings').first().json.source }}");
     assert.equal(rightValue, 'mcp');
     assert.deepEqual(targets(check, 0), ['Answer the caller']);
@@ -368,4 +369,27 @@ test('the answer to MCP is the list in one piece, or what went wrong', async () 
   });
   assert.deepEqual(await answer({ text: "I couldn't reach Radarr." }), { ok: false, text: "I couldn't reach Radarr." });
   assert.deepEqual(await answer({}), { ok: false, text: '' });
+});
+
+// Its first output is the one for MCP only while the check is "equals".
+test('every check for MCP is true only for a call that came through MCP', () => {
+  const checks = workflow.nodes.filter(({ type, name }) => type === 'n8n-nodes-base.if' && name.endsWith('MCP?'));
+  assert.equal(checks.length, 2);
+  for (const { name, parameters } of checks) {
+    assert.deepEqual(
+      parameters.conditions.conditions.map(({ leftValue, rightValue, operator }) => ({
+        leftValue,
+        rightValue,
+        operator,
+      })),
+      [
+        {
+          leftValue: "={{ $('Settings').first().json.source }}",
+          rightValue: 'mcp',
+          operator: { type: 'string', operation: 'equals' },
+        },
+      ],
+      name,
+    );
+  }
 });

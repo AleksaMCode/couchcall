@@ -171,11 +171,35 @@ test('every way to Telegram passes a check that turns a request of MCP away', ()
     );
     assert.deepEqual(leading, [`${check}:1`], sender);
 
-    const [{ leftValue, rightValue }] = node(check).parameters.conditions.conditions;
+    const [{ leftValue, rightValue, operator }] = node(check).parameters.conditions.conditions;
+    assert.deepEqual(operator, { type: 'string', operation: 'equals' });
     assert.equal(leftValue, "={{ $('Settings').first().json.source }}");
     assert.equal(rightValue, 'mcp');
     assert.deepEqual(targets(check, 0), ['Answer the caller']);
   }
   // The answer is the last step: the look after a while is for the chat only.
   assert.equal(workflow.connections['Answer the caller'], undefined);
+});
+
+// Its first output is the one for MCP only while the check is "equals".
+test('every check for MCP is true only for a call that came through MCP', () => {
+  const checks = workflow.nodes.filter(({ type, name }) => type === 'n8n-nodes-base.if' && name.endsWith('MCP?'));
+  assert.equal(checks.length, 3);
+  for (const { name, parameters } of checks) {
+    assert.deepEqual(
+      parameters.conditions.conditions.map(({ leftValue, rightValue, operator }) => ({
+        leftValue,
+        rightValue,
+        operator,
+      })),
+      [
+        {
+          leftValue: "={{ $('Settings').first().json.source }}",
+          rightValue: 'mcp',
+          operator: { type: 'string', operation: 'equals' },
+        },
+      ],
+      name,
+    );
+  }
 });
