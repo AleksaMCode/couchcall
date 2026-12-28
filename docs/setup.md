@@ -718,7 +718,7 @@ The bot in Telegram is one way in. The MCP server (`mcp/`) is a second one: it l
 | `transcribe` | Has subtitles made from the sound of a video | `/transcribe` |
 | `job_status` | Says how far the work on subtitles is that these tools started | |
 
-The server is one more service in the stack. It listens on the local network only, and a client must send a token with every call.
+The server is one more service in the stack. Its port is open on every address of the server, like the ports of the web UIs, so your router and firewall must keep it on the local network. A client must send a token with every call.
 
 1. In `.env`, add the line `COMPOSE_PROFILES=mcp`, or `COMPOSE_PROFILES=transcriber,mcp` if you run the transcriber, and set `MCP_TOKEN` to a long random string:
 
@@ -771,7 +771,8 @@ Things to know:
 - **Only what the MCP server started is a job.** A `/translate` sent in the chat is not listed.
 - **`transcribe` is offered only while `TRANSCRIBE_ENABLED=true`**, as `/transcribe` is in the chat.
 - **The replies are the ones the chat gets.** Some name a command, such as "Send /translate …". The client knows which tool that is.
-- **The token is all that keeps others on your network from the tools.** It is sent in plain text over HTTP, so anyone who can read the traffic of your network can read it. Use the server only on a network you trust, and never open its port to the internet.
+- **The token is all that keeps others on your network from the tools.** It is sent in plain text over HTTP, so anyone who can read the traffic of your network can read it. Use the server only on a network you trust, and never open its port to the internet: do not forward it in your router.
+- **To narrow who can reach the port**, block it in the firewall of the server for everything but your network. Or publish it on one address only: in `compose.yaml`, under `mcp`, write the address the server has on your network in front of the port, as in `192.168.1.10:${MCP_PORT:-8090}:8090`, then run `docker compose up -d mcp`. A server that has a public address of its own needs one of the two.
 - **The Chat tab of the Claude apps cannot reach it.** Connectors added there are called from Anthropic's servers, which cannot see your network.
 - `MCP_PORT` in `.env` changes the port on the server. Use it in the address of step 5.
 
