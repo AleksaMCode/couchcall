@@ -12,6 +12,7 @@ jobs:
   relay:
     name: Relay unit tests
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: relay
@@ -38,6 +39,7 @@ jobs:
   mcp:
     name: MCP server unit tests
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: mcp
@@ -64,6 +66,7 @@ jobs:
   shared:
     name: Shared unit tests
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: shared
@@ -92,6 +95,7 @@ jobs:
   transcriber:
     name: Transcriber unit tests
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: transcriber
@@ -123,6 +127,7 @@ jobs:
   workflow:
     name: Workflow code
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - name: Check and test the workflow's code
@@ -160,6 +165,8 @@ jobs:
   stack:
     name: Compose file and images
     runs-on: ubuntu-26.04
+    # Longer than the others: it builds three images and pulls n8n.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Validate compose.yaml
