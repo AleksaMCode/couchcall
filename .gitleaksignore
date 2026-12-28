@@ -1,0 +1,2 @@
+# The made-up token the tests of the MCP server send.
+1beb5846c2d817445e272e5fce83c545dfb99d76:mcp/internal/server/http_test.go:generic-api-key:15
