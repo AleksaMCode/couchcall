@@ -57,7 +57,7 @@ const (
 // ListInput is what the tools that list the library take.
 type ListInput struct {
 	Show  string `json:"show,omitempty"  jsonschema:"what to list: 'all' (the default) for everything from A to Z, 'latest' for the ones that arrived last, 'count' for only how many there are"`
-	Count int    `json:"count,omitempty" jsonschema:"with show 'latest': how many to list. 10 when left out"`
+	Count *int   `json:"count,omitempty" jsonschema:"with show 'latest': how many to list, 1 or more. 10 when left out"`
 }
 
 // The values of DownloadsInput.Kind.
@@ -201,9 +201,10 @@ func (t *tools) list(name command.Name) mcp.ToolHandlerFor[ListInput, any] {
 		case showCount:
 			cmd.Action = forward.ActionCount
 		case showLatest:
-			cmd.Action, cmd.Count = forward.ActionLatest, in.Count
-			if in.Count == 0 {
-				cmd.Count = defaultLatest
+			cmd.Action, cmd.Count = forward.ActionLatest, defaultLatest
+			// Only a count that was left out gets the default: a 0 is refused.
+			if in.Count != nil {
+				cmd.Count = *in.Count
 			}
 			if cmd.Count < 1 {
 				return nil, nil, errors.New("count must be 1 or more")

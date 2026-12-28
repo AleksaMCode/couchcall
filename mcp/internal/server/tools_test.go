@@ -199,6 +199,7 @@ func TestListToolsRefuseWhatTheyDoNotKnow(t *testing.T) {
 	}{
 		{"list_films", map[string]any{"show": "newest"}, `show is "newest"`},
 		{"list_shows", map[string]any{"show": "latest", "count": -2}, "count must be 1 or more"},
+		{"list_films", map[string]any{"show": "latest", "count": 0}, "count must be 1 or more"},
 		{"list_downloads", map[string]any{"kind": "music"}, `kind is "music"`},
 	} {
 		text, isError := call(t, session, tt.tool, tt.args)
