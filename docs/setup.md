@@ -25,7 +25,7 @@ findmnt /media/rpi5
 **Create the download folders.** The command does nothing if the drive is not mounted.
 
 ```bash
-mountpoint -q /media/rpi5 && mkdir -p /media/rpi5/torrents/movies /media/rpi5/torrents/tv || echo "Drive not mounted: nothing created"
+if mountpoint -q /media/rpi5; then mkdir -p /media/rpi5/torrents/movies /media/rpi5/torrents/tv; else echo "Drive not mounted: nothing created"; fi
 ```
 
 **Make Docker depend on the drive (required).** With this, Docker does not start at boot unless the drive is mounted, so the containers can never come up on the empty folder.
@@ -81,7 +81,7 @@ openssl rand -hex 32
 The remaining values (user IDs, drive path, ports) default to this server's setup. Then start everything:
 
 ```bash
-mountpoint -q /media/rpi5 && docker compose up -d --build || echo "Drive not mounted: stack not started"
+if mountpoint -q /media/rpi5; then docker compose up -d --build; else echo "Drive not mounted: stack not started"; fi
 docker compose ps
 ```
 
@@ -284,7 +284,7 @@ After an update of this repository:
 1. Recreate the containers, so n8n gets the settings the current workflows read (for example `SONARR_URL`):
 
    ```bash
-   mountpoint -q /media/rpi5 && docker compose up -d --build || echo "Drive not mounted: stack not started"
+   if mountpoint -q /media/rpi5; then docker compose up -d --build; else echo "Drive not mounted: stack not started"; fi
    ```
 
 2. Compare the credentials in n8n with the table in step 3 above and create any that is missing, for example `Sonarr API key`.
@@ -692,7 +692,7 @@ Start everything again **before** rebooting. Containers that were stopped by han
 
 ```bash
 sudo systemctl start <media-server>
-mountpoint -q /media/rpi5 && docker compose up -d || echo "Drive not mounted: stack not started"
+if mountpoint -q /media/rpi5; then docker compose up -d; else echo "Drive not mounted: stack not started"; fi
 docker compose ps
 ```
 
@@ -740,7 +740,7 @@ The server is one more service in the stack. Its port is open on every address o
 3. Start the service, and check that it runs. With it, the stack has nine services, or ten with the transcriber.
 
    ```bash
-   mountpoint -q /media/rpi5 && docker compose up -d --build || echo "Drive not mounted: stack not started"
+   if mountpoint -q /media/rpi5; then docker compose up -d --build; else echo "Drive not mounted: stack not started"; fi
    docker compose ps mcp
    ```
 
