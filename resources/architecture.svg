@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1450 920" role="img" aria-labelledby="title desc" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
   <title id="title">Couchcall architecture overview</title>
-  <desc id="desc">Telegram messages reach the relay by long polling. The relay forwards them to n8n, which asks a model on OpenRouter, uses Valkey for locks and notes, and calls Radarr and Sonarr, also to read how far each download is. Those use Prowlarr and qBittorrent to find and download, then import the file into the media library that the media server watches. On command, n8n has the optional transcriber make subtitles from the sound of a video, with a speech-to-text model on OpenRouter. An LLM client on the local network can call the optional MCP server, which posts to webhooks of n8n and gives the answers back to the client. Radarr, Sonarr and Bazarr call n8n webhooks, and n8n replies in the Telegram chat.</desc>
+  <desc id="desc">Telegram messages reach the relay by long polling. The relay forwards them to n8n, which asks a model on OpenRouter, uses Valkey for locks and notes, and calls Radarr and Sonarr, also to read how far each download is. Those use Prowlarr and qBittorrent to find and download, then import the file into the media library that the media server watches. qBittorrent can be put behind Gluetun, an optional VPN client, so that it reaches the torrent peers through a VPN. On command, n8n has the optional transcriber make subtitles from the sound of a video, with a speech-to-text model on OpenRouter. An LLM client on the local network can call the optional MCP server, which posts to webhooks of n8n and gives the answers back to the client. Radarr, Sonarr and Bazarr call n8n webhooks, and n8n replies in the Telegram chat.</desc>
 
   <defs>
     <marker id="a-api" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -170,6 +170,7 @@
   <rect x="1260" y="605" width="160" height="70" rx="12" class="ext"/>
   <text x="1340" y="636" class="name">Torrent peers</text>
   <text x="1340" y="656" class="sub">where the data comes from</text>
+  <text x="1340" y="693" class="lbl mid">through the VPN, when it is on</text>
 
   <rect x="1260" y="182" width="160" height="66" rx="12" class="ext"/>
   <text x="1340" y="211" class="name">LLM client</text>
@@ -230,6 +231,10 @@
   <rect x="1040" y="510" width="150" height="60" rx="12" class="box"/>
   <text x="1115" y="537" class="name">Prowlarr</text>
   <text x="1115" y="555" class="sub">indexer manager</text>
+
+  <!-- The optional VPN that qBittorrent can sit behind -->
+  <rect x="1030" y="583" width="170" height="97" rx="14" class="box" fill-opacity="0" stroke-dasharray="6 4"/>
+  <text x="1115" y="600" class="sub" font-size="10.5">optional VPN · Gluetun</text>
 
   <rect x="1040" y="610" width="150" height="60" rx="12" class="box"/>
   <text x="1115" y="637" class="name">qBittorrent</text>
