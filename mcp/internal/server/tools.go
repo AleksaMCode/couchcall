@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -237,13 +238,23 @@ func (t *tools) downloads(
 		return nil, nil, fmt.Errorf("kind is %q, and must be 'films' or 'shows'", in.Kind)
 	}
 
-	parts := make([]string, 0, len(names))
-	for _, name := range names {
-		text, err := t.ask(ctx, forward.Command{Name: string(name), Action: forward.ActionStatus})
+	// Both are asked at the same time, so the call takes no longer than one
+	// of them: the server waits that long for a call when it is stopped.
+	parts := make([]string, len(names))
+	errs := make([]error, len(names))
+	var wg sync.WaitGroup
+	for i, name := range names {
+		wg.Go(func() {
+			parts[i], errs[i] = t.ask(ctx, forward.Command{Name: string(name), Action: forward.ActionStatus})
+		})
+	}
+	wg.Wait()
+	// One failure fails the call. Both fail the same way when n8n is away,
+	// so the first is the one that is told.
+	for _, err := range errs {
 		if err != nil {
 			return nil, nil, err
 		}
-		parts = append(parts, text)
 	}
 	return textResult(strings.Join(parts, "\n\n")), nil, nil
 }

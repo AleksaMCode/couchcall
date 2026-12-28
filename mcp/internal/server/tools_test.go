@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -33,6 +35,12 @@ type fakeAsker struct {
 	jobsAsked  []string
 	// transcribe says whether the server offers the transcribe tool.
 	transcribe bool
+
+	// mu guards asked: commands can be asked at the same time.
+	mu sync.Mutex
+	// together, when set, holds each command back until as many are asked
+	// as it counts.
+	together *sync.WaitGroup
 }
 
 func (f *fakeAsker) StartJob(_ context.Context, job forward.Job) error {
@@ -61,8 +69,24 @@ func (f *fakeAsker) AskRequest(_ context.Context, req forward.Request) ([]byte, 
 	return []byte(f.requestAnswer), nil
 }
 
-func (f *fakeAsker) AskCommand(_ context.Context, cmd forward.Command) ([]byte, error) {
+func (f *fakeAsker) AskCommand(ctx context.Context, cmd forward.Command) ([]byte, error) {
+	f.mu.Lock()
 	f.asked = append(f.asked, cmd)
+	f.mu.Unlock()
+	// Two commands asked at the same time are both here before either is
+	// answered. One asked after the other never gets its answer.
+	if f.together != nil {
+		f.together.Done()
+		done := make(chan struct{})
+		go func() { f.together.Wait(); close(done) }()
+		select {
+		case <-done:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(2 * time.Second):
+			return nil, errors.New("the other command was not asked at the same time")
+		}
+	}
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -250,11 +274,31 @@ func TestListDownloadsAsksForFilmsAndShows(t *testing.T) {
 		if len(asker.asked) != len(tt.asked) {
 			t.Fatalf("list_downloads %v asked %+v, want %+v", tt.args, asker.asked, tt.asked)
 		}
+		// The two are asked at the same time, so in any order.
+		slices.SortFunc(asker.asked, func(a, b forward.Command) int { return strings.Compare(a.Name, b.Name) })
 		for i, want := range tt.asked {
 			if asker.asked[i] != want {
 				t.Errorf("list_downloads %v asked %+v, want %+v", tt.args, asker.asked, tt.asked)
 			}
 		}
+	}
+}
+
+func TestTheDownloadsOfBothKindsAreAskedForAtTheSameTime(t *testing.T) {
+	t.Parallel()
+	together := &sync.WaitGroup{}
+	together.Add(2)
+	asker := &fakeAsker{together: together, answers: map[string]string{
+		"films status": `{"ok":true,"title":"Film downloads: 0","empty":"No film is being downloaded right now.","lines":[]}`,
+		"tv status":    `{"ok":true,"title":"TV downloads: 0","empty":"No TV show is being downloaded right now.","lines":[]}`,
+	}}
+	session, _ := connect(t, asker)
+
+	// Films stay first, whichever is answered first.
+	text, isError := call(t, session, "list_downloads", nil)
+	want := "No film is being downloaded right now.\n\nNo TV show is being downloaded right now."
+	if isError || text != want {
+		t.Errorf("list_downloads = (%q, error %v), want %q", text, isError, want)
 	}
 }
 
@@ -272,9 +316,10 @@ func TestAToolSaysWhatTheWorkflowCouldNotDo(t *testing.T) {
 			t.Errorf("%s = (%q, error %v), want the reason as an error", tool, text, isError)
 		}
 	}
-	// The films failed, so the shows were not asked for.
-	if len(asker.asked) != 2 {
-		t.Errorf("asked %+v, want two commands", asker.asked)
+	// The shows are asked for at the same time as the films, and what went
+	// wrong with the films is still what the client is told.
+	if len(asker.asked) != 3 {
+		t.Errorf("asked %+v, want three commands", asker.asked)
 	}
 	if !strings.Contains(logs.String(), "the workflow could not answer") {
 		t.Errorf("log does not say that the workflow could not answer: %s", logs)
