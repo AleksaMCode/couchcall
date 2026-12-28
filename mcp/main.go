@@ -27,6 +27,10 @@ const askTimeout = 3 * time.Minute
 // Starting a job and reading the jobs are both answered quickly.
 const jobTimeout = 30 * time.Second
 
+// A call is a small JSON body. One that takes longer than this to arrive is
+// cut off, so nobody can hold a connection open with half a request.
+const readTimeout = 30 * time.Second
+
 func main() {
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
@@ -44,6 +48,18 @@ func main() {
 		os.Exit(1)
 	}
 	log.Info("mcp server stopped")
+}
+
+// newHTTPServer returns the HTTP server. The whole request, its body
+// included, must arrive within read. The answer has no deadline: n8n may take
+// minutes over it.
+func newHTTPServer(addr string, handler http.Handler, read time.Duration) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: min(read, 10*time.Second),
+		ReadTimeout:       read,
+	}
 }
 
 // run serves until ctx is done, then lets the calls at work finish.
@@ -77,11 +93,7 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		Transcribe: cfg.TranscribeEnabled,
 		Log:        log,
 	})
-	srv := &http.Server{
-		Addr:              cfg.ListenAddr,
-		Handler:           server.Handler(mcpServer, cfg.Token),
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	srv := newHTTPServer(cfg.ListenAddr, server.Handler(mcpServer, cfg.Token), readTimeout)
 
 	failed := make(chan error, 1)
 	go func() { failed <- srv.ListenAndServe() }()

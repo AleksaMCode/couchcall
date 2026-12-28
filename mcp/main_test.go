@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -87,5 +88,80 @@ func TestRunReportsAnAddressItCannotListenOn(t *testing.T) {
 	err = run(t.Context(), testConfig(taken.Addr().String()), slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
 	if err == nil || !strings.Contains(err.Error(), "listen") {
 		t.Errorf("err = %v, want one about listening", err)
+	}
+}
+
+// serve runs newHTTPServer with handler on a free address until the test ends.
+func serve(t *testing.T, handler http.Handler, read time.Duration) string {
+	t.Helper()
+	var lc net.ListenConfig
+	l, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := newHTTPServer(l.Addr().String(), handler, read)
+	go func() { _ = srv.Serve(l) }()
+	t.Cleanup(func() { _ = srv.Close() })
+	return l.Addr().String()
+}
+
+func TestARequestWhoseBodyDoesNotArriveIsCutOff(t *testing.T) {
+	t.Parallel()
+	for name, handler := range map[string]http.HandlerFunc{
+		// Without the token the call is refused before its body is read.
+		"refused": func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) },
+		"read": func(w http.ResponseWriter, r *http.Request) {
+			if _, err := io.ReadAll(r.Body); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+			}
+		},
+	} {
+		addr := serve(t, handler, 200*time.Millisecond)
+		var d net.Dialer
+		conn, err := d.DialContext(t.Context(), "tcp", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		// Ten bytes are announced and one is sent.
+		request := "POST /mcp HTTP/1.1\r\nHost: " + addr + "\r\nContent-Length: 10\r\n\r\n{"
+		if _, err := conn.Write([]byte(request)); err != nil {
+			t.Fatal(err)
+		}
+
+		// The server ends the connection by itself, long before this deadline.
+		_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+		start := time.Now()
+		if _, err := io.ReadAll(conn); err != nil {
+			t.Errorf("%s: the connection was still open after %v: %v", name, time.Since(start), err)
+		}
+	}
+}
+
+func TestAnAnswerMayTakeLongerThanTheRequestMayTakeToArrive(t *testing.T) {
+	t.Parallel()
+	read := 100 * time.Millisecond
+	addr := serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		// n8n takes its time.
+		select {
+		case <-time.After(5 * read):
+			_, _ = io.WriteString(w, "done")
+		case <-r.Context().Done():
+		}
+	}), read)
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://"+addr+"/mcp", strings.NewReader(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("the call failed: %v", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK || string(body) != "done" {
+		t.Errorf("answer = %d %q, want 200 \"done\"", resp.StatusCode, body)
 	}
 }
