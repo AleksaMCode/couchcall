@@ -4,7 +4,6 @@
 *
 !relay/
 !shared/
-# Also not one that lies inside a module. The last rule that matches decides.
 **/.env
 **/.env.*
 
