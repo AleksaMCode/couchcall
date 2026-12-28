@@ -289,8 +289,9 @@ test('each command is answered by its own branch, and a failed call names the ap
     assert.equal(rule.conditions.conditions[0].rightValue, command);
     assert.deepEqual(targets('What was asked?', output), [first]);
     assert.deepEqual(targets(first, 1), [`Reply: ${app} failed`]);
-    assert.deepEqual(targets(`Reply: ${app} failed`, 0), ['One at a time']);
+    assert.deepEqual(targets(`Reply: ${app} failed`, 0), ['Failed for MCP?']);
   });
+  assert.deepEqual(targets('Failed for MCP?', 1), ['One at a time']);
 });
 
 test('each command and action is matched by its own rule only', () => {
@@ -316,10 +317,79 @@ test('each command and action is matched by its own rule only', () => {
   }
 });
 
-test('the answer goes only to the chat that asked', () => {
-  const senders = workflow.nodes.filter(({ type }) => type === 'n8n-nodes-base.telegram');
+// The MCP server has no chat. What it asks is answered in the response of its
+// own webhook, and nothing of it reaches Telegram.
+test('a command from MCP is answered in the response, and one from the relay in the chat', () => {
+  assert.equal(node('Command from relay').parameters.responseMode, 'onReceived');
+  // The response is what the last step gives. A step that answers a webhook
+  // by itself must not be used: with one in the workflow, n8n refuses the
+  // calls of the relay, whose webhook answers at once.
+  assert.equal(node('Command from MCP').parameters.responseMode, 'lastNode');
   assert.deepEqual(
-    senders.map(({ parameters }) => parameters.chatId),
-    ["={{ $('Settings').first().json.chat_id }}"],
+    workflow.nodes.filter(({ type }) => type === 'n8n-nodes-base.respondToWebhook'),
+    [],
   );
+  assert.equal(node('Command from MCP').parameters.path, 'couchcall-commands-mcp');
+  assert.deepEqual(node('Command from MCP').credentials, node('Command from relay').credentials);
+  assert.deepEqual(targets('Command from MCP', 0), ['Settings']);
+
+  for (const list of ['List the films', 'List the shows', 'List the active downloads']) {
+    assert.deepEqual(targets(list, 0), ['Asked through MCP?']);
+  }
+  for (const [check, chat] of [
+    ['Asked through MCP?', 'Write the messages'],
+    ['Failed for MCP?', 'One at a time'],
+  ]) {
+    const [{ leftValue, rightValue, operator }] = node(check).parameters.conditions.conditions;
+    assert.deepEqual(operator, { type: 'string', operation: 'equals' });
+    assert.equal(leftValue, "={{ $('Settings').first().json.source }}");
+    assert.equal(rightValue, 'mcp');
+    assert.deepEqual(targets(check, 0), ['Answer the caller']);
+    assert.deepEqual(targets(check, 1), [chat]);
+  }
+  // The answer is the last step of its path.
+  assert.equal(workflow.connections['Answer the caller'], undefined);
+});
+
+test('Settings tells a command from MCP by the webhook it came through', () => {
+  const { value } = node('Settings').parameters.assignments.assignments.find(({ name }) => name === 'source');
+  const read = new Function('$', `return (${value.replace(/^=\{\{|\}\}$/g, '')});`);
+  const through = (isExecuted) => read((name) => (name === 'Command from MCP' ? { isExecuted } : {}));
+  assert.equal(through(true), 'mcp');
+  assert.equal(through(false), 'chat');
+});
+
+test('the answer to MCP is the list in one piece, or what went wrong', async () => {
+  const answer = (json) => run('answer-the-caller.js', { input: [json] });
+  assert.deepEqual(await answer({ title: 'Films in the library: 1', empty: 'None.', lines: ['Metropolis (1927)'] }), {
+    ok: true,
+    title: 'Films in the library: 1',
+    empty: 'None.',
+    lines: ['Metropolis (1927)'],
+  });
+  assert.deepEqual(await answer({ text: "I couldn't reach Radarr." }), { ok: false, text: "I couldn't reach Radarr." });
+  assert.deepEqual(await answer({}), { ok: false, text: '' });
+});
+
+// Its first output is the one for MCP only while the check is "equals".
+test('every check for MCP is true only for a call that came through MCP', () => {
+  const checks = workflow.nodes.filter(({ type, name }) => type === 'n8n-nodes-base.if' && name.endsWith('MCP?'));
+  assert.equal(checks.length, 2);
+  for (const { name, parameters } of checks) {
+    assert.deepEqual(
+      parameters.conditions.conditions.map(({ leftValue, rightValue, operator }) => ({
+        leftValue,
+        rightValue,
+        operator,
+      })),
+      [
+        {
+          leftValue: "={{ $('Settings').first().json.source }}",
+          rightValue: 'mcp',
+          operator: { type: 'string', operation: 'equals' },
+        },
+      ],
+      name,
+    );
+  }
 });

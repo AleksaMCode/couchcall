@@ -12,6 +12,7 @@ jobs:
   relay:
     name: Relay unit tests
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: relay
@@ -35,9 +36,66 @@ jobs:
           disable_search: true
           fail_ci_if_error: true
 
+  mcp:
+    name: MCP server unit tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: mcp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: mcp/go.mod
+          cache-dependency-path: mcp/go.sum
+      - name: Test
+        id: test
+        run: go test -race -covermode=atomic -coverprofile=coverage.txt ./...
+
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: mcp/coverage.txt
+          flags: mcp
+          disable_search: true
+          fail_ci_if_error: true
+
+  shared:
+    name: Shared unit tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: shared
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: shared/go.mod
+          # The shared module uses the standard library only, so it has no
+          # go.sum to name here.
+          cache-dependency-path: shared/go.mod
+      - name: Test
+        id: test
+        run: go test -race -covermode=atomic -coverprofile=coverage.txt ./...
+
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: shared/coverage.txt
+          flags: shared
+          disable_search: true
+          fail_ci_if_error: true
+
   transcriber:
     name: Transcriber unit tests
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: transcriber
@@ -69,6 +127,7 @@ jobs:
   workflow:
     name: Workflow code
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - name: Check and test the workflow's code
@@ -106,6 +165,8 @@ jobs:
   stack:
     name: Compose file and images
     runs-on: ubuntu-26.04
+    # Longer than the others: it builds three images and pulls n8n.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Validate compose.yaml
@@ -122,8 +183,17 @@ jobs:
           N8N_WEBHOOK_SECRET: placeholder
           N8N_ENCRYPTION_KEY: placeholder
         run: docker compose --env-file .env.example --profile transcriber config --quiet
+      - name: Validate compose.yaml with the MCP server
+        env:
+          TELEGRAM_TOKEN: placeholder
+          N8N_WEBHOOK_SECRET: placeholder
+          N8N_ENCRYPTION_KEY: placeholder
+        run: docker compose --env-file .env.example --profile mcp config --quiet
       - name: Build the relay image
-        run: docker build ./relay
+        # From the root of the repository: the relay uses the shared module.
+        run: docker build -f relay/Dockerfile .
+      - name: Build the MCP server image
+        run: docker build -f mcp/Dockerfile .
       - name: Build the transcriber image
         run: docker build -t couchcall-transcriber:test ./transcriber
       - name: Check that the image has what the transcriber needs

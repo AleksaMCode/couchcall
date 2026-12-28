@@ -14,7 +14,10 @@ services:
   # Long-polls Telegram and forwards each message to n8n. It only makes
   # outbound connections, so it publishes no ports.
   relay:
-    build: ./relay
+    # Built from the root of the repository: the relay uses the shared module.
+    build:
+      context: .
+      dockerfile: relay/Dockerfile
     environment:
       TELEGRAM_TOKEN: ${TELEGRAM_TOKEN:?set TELEGRAM_TOKEN in .env}
       # May be empty at first: the relay then ignores every message and logs
@@ -27,6 +30,42 @@ services:
       # Whether the /transcribe command is on. While it is off, the relay
       # answers the command itself and /help does not list it.
       TRANSCRIBE_ENABLED: ${TRANSCRIBE_ENABLED:-false}
+    depends_on:
+      - n8n
+    restart: unless-stopped
+
+  # Lets an LLM client on the local network do what the bot does in the chat,
+  # over MCP. It asks the n8n workflows itself and never contacts the relay,
+  # and nothing it does is written to a Telegram chat. It is optional and only
+  # starts with the "mcp" profile: add COMPOSE_PROFILES=mcp to .env.
+  mcp:
+    # Built from the root of the repository: it uses the shared module.
+    build:
+      context: .
+      dockerfile: mcp/Dockerfile
+    profiles:
+      - mcp
+    environment:
+      # Must be set for the service to start. It is not marked as required
+      # here, so that a stack without the profile does not need it.
+      MCP_TOKEN: ${MCP_TOKEN:-}
+      # The workflows have a webhook of their own for the MCP server, which
+      # answers in its response.
+      N8N_WEBHOOK_URL: http://n8n:5678/webhook/couchcall-mcp
+      N8N_COMMANDS_WEBHOOK_URL: http://n8n:5678/webhook/couchcall-commands-mcp
+      N8N_SUBTITLE_COMMANDS_WEBHOOK_URL: http://n8n:5678/webhook/couchcall-subtitle-commands-mcp
+      N8N_JOBS_WEBHOOK_URL: http://n8n:5678/webhook/couchcall-jobs-mcp
+      # The tool that makes subtitles from sound needs the transcriber.
+      TRANSCRIBE_ENABLED: ${TRANSCRIBE_ENABLED:-false}
+      N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:?set N8N_WEBHOOK_SECRET in .env}
+    # The only port of the stack that is there for programs and not for a
+    # web UI. A client must send MCP_TOKEN with every call. Open on every
+    # address of the host unless MCP_BIND names one.
+    ports:
+      - ${MCP_BIND:-0.0.0.0}:${MCP_PORT:-8090}:8090
+    # A call at work may finish before the service stops: n8n can take
+    # minutes over one. With none at work it stops at once.
+    stop_grace_period: 6m30s
     depends_on:
       - n8n
     restart: unless-stopped

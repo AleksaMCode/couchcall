@@ -53,6 +53,17 @@ test('a note that cannot be read as a chat counts as no note', async () => {
   );
 });
 
+test('what only MCP asked for is told to no chat, not even the first allowed one', async () => {
+  assert.deepEqual(await address({ who: [['mcp']] }), [{ send: false }]);
+  // The season was asked for through MCP, and nobody asked for the episode.
+  assert.deepEqual(await address({ who: [['mcp'], []] }), [{ send: false }]);
+});
+
+test('a chat that asked for the same thing as MCP is still told', async () => {
+  assert.deepEqual(await address({ who: [['mcp', '555']] }), [{ send: true, chat_id: 555, text: TEXT }]);
+  assert.deepEqual(await address({ who: [['mcp'], ['777']] }), [{ send: true, chat_id: 777, text: TEXT }]);
+});
+
 test('with no chat at all, nothing is sent', async () => {
   for (const allowed of ['', null, 'abc', ' , ']) {
     assert.deepEqual(await address({ allowed }), [{ send: false }]);

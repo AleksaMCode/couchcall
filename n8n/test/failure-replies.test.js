@@ -36,7 +36,7 @@ test('after the request lock is released, the reply names the step that failed',
   );
   assert.deepEqual(targets('Episode read failed?', 0), ['Reply: Sonarr failed']);
   assert.deepEqual(targets('Episode read failed?', 1), ['Reply: add failed']);
-  assert.deepEqual(targets('Reply: stopped by the check', 0), ['Send reply']);
+  assert.deepEqual(targets('Reply: stopped by the check', 0), ['Reply to MCP?']);
   assert.equal(reply('Reply: stopped by the check'), "={{ $('Check the episodes again').first(0).json.reply }}");
 });
 
@@ -55,7 +55,7 @@ test('the reply for a failed episode update names the step and what Sonarr may h
   const text = reply('Reply: episodes not monitored');
   assert.match(text, /could not mark the episodes of .* as monitored/);
   assert.match(text, /may already be monitored in Sonarr/);
-  assert.deepEqual(targets('Reply: episodes not monitored', 0), ['Send reply']);
+  assert.deepEqual(targets('Reply: episodes not monitored', 0), ['Reply to MCP?']);
   assert.match(reply('Reply: add failed'), /could not add/);
 });
 

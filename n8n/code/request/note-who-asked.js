@@ -15,8 +15,12 @@
 // whether a missing subtitle may be translated by AI: "off" when the request
 // declined it, otherwise "on". The latest request for the film, season or
 // episode decides, whichever chat sent it.
+//
+// A request of the MCP server comes from no chat. "mcp" is noted in place of
+// one: the events workflow then knows that the download was asked for, and
+// tells no chat about it that did not ask for it itself.
 // Output: { who_key, who_value, translate_key, translate_value }. who_value is
-// the chat to add to the set.
+// the chat to add to the set, or "mcp".
 
 const settings = $('Settings').first().json;
 const { app } = $('Lock the request').first().json;
@@ -33,4 +37,6 @@ if (app === 'Radarr') {
 const translate_key = who_key.replace(/^couchcall:who:/, 'couchcall:translate:');
 const translate_value = $('Check request').first().json.request.translate === false ? 'off' : 'on';
 
-return [{ json: { who_key, who_value: String(settings.chat_id), translate_key, translate_value } }];
+const who_value = settings.source === 'mcp' ? 'mcp' : String(settings.chat_id);
+
+return [{ json: { who_key, who_value, translate_key, translate_value } }];

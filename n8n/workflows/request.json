@@ -4,7 +4,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## 1. Receive\nThe relay posts each Telegram message here. **Settings** holds every value the rest of the workflow uses; change them in `.env`, not here.\n\nThe same message can arrive twice when the relay retries. It is counted in Valkey and only the first delivery continues.",
+        "content": "## 1. Receive\nThe relay posts each Telegram message here. **Settings** holds every value the rest of the workflow uses; change them in `.env`, not here.\n\nThe same message can arrive twice when the relay retries. It is counted in Valkey and only the first delivery continues.\n\nThe MCP server posts to a webhook of its own. Its request names the title and the rest in fields, so no model is asked, and the answer goes back in the response.",
         "height": 400,
         "width": 1060,
         "color": 7
@@ -84,7 +84,7 @@
     },
     {
       "parameters": {
-        "content": "## Replies\nEvery path that ends with a message for the chat arrives at **Send reply**.",
+        "content": "## Replies\nEvery path that ends with a message for the chat arrives at **Send reply**. For the MCP server the same text is the answer to its call, and nothing is sent to Telegram.",
         "height": 600,
         "width": 8920,
         "color": 5
@@ -233,6 +233,12 @@
               "name": "min_free_gb_show",
               "value": "={{ Number.isFinite(Number($env.MIN_FREE_GB_SHOW)) ? Number($env.MIN_FREE_GB_SHOW) : 60 }}",
               "type": "number"
+            },
+            {
+              "id": "530e924d-0fe6-43bd-8bde-d8d7d6021cdc",
+              "name": "source",
+              "value": "={{ $('Request from MCP').isExecuted ? 'mcp' : 'chat' }}",
+              "type": "string"
             }
           ]
         },
@@ -2002,7 +2008,7 @@
     },
     {
       "parameters": {
-        "content": "## Afterwards\nSend the reply, then wait and look whether anything was found.",
+        "content": "## Afterwards\nSend the reply, then wait and look whether anything was found. A request of the MCP server ends with its answer instead.",
         "height": 500,
         "width": 2260,
         "color": 5
@@ -2359,7 +2365,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Notes which chat asked, before Radarr or Sonarr are told to fetch anything.\n//\n// The events workflow tells the chat when Radarr or Sonarr downloads\n// something. It finds the chat under who_key, which is built from the same\n// catalogue id that Radarr and Sonarr send with their events. The note is\n// written before the film is added or the search is started, so no download\n// can be reported before the note exists.\n//\n// A TV note is kept for what was asked for, not for the whole show: one key\n// for a season, one for a single episode. Two chats that ask for different\n// seasons of a show are then each told about their own. The key holds a set\n// of chats, so a second chat that asks for the same thing is added to it.\n//\n// Next to it, under the same name with \"translate\" in place of \"who\", goes\n// whether a missing subtitle may be translated by AI: \"off\" when the request\n// declined it, otherwise \"on\". The latest request for the film, season or\n// episode decides, whichever chat sent it.\n// Output: { who_key, who_value, translate_key, translate_value }. who_value is\n// the chat to add to the set.\n\nconst settings = $('Settings').first().json;\nconst { app } = $('Lock the request').first().json;\n\nlet who_key;\nif (app === 'Radarr') {\n  who_key = `couchcall:who:movie:${$('Pick the match').first().json.movie.tmdbId}`;\n} else {\n  const request = $('Check request').first().json.request;\n  const show = `couchcall:who:tv:${$('Pick the show').first().json.show.tvdbId}`;\n  who_key = request.episode ? `${show}:s${request.season}:e${request.episode}` : `${show}:s${request.season}`;\n}\n\nconst translate_key = who_key.replace(/^couchcall:who:/, 'couchcall:translate:');\nconst translate_value = $('Check request').first().json.request.translate === false ? 'off' : 'on';\n\nreturn [{ json: { who_key, who_value: String(settings.chat_id), translate_key, translate_value } }];\n"
+        "jsCode": "// Notes which chat asked, before Radarr or Sonarr are told to fetch anything.\n//\n// The events workflow tells the chat when Radarr or Sonarr downloads\n// something. It finds the chat under who_key, which is built from the same\n// catalogue id that Radarr and Sonarr send with their events. The note is\n// written before the film is added or the search is started, so no download\n// can be reported before the note exists.\n//\n// A TV note is kept for what was asked for, not for the whole show: one key\n// for a season, one for a single episode. Two chats that ask for different\n// seasons of a show are then each told about their own. The key holds a set\n// of chats, so a second chat that asks for the same thing is added to it.\n//\n// Next to it, under the same name with \"translate\" in place of \"who\", goes\n// whether a missing subtitle may be translated by AI: \"off\" when the request\n// declined it, otherwise \"on\". The latest request for the film, season or\n// episode decides, whichever chat sent it.\n//\n// A request of the MCP server comes from no chat. \"mcp\" is noted in place of\n// one: the events workflow then knows that the download was asked for, and\n// tells no chat about it that did not ask for it itself.\n// Output: { who_key, who_value, translate_key, translate_value }. who_value is\n// the chat to add to the set, or \"mcp\".\n\nconst settings = $('Settings').first().json;\nconst { app } = $('Lock the request').first().json;\n\nlet who_key;\nif (app === 'Radarr') {\n  who_key = `couchcall:who:movie:${$('Pick the match').first().json.movie.tmdbId}`;\n} else {\n  const request = $('Check request').first().json.request;\n  const show = `couchcall:who:tv:${$('Pick the show').first().json.show.tvdbId}`;\n  who_key = request.episode ? `${show}:s${request.season}:e${request.episode}` : `${show}:s${request.season}`;\n}\n\nconst translate_key = who_key.replace(/^couchcall:who:/, 'couchcall:translate:');\nconst translate_value = $('Check request').first().json.request.translate === false ? 'off' : 'on';\n\nconst who_value = settings.source === 'mcp' ? 'mcp' : String(settings.chat_id);\n\nreturn [{ json: { who_key, who_value, translate_key, translate_value } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -2628,6 +2634,155 @@
       },
       "onError": "continueErrorOutput",
       "executeOnce": true
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "couchcall-mcp",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        640
+      ],
+      "id": "d3ad0a54-7958-4928-a79b-028d41d2ed2d",
+      "name": "Request from MCP",
+      "webhookId": "1f045416-9628-4231-903b-0a7208be4e6e",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallWebhook",
+          "name": "Couchcall webhook secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e4db301c-7d1b-43b3-b363-3d14c4108855",
+              "leftValue": "={{ $('Settings').first().json.source }}",
+              "rightValue": "mcp",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        440,
+        640
+      ],
+      "id": "736c475d-b27d-4c8e-8f2d-6f91dff7a877",
+      "name": "Asked through MCP?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Puts a request of the MCP server into the form of the model's answer.\n//\n// In the chat a model reads the message and says what is asked for. The MCP\n// server is called by a model already, and gets the title, the year and the\n// rest as fields of their own. They are handed to \"Check request\" the way the\n// model's answer is, so the same rules apply to both, and every later step\n// finds the request where it always is.\n// Output: { choices: [{ message: { content } }] }, as OpenRouter answers.\n\nconst fields = $('Request from MCP').first().json.body?.request;\nconst given = fields !== null && typeof fields === 'object' && !Array.isArray(fields) ? fields : {};\nconst or = (value) => value ?? null;\n\nconst answer = {\n  intent: 'download',\n  reason: null,\n  media_type: or(given.media_type),\n  title: or(given.title),\n  year: or(given.year),\n  season: or(given.season),\n  episode: or(given.episode),\n  resolution: or(given.resolution),\n  // The replies are in English, as they are for a message in English.\n  language: 'en',\n  subtitles: or(given.subtitles),\n  translate: or(given.translate),\n};\n\nreturn [{ json: { choices: [{ message: { content: JSON.stringify(answer) } }] } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        640
+      ],
+      "id": "b19eaf44-fc73-441c-95b3-8fd7e6e8cb8d",
+      "name": "Read the fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "225e2d1b-f362-4a87-b3b6-475dfb9ce4c5",
+              "leftValue": "={{ $('Settings').first().json.source }}",
+              "rightValue": "mcp",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        9800,
+        1220
+      ],
+      "id": "7eb5ee99-dcbb-4e96-a292-81c71d6eabb0",
+      "name": "Reply to MCP?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b46fc115-a2b1-45c2-9601-8facb40cade5",
+              "leftValue": "={{ $('Settings').first().json.source }}",
+              "rightValue": "mcp",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        9140,
+        100
+      ],
+      "id": "247916d7-2fc4-451b-a1af-a23fa7c7e896",
+      "name": "Added for MCP?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Writes the answer for the MCP server, which gets it as the response to its\n// call: the webhook answers with what the last step of the run gives.\n//\n// The text is the reply the chat would get. added says whether the film, the\n// season or the episode was added and is being searched for.\n// Nothing follows this step. The look after a while, which tells a chat that\n// nothing was found yet, is for the chat only: the MCP server asks for the\n// downloads when it wants to know.\n// Output: { ok: true, added, text }.\n\nconst text = String($input.first().json.reply ?? '');\n\nreturn [{ json: { ok: true, added: $('Reply: added').isExecuted, text } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10060,
+        1220
+      ],
+      "id": "5c1a8e60-125e-4db4-b0f1-34c3b5e97e8d",
+      "name": "Answer the caller"
     }
   ],
   "connections": {
@@ -2646,7 +2801,7 @@
       "main": [
         [
           {
-            "node": "Count this message",
+            "node": "Asked through MCP?",
             "type": "main",
             "index": 0
           }
@@ -2733,7 +2888,7 @@
         ],
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -2798,7 +2953,7 @@
         ],
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -2845,7 +3000,7 @@
         ],
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -3000,7 +3155,7 @@
         ],
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -3047,7 +3202,7 @@
         ],
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -3202,7 +3357,7 @@
         ],
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -3314,7 +3469,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -3325,7 +3480,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -3336,7 +3491,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -3347,7 +3502,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -3358,7 +3513,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -3369,7 +3524,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -3380,7 +3535,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -3391,7 +3546,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -3402,7 +3557,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -3413,7 +3568,7 @@
       "main": [
         [
           {
-            "node": "Send reply: added",
+            "node": "Added for MCP?",
             "type": "main",
             "index": 0
           }
@@ -3460,7 +3615,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -3543,7 +3698,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -3730,7 +3885,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -3763,7 +3918,7 @@
       "main": [
         [
           {
-            "node": "Send reply",
+            "node": "Reply to MCP?",
             "type": "main",
             "index": 0
           }
@@ -3926,6 +4081,82 @@
         [
           {
             "node": "Reply: Sonarr failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request from MCP": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Asked through MCP?": {
+      "main": [
+        [
+          {
+            "node": "Read the fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Count this message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the fields": {
+      "main": [
+        [
+          {
+            "node": "Check request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply to MCP?": {
+      "main": [
+        [
+          {
+            "node": "Answer the caller",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Added for MCP?": {
+      "main": [
+        [
+          {
+            "node": "Answer the caller",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send reply: added",
             "type": "main",
             "index": 0
           }

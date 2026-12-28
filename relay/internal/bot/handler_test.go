@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/AleksaMCode/couchcall/relay/internal/forward"
+	"github.com/AleksaMCode/couchcall/shared/forward"
 )
 
 type fakeForwarder struct {

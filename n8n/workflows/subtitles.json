@@ -785,7 +785,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Decides which chats get a message about a translation.\n//\n// The request workflow notes, for each film, season or episode, the chats\n// that asked for it. Those chats are told, each once. A title nobody asked\n// the bot for, and a failure before the title is known, go to the first\n// usable chat on the allowlist. With no chat at all, nothing is sent.\n//\n// The message is the text of the step before. The first message of a run\n// comes straight from the lookup of who asked, which carries no text: that\n// one is the text written when the translation was decided.\n//\n// After a translation on command no chat is written to from here. The message\n// goes back to the workflow of the command, with the state that comes with it.\n// Output: one { chat_id, text } for each chat, or nothing. On command, one\n// { state, text }.\n\nconst settings = $('Settings').first().json;\nconst text = $input.first().json.text ?? $('Decide what to do').first().json.text;\n\nif ($('Read the message').isExecuted && $('Read the message').first().json.on_command) {\n  return [{ json: { state: $input.first().json.state ?? null, text } }];\n}\n\nconst number = (value) => (Number.isSafeInteger(Number(value)) && Number(value) !== 0 ? Number(value) : null);\n\n// What \"Who asked?\" read from Valkey: for each key the chats noted under it,\n// or nothing. A failed read stops the workflow there, so a message for one\n// chat never goes to another just because the note could not be read.\nconst asked = $('Who asked?').isExecuted\n  ? [\n      ...new Set(\n        $('Who asked?')\n          .all()\n          .flatMap((item) => (Array.isArray(item.json.who) ? item.json.who : []))\n          .map(number)\n          .filter((chat) => chat !== null),\n      ),\n    ]\n  : [];\n\n// The first entry of the allowlist that is a chat id. An entry that is not\n// one is passed over, so a mistake in the list does not silence the rest.\nconst first = String(settings.allowed_chat_ids ?? '')\n  .split(',')\n  .map((id) => number(id.trim()))\n  .find((chat) => chat !== null);\n\nconst chats = asked.length > 0 ? asked : first === undefined ? [] : [first];\nreturn chats.map((chat_id) => ({ json: { chat_id, text } }));\n"
+        "jsCode": "// Decides which chats get a message about a translation.\n//\n// The request workflow notes, for each film, season or episode, the chats\n// that asked for it. Those chats are told, each once. A title nobody asked\n// the bot for, and a failure before the title is known, go to the first\n// usable chat on the allowlist. With no chat at all, nothing is sent.\n//\n// What the MCP server asked for is noted as \"mcp\", which is no chat. When\n// only it asked, no chat is told.\n//\n// The message is the text of the step before. The first message of a run\n// comes straight from the lookup of who asked, which carries no text: that\n// one is the text written when the translation was decided.\n//\n// After a translation on command no chat is written to from here. The message\n// goes back to the workflow of the command, with the state that comes with it.\n// Output: one { chat_id, text } for each chat, or nothing. On command, one\n// { state, text }.\n\nconst settings = $('Settings').first().json;\nconst text = $input.first().json.text ?? $('Decide what to do').first().json.text;\n\nif ($('Read the message').isExecuted && $('Read the message').first().json.on_command) {\n  return [{ json: { state: $input.first().json.state ?? null, text } }];\n}\n\nconst number = (value) => (Number.isSafeInteger(Number(value)) && Number(value) !== 0 ? Number(value) : null);\n\n// What \"Who asked?\" read from Valkey: for each key the chats noted under it,\n// or nothing. A failed read stops the workflow there, so a message for one\n// chat never goes to another just because the note could not be read.\nconst who = $('Who asked?').isExecuted\n  ? $('Who asked?')\n      .all()\n      .flatMap((item) => (Array.isArray(item.json.who) ? item.json.who : []))\n  : [];\nconst asked = [...new Set(who.map(number).filter((chat) => chat !== null))];\nconst mcp = who.some((value) => String(value) === 'mcp');\n\n// The first entry of the allowlist that is a chat id. An entry that is not\n// one is passed over, so a mistake in the list does not silence the rest.\nconst first = String(settings.allowed_chat_ids ?? '')\n  .split(',')\n  .map((id) => number(id.trim()))\n  .find((chat) => chat !== null);\n\nconst chats = asked.length > 0 ? asked : mcp || first === undefined ? [] : [first];\nreturn chats.map((chat_id) => ({ json: { chat_id, text } }));\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1219,11 +1219,6 @@
       "main": [
         [
           {
-            "node": "Choose the chats",
-            "type": "main",
-            "index": 0
-          },
-          {
             "node": "Translate?",
             "type": "main",
             "index": 0
@@ -1235,12 +1230,23 @@
       "main": [
         [
           {
+            "node": "Choose the chats",
+            "type": "main",
+            "index": 0
+          },
+          {
             "node": "Split into calls",
             "type": "main",
             "index": 0
           }
         ],
-        []
+        [
+          {
+            "node": "Choose the chats",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Split into calls": {

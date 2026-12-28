@@ -5,6 +5,9 @@
 // the bot for, and a failure before the title is known, go to the first
 // usable chat on the allowlist. With no chat at all, nothing is sent.
 //
+// What the MCP server asked for is noted as "mcp", which is no chat. When
+// only it asked, no chat is told.
+//
 // The message is the text of the step before. The first message of a run
 // comes straight from the lookup of who asked, which carries no text: that
 // one is the text written when the translation was decided.
@@ -26,17 +29,13 @@ const number = (value) => (Number.isSafeInteger(Number(value)) && Number(value) 
 // What "Who asked?" read from Valkey: for each key the chats noted under it,
 // or nothing. A failed read stops the workflow there, so a message for one
 // chat never goes to another just because the note could not be read.
-const asked = $('Who asked?').isExecuted
-  ? [
-      ...new Set(
-        $('Who asked?')
-          .all()
-          .flatMap((item) => (Array.isArray(item.json.who) ? item.json.who : []))
-          .map(number)
-          .filter((chat) => chat !== null),
-      ),
-    ]
+const who = $('Who asked?').isExecuted
+  ? $('Who asked?')
+      .all()
+      .flatMap((item) => (Array.isArray(item.json.who) ? item.json.who : []))
   : [];
+const asked = [...new Set(who.map(number).filter((chat) => chat !== null))];
+const mcp = who.some((value) => String(value) === 'mcp');
 
 // The first entry of the allowlist that is a chat id. An entry that is not
 // one is passed over, so a mistake in the list does not silence the rest.
@@ -45,5 +44,5 @@ const first = String(settings.allowed_chat_ids ?? '')
   .map((id) => number(id.trim()))
   .find((chat) => chat !== null);
 
-const chats = asked.length > 0 ? asked : first === undefined ? [] : [first];
+const chats = asked.length > 0 ? asked : mcp || first === undefined ? [] : [first];
 return chats.map((chat_id) => ({ json: { chat_id, text } }));

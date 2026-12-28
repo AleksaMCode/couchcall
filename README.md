@@ -12,10 +12,12 @@
 
 **Couchcall** is a self-hosted Telegram bot that turns a message like "get me Metropolis" into a film or TV episode in your media server's library. It runs on a home server with nothing exposed to the internet.
 
+If you also use an LLM client, an optional [MCP](https://modelcontextprotocol.io/) server lets it do what the bot does, from your own network.
+
 > [!NOTE]
 > See [docs/setup.md](docs/setup.md) for how to set the stack up on the server.
 
-![Architecture overview: how Telegram, the relay, n8n, Radarr, Sonarr, Prowlarr, qBittorrent, Bazarr, the transcriber and the media server talk to each other](./resources/architecture.svg)
+![Architecture overview: how Telegram, the relay, n8n, Radarr, Sonarr, Prowlarr, qBittorrent, Bazarr, the transcriber, the MCP server and the media server talk to each other](./resources/architecture.svg)
 
 > [!TIP]
 > Couchcall never talks to the media server; it only places finished files in your library folders. Any media server that watches those folders and updates its library when files are added, changed or removed will work, for example [Plex](https://www.plex.tv/) or [Jellyfin](https://jellyfin.org/).
@@ -33,6 +35,9 @@
 
 4. Continue with the [setup guide](docs/setup.md#4-qbittorrent) from step 4 to configure each app and test the bot.
 
+> [!TIP]
+> The bot is all you need. The MCP server is an extra that you can add at any time afterwards.
+
 ## How it works
 
 - **relay** (`relay/`): a small Go service that receives your Telegram messages by long polling and forwards them to n8n on the local network. It only makes outbound connections, so no port has to be opened to the internet. It ignores every chat that is not on its allowlist.
@@ -40,6 +45,7 @@
 - **Radarr, Sonarr, Prowlarr, qBittorrent**: find, download and file the film or episode in the library folder your media server watches.
 - **Bazarr**: downloads subtitles for what Radarr and Sonarr hold and saves them next to the video files.
 - **transcriber** (`transcriber/`, optional and off by default): a small Go service for a film or episode that has no subtitles to download. On `/transcribe` it cuts the sound out of the video with [ffmpeg](https://ffmpeg.org/), has a speech-to-text model on OpenRouter write down what is said, and saves the result as a subtitle file next to the video, in the language that is spoken. `/translate` can then translate it.
+- **mcp** (`mcp/`, optional and off by default): a small Go service that offers the bot's abilities to an LLM client as [MCP](https://modelcontextprotocol.io/) tools: list the library and the downloads, ask for a film, a season or an episode, and have subtitles looked for, translated or made from the sound. It is meant for the local network: its port is open on every address of the server, so the router or firewall must keep it there. It checks a token on every call, and asks the same n8n workflows as the relay. The answers go back to the client, and nothing it starts is written to Telegram, unless a chat asked the bot for the same title: that chat is still told. [Step 16 of the setup guide](docs/setup.md#16-use-couchcall-from-an-llm-client-optional) sets it up.
 
 The workflow that handles a message, node by node, as it is laid out in n8n. Click the image to open it at full size.
 

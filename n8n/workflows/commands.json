@@ -4,7 +4,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## 1. The command\nThe relay posts `/films` and `/tv` here once it has checked them: `all`, a number (the latest ones), `count`, or `status`. The answer goes to the chat that asked. Nothing is changed in Radarr or Sonarr.",
+        "content": "## 1. The command\nThe relay posts `/films` and `/tv` here once it has checked them: `all`, a number (the latest ones), `count`, or `status`. The answer goes to the chat that asked. The MCP server posts the same commands to an address of its own, and gets the answer back in the response: what the last step of the run gives. Nothing is changed in Radarr or Sonarr.",
         "height": 920,
         "width": 1000,
         "color": 5
@@ -36,7 +36,7 @@
     },
     {
       "parameters": {
-        "content": "## 3. Send\nA long list is split over several messages, `LIST_PER_MESSAGE` lines each. They are sent one at a time, a second apart, because Telegram limits how fast a bot may write to a chat.",
+        "content": "## 3. Send\nA long list is split over several messages, `LIST_PER_MESSAGE` lines each. They are sent one at a time, a second apart, because Telegram limits how fast a bot may write to a chat. The MCP server gets the list in one piece, and no chat is told.",
         "height": 920,
         "width": 1160,
         "color": 5
@@ -67,6 +67,30 @@
       "id": "48b3536b-15dd-4d15-bf87-7717483765a4",
       "name": "Command from relay",
       "webhookId": "d53355b9-38b9-44a5-b676-3a70aca0424f",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "couchcallWebhook",
+          "name": "Couchcall webhook secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "couchcall-commands-mcp",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        200
+      ],
+      "id": "3b392757-d35e-4adf-8d8d-dbff528abdbf",
+      "name": "Command from MCP",
+      "webhookId": "a9dad4ef-37c9-4c80-94ed-5a0b1535d654",
       "credentials": {
         "httpHeaderAuth": {
           "id": "couchcallWebhook",
@@ -118,6 +142,12 @@
               "id": "d967cf43-f03f-4a24-b578-dfb840ea8013",
               "name": "sonarr_url",
               "value": "={{ $env.SONARR_URL }}",
+              "type": "string"
+            },
+            {
+              "id": "9c6cd1f1-fade-46e6-9119-6386cc3b53cd",
+              "name": "source",
+              "value": "={{ $('Command from MCP').isExecuted ? 'mcp' : 'chat' }}",
               "type": "string"
             }
           ]
@@ -503,6 +533,39 @@
     },
     {
       "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e79d136f-fac2-4752-b02f-fcca1c84cd23",
+              "leftValue": "={{ $('Settings').first().json.source }}",
+              "rightValue": "mcp",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2360,
+        -120
+      ],
+      "id": "2e48aa7e-f5a5-4ea2-b11e-e8e3a5a57f3c",
+      "name": "Asked through MCP?"
+    },
+    {
+      "parameters": {
         "assignments": {
           "assignments": [
             {
@@ -546,6 +609,52 @@
       ],
       "id": "f7095576-4b1d-4f07-94e8-a0ec5bbd607f",
       "name": "Reply: Sonarr failed"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "de41b9db-e3e2-45fd-a975-f34b4454030a",
+              "leftValue": "={{ $('Settings').first().json.source }}",
+              "rightValue": "mcp",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2360,
+        280
+      ],
+      "id": "2237c532-13a3-4601-8c74-42ac7691061c",
+      "name": "Failed for MCP?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Writes the answer for the MCP server, which gets it as the response to its\n// call: the webhook answers with what the last step of the run gives.\n//\n// The list comes in one piece. The split into messages is for Telegram only.\n// Output: { ok: true, title, empty, lines }, or { ok: false, text } when\n// Radarr or Sonarr could not be reached.\n\nconst item = $input.first().json;\nif (!Array.isArray(item.lines)) return [{ json: { ok: false, text: String(item.text ?? '') } }];\n\nreturn [{ json: { ok: true, title: item.title, empty: item.empty, lines: item.lines } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2620,
+        280
+      ],
+      "id": "dec67379-674c-401f-8667-b10153c6b67e",
+      "name": "Answer the caller"
     },
     {
       "parameters": {
@@ -696,7 +805,7 @@
       "main": [
         [
           {
-            "node": "Write the messages",
+            "node": "Asked through MCP?",
             "type": "main",
             "index": 0
           }
@@ -743,7 +852,7 @@
       "main": [
         [
           {
-            "node": "Write the messages",
+            "node": "Asked through MCP?",
             "type": "main",
             "index": 0
           }
@@ -812,7 +921,7 @@
       "main": [
         [
           {
-            "node": "Write the messages",
+            "node": "Asked through MCP?",
             "type": "main",
             "index": 0
           }
@@ -834,7 +943,7 @@
       "main": [
         [
           {
-            "node": "One at a time",
+            "node": "Failed for MCP?",
             "type": "main",
             "index": 0
           }
@@ -845,7 +954,7 @@
       "main": [
         [
           {
-            "node": "One at a time",
+            "node": "Failed for MCP?",
             "type": "main",
             "index": 0
           }
@@ -877,6 +986,53 @@
     },
     "Wait a second": {
       "main": [
+        [
+          {
+            "node": "One at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Command from MCP": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Asked through MCP?": {
+      "main": [
+        [
+          {
+            "node": "Answer the caller",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write the messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Failed for MCP?": {
+      "main": [
+        [
+          {
+            "node": "Answer the caller",
+            "type": "main",
+            "index": 0
+          }
+        ],
         [
           {
             "node": "One at a time",
