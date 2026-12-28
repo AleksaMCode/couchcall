@@ -76,7 +76,7 @@ func TestLoadReportsEveryProblemAtOnce(t *testing.T) {
 	}
 }
 
-func TestLoadRefusesAShortTokenAndAMissingAddress(t *testing.T) {
+func TestLoadRefusesAShortTokenAndAMissingWebhookURL(t *testing.T) {
 	t.Parallel()
 	values := valid()
 	values["MCP_TOKEN"] = "short"
