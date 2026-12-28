@@ -705,7 +705,7 @@ docker compose ps
 
 ## 16. Use Couchcall from an LLM client (optional)
 
-The bot in Telegram is one way in. The MCP server (`mcp/`) is a second one: it lets an LLM client on your network, such as the Code tab of the Claude desktop app, do what the bot does. You ask the client in plain words, and it calls the tools below. The answers go back to the client. Nothing the MCP server starts is written to Telegram.
+The bot in Telegram is one way in. The MCP server (`mcp/`) is a second one: it lets an LLM client on your network, such as the Code tab of the Claude desktop app, do what the bot does. You ask the client in plain words, and it calls the tools below. The answers go back to the client. Nothing the MCP server starts is written to Telegram, unless a chat asked the bot for the same title.
 
 | Tool | What it does | In the chat |
 | --- | --- | --- |
