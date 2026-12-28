@@ -196,3 +196,53 @@ func TestForwardReportsAnAddressItCannotUse(t *testing.T) {
 		t.Errorf("err = %v, want one that says the request could not be built", err)
 	}
 }
+
+func TestAskCommandReturnsTheAnswer(t *testing.T) {
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		body = string(raw)
+		_, _ = io.WriteString(w, `{"ok":true,"lines":["Metropolis (1927)"]}`)
+	}))
+	defer srv.Close()
+
+	answer, err := newClient(srv).AskCommand(context.Background(), Command{Name: "films", Action: ActionAll})
+	if err != nil {
+		t.Fatalf("AskCommand: %v", err)
+	}
+	if want := `{"ok":true,"lines":["Metropolis (1927)"]}`; string(answer) != want {
+		t.Errorf("answer = %s, want %s", answer, want)
+	}
+	if want := `{"chat_id":0,"message_id":0,"command":"films","action":"all","count":0}`; body != want {
+		t.Errorf("payload = %s, want %s", body, want)
+	}
+}
+
+func TestAskCommandReturnsNoAnswerOnFailure(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, "wrong secret")
+	}))
+	defer srv.Close()
+
+	answer, err := newClient(srv).AskCommand(context.Background(), Command{Name: "films", Action: ActionAll})
+	if !errors.Is(err, ErrRejected) || answer != nil {
+		t.Errorf("AskCommand = (%q, %v), want no answer and ErrRejected", answer, err)
+	}
+}
+
+func TestAskCommandReportsAnAnswerThatBreaksOff(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		// Promises more than it sends, so the read fails.
+		w.Header().Set("Content-Length", "100")
+		_, _ = io.WriteString(w, "{")
+	}))
+	defer srv.Close()
+
+	c := newClient(srv)
+	c.Attempts = 1
+	if _, err := c.AskCommand(context.Background(), Command{Name: "films"}); err == nil ||
+		!strings.Contains(err.Error(), "read the answer") {
+		t.Errorf("err = %v, want one that says the answer could not be read", err)
+	}
+}

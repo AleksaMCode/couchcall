@@ -1,0 +1,75 @@
+// The MCP server lets an LLM client do what the bot does in the chat. It is
+// reached over HTTP on the local network, asks the n8n workflows, and gives
+// their answers back to the client. It never contacts the relay, and nothing
+// it does is written to a Telegram chat.
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/AleksaMCode/couchcall/mcp/internal/config"
+	"github.com/AleksaMCode/couchcall/mcp/internal/server"
+	"github.com/AleksaMCode/couchcall/shared/forward"
+)
+
+// A list of a large library takes n8n a while: for the latest shows it asks
+// Sonarr about each show.
+const askTimeout = 2 * time.Minute
+
+func main() {
+	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
+
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		log.Error("invalid configuration", "error", err)
+		os.Exit(1)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if err := run(ctx, cfg, log); err != nil {
+		log.Error("mcp server stopped", "error", err)
+		os.Exit(1)
+	}
+	log.Info("mcp server stopped")
+}
+
+// run serves until ctx is done, then lets the calls at work finish.
+func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+	commands := forward.New(cfg.CommandsWebhookURL, cfg.WebhookSecret)
+	commands.HTTP.Timeout = askTimeout
+	// A client waits for the answer, so a failed call is tried once more
+	// and no longer.
+	commands.Attempts = 2
+
+	srv := &http.Server{
+		Addr:              cfg.ListenAddr,
+		Handler:           server.Handler(server.New(commands, log), cfg.Token),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	failed := make(chan error, 1)
+	go func() { failed <- srv.ListenAndServe() }()
+	log.Info("mcp server listening", "addr", cfg.ListenAddr, "path", server.Path)
+
+	select {
+	case err := <-failed:
+		return err
+	case <-ctx.Done():
+	}
+
+	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdown); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}

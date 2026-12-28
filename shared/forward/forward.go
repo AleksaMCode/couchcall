@@ -53,6 +53,10 @@ type TitleCommand struct {
 	Text string `json:"text"`
 }
 
+// maxAnswer is how much of an answer is read. A list of a large library is
+// well below it.
+const maxAnswer = 8 << 20
+
 // ErrRejected means n8n answered with a client error (wrong secret, unknown
 // webhook path, inactive workflow). Sending the same request again cannot
 // help, so it is not retried.
@@ -87,35 +91,46 @@ func New(url, secret string) *Client {
 
 // Forward posts msg. See send for how failures are handled.
 func (c *Client) Forward(ctx context.Context, msg Message) error {
-	return c.send(ctx, msg)
+	_, err := c.send(ctx, msg)
+	return err
 }
 
 // ForwardCommand posts cmd. See send for how failures are handled.
 func (c *Client) ForwardCommand(ctx context.Context, cmd Command) error {
+	_, err := c.send(ctx, cmd)
+	return err
+}
+
+// AskCommand posts cmd to a webhook that answers in its response, and returns
+// that answer. See send for how failures are handled.
+func (c *Client) AskCommand(ctx context.Context, cmd Command) ([]byte, error) {
 	return c.send(ctx, cmd)
 }
 
 // ForwardTitleCommand posts cmd. See send for how failures are handled.
 func (c *Client) ForwardTitleCommand(ctx context.Context, cmd TitleCommand) error {
-	return c.send(ctx, cmd)
+	_, err := c.send(ctx, cmd)
+	return err
 }
 
-// send posts payload, retrying on network errors and server errors. Every
-// attempt sends an identical body, so the receiver can deduplicate.
-func (c *Client) send(ctx context.Context, payload any) error {
+// send posts payload, retrying on network errors and server errors, and
+// returns what the webhook answered. Every attempt sends an identical body,
+// so the receiver can deduplicate.
+func (c *Client) send(ctx context.Context, payload any) ([]byte, error) {
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return fmt.Errorf("encode payload: %w", err)
+		return nil, fmt.Errorf("encode payload: %w", err)
 	}
 
 	var lastErr error
 	for attempt := 1; attempt <= c.Attempts; attempt++ {
-		lastErr = c.post(ctx, body)
-		if lastErr == nil {
-			return nil
+		answer, err := c.post(ctx, body)
+		if err == nil {
+			return answer, nil
 		}
+		lastErr = err
 		if errors.Is(lastErr, ErrRejected) || ctx.Err() != nil {
-			return lastErr
+			return nil, lastErr
 		}
 		if attempt == c.Attempts {
 			break
@@ -123,34 +138,35 @@ func (c *Client) send(ctx context.Context, payload any) error {
 		select {
 		case <-time.After(c.Backoff(attempt)):
 		case <-ctx.Done():
-			return ctx.Err()
+			return nil, ctx.Err()
 		}
 	}
-	return fmt.Errorf("webhook unreachable after %d attempts: %w", c.Attempts, lastErr)
+	return nil, fmt.Errorf("webhook unreachable after %d attempts: %w", c.Attempts, lastErr)
 }
 
-func (c *Client) post(ctx context.Context, body []byte) error {
+func (c *Client) post(ctx context.Context, body []byte) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL, bytes.NewReader(body))
 	if err != nil {
-		return fmt.Errorf("build request: %w", err)
+		return nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(SecretHeader, c.Secret)
 
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer resp.Body.Close()
-	// Drain the body so the connection can be reused.
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+	// Reading the body to its end also lets the connection be reused.
+	answer, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
 
 	switch {
-	case resp.StatusCode >= 200 && resp.StatusCode < 300:
-		return nil
 	case resp.StatusCode >= 400 && resp.StatusCode < 500:
-		return fmt.Errorf("%w: status %d", ErrRejected, resp.StatusCode)
-	default:
-		return fmt.Errorf("webhook answered status %d", resp.StatusCode)
+		return nil, fmt.Errorf("%w: status %d", ErrRejected, resp.StatusCode)
+	case resp.StatusCode < 200 || resp.StatusCode >= 300:
+		return nil, fmt.Errorf("webhook answered status %d", resp.StatusCode)
+	case err != nil:
+		return nil, fmt.Errorf("read the answer: %w", err)
 	}
+	return answer, nil
 }

@@ -23,6 +23,8 @@ jobs:
         include:
           - module: relay
             sums: relay/go.sum
+          - module: mcp
+            sums: mcp/go.sum
           # The shared module and the transcriber use the standard library
           # only, so they have no go.sum.
           - module: shared
@@ -77,8 +79,8 @@ jobs:
           --redact
           --no-banner
 
-  # Only the relay and transcriber images are scanned, because they are the
-  # images this repo builds. The other services run images published by their
+  # Only the relay, MCP server and transcriber images are scanned, because
+  # they are the images this repo builds. The other services run images published by their
   # own projects.
   trivy:
     name: Trivy (${{ matrix.module }} image)
@@ -88,9 +90,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The relay uses the shared module, so its image is built from the
-          # root of the repository.
+          # The relay and the MCP server use the shared module, so their
+          # images are built from the root of the repository.
           - module: relay
+            context: .
+          - module: mcp
             context: .
           - module: transcriber
             context: ./transcriber
