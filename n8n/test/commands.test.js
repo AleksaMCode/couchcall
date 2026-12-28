@@ -294,6 +294,29 @@ test('each command is answered by its own branch, and a failed call names the ap
   assert.deepEqual(targets('Failed for MCP?', 1), ['One at a time']);
 });
 
+test('each command and action is matched by its own rule only', () => {
+  const { values } = node('What was asked?').parameters.rules;
+  const matched = ($json) =>
+    values
+      .filter(({ conditions }) => {
+        const [{ leftValue, rightValue }] = conditions.conditions;
+        return new Function('$json', `return (${leftValue.replace(/^=\{\{|\}\}$/g, '')});`)($json) === rightValue;
+      })
+      .map(({ outputKey }) => outputKey);
+  for (const [command, action, rule] of [
+    ['films', 'all', 'Films list'],
+    ['films', 'latest', 'Films list'],
+    ['films', 'count', 'Films list'],
+    ['films', 'status', 'Films status'],
+    ['tv', 'all', 'TV list'],
+    ['tv', 'latest', 'TV list'],
+    ['tv', 'count', 'TV list'],
+    ['tv', 'status', 'TV status'],
+  ]) {
+    assert.deepEqual(matched({ command, action }), [rule], `${command} ${action}`);
+  }
+});
+
 // The MCP server has no chat. What it asks is answered in the response of its
 // own webhook, and nothing of it reaches Telegram.
 test('a command from MCP is answered in the response, and one from the relay in the chat', () => {
