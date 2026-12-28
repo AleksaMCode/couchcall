@@ -1,6 +1,7 @@
 package forward
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -318,5 +319,41 @@ func TestAskJobsSendsTheIDAndReturnsTheAnswer(t *testing.T) {
 	}
 	if want := []string{`{"id":"a1b2c3d4"}`, `{"id":""}`}; strings.Join(bodies, " ") != strings.Join(want, " ") {
 		t.Errorf("payloads = %v, want %v", bodies, want)
+	}
+}
+
+func TestAskCommandTakesAnAnswerOfExactlyTheLimit(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(bytes.Repeat([]byte("a"), maxAnswer))
+	}))
+	defer srv.Close()
+
+	answer, err := newClient(srv).AskCommand(context.Background(), Command{Name: "films", Action: ActionAll})
+	if err != nil {
+		t.Fatalf("AskCommand: %v", err)
+	}
+	if len(answer) != maxAnswer {
+		t.Errorf("answer has %d bytes, want %d", len(answer), maxAnswer)
+	}
+}
+
+func TestAskCommandRefusesAnAnswerOverTheLimitAndDoesNotAskAgain(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		_, _ = w.Write(bytes.Repeat([]byte("a"), maxAnswer+1))
+	}))
+	defer srv.Close()
+
+	answer, err := newClient(srv).AskCommand(context.Background(), Command{Name: "films", Action: ActionAll})
+	if !errors.Is(err, ErrTooLarge) {
+		t.Errorf("err = %v, want ErrTooLarge", err)
+	}
+	// Part of an answer must never look like an answer.
+	if answer != nil {
+		t.Errorf("answer has %d bytes, want none", len(answer))
+	}
+	if calls != 1 {
+		t.Errorf("the webhook was called %d times, want 1", calls)
 	}
 }

@@ -127,9 +127,13 @@ type jobsQuery struct {
 	ID string `json:"id"`
 }
 
-// maxAnswer is how much of an answer is read. A list of a large library is
-// well below it.
+// maxAnswer is the longest answer that is taken. A list of a large library
+// is well below it.
 const maxAnswer = 8 << 20
+
+// ErrTooLarge means the answer is longer than maxAnswer. Part of an answer is
+// of no use, and asking again gives the same, so it is not retried.
+var ErrTooLarge = errors.New("the answer of the webhook is too large")
 
 // ErrRejected means n8n answered with a client error (wrong secret, unknown
 // webhook path, inactive workflow). Sending the same request again cannot
@@ -221,7 +225,7 @@ func (c *Client) send(ctx context.Context, payload any) ([]byte, error) {
 			return answer, nil
 		}
 		lastErr = err
-		if errors.Is(lastErr, ErrRejected) || ctx.Err() != nil {
+		if errors.Is(lastErr, ErrRejected) || errors.Is(lastErr, ErrTooLarge) || ctx.Err() != nil {
 			return nil, lastErr
 		}
 		if attempt == c.Attempts {
@@ -249,8 +253,9 @@ func (c *Client) post(ctx context.Context, body []byte) ([]byte, error) {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	// Reading the body to its end also lets the connection be reused.
-	answer, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
+	// Reading the body to its end also lets the connection be reused. One
+	// byte more than is taken shows that the answer is too long.
+	answer, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
 
 	switch {
 	case resp.StatusCode >= 400 && resp.StatusCode < 500:
@@ -259,6 +264,8 @@ func (c *Client) post(ctx context.Context, body []byte) ([]byte, error) {
 		return nil, fmt.Errorf("webhook answered status %d", resp.StatusCode)
 	case err != nil:
 		return nil, fmt.Errorf("read the answer: %w", err)
+	case len(answer) > maxAnswer:
+		return nil, fmt.Errorf("%w: more than %d bytes", ErrTooLarge, maxAnswer)
 	}
 	return answer, nil
 }

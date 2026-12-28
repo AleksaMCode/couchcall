@@ -321,6 +321,9 @@ func (t *tools) ask(ctx context.Context, cmd forward.Command) (string, error) {
 	raw, err := t.commands.AskCommand(ctx, cmd)
 	if err != nil {
 		t.log.Error("could not ask n8n", "command", cmd.Name, "action", cmd.Action, "error", err)
+		if errors.Is(err, forward.ErrTooLarge) {
+			return "", errors.New("the list is too long to give back. Ask for the latest ones or for the count instead")
+		}
 		return "", errUnavailable
 	}
 	var a answer

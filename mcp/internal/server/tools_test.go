@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"testing"
@@ -415,5 +416,18 @@ func TestRequestDownloadHidesWhyN8nCouldNotBeAsked(t *testing.T) {
 		if logs.Len() == 0 {
 			t.Errorf("%s: nothing was logged", name)
 		}
+	}
+}
+
+func TestAListThatIsTooLongSaysSoAndWhatToAskInstead(t *testing.T) {
+	t.Parallel()
+	session, logs := connect(t, &fakeAsker{err: fmt.Errorf("%w: more than 8388608 bytes", forward.ErrTooLarge)})
+
+	text, isError := call(t, session, "list_films", map[string]any{})
+	if !isError || !strings.Contains(text, "the list is too long") || !strings.Contains(text, "latest") {
+		t.Errorf("answer = (%q, error %v), want that the list is too long", text, isError)
+	}
+	if !strings.Contains(logs.String(), "too large") {
+		t.Errorf("the log does not hold the cause: %s", logs)
 	}
 }
