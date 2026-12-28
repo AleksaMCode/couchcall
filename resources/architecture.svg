@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1450 920" role="img" aria-labelledby="title desc" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
   <title id="title">Couchcall architecture overview</title>
-  <desc id="desc">Telegram messages reach the relay by long polling. The relay forwards them to n8n, which asks a model on OpenRouter, uses Valkey for locks and notes, and calls Radarr and Sonarr, also to read how far each download is. Those use Prowlarr and qBittorrent to find and download, then import the file into the media library that the media server watches. On command, n8n has the optional transcriber make subtitles from the sound of a video, with a speech-to-text model on OpenRouter. Radarr, Sonarr and Bazarr call n8n webhooks, and n8n replies in the Telegram chat.</desc>
+  <desc id="desc">Telegram messages reach the relay by long polling. The relay forwards them to n8n, which asks a model on OpenRouter, uses Valkey for locks and notes, and calls Radarr and Sonarr, also to read how far each download is. Those use Prowlarr and qBittorrent to find and download, then import the file into the media library that the media server watches. On command, n8n has the optional transcriber make subtitles from the sound of a video, with a speech-to-text model on OpenRouter. An LLM client on the local network can call the optional MCP server, which posts to webhooks of n8n and gives the answers back to the client. Radarr, Sonarr and Bazarr call n8n webhooks, and n8n replies in the Telegram chat.</desc>
 
   <defs>
     <marker id="a-api" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -83,6 +83,15 @@
   <path d="M1195 430H1207V160H850V110" class="api" marker-end="url(#a-api)"/>
   <text x="862" y="140" class="lbl">speech to text</text>
 
+  <!-- LLM client -> mcp -->
+  <line x1="1260" y1="215" x2="1195" y2="215" class="api" marker-end="url(#a-api)"/>
+  <text x="1340" y="266" class="lbl mid">HTTP on the local network</text>
+  <text x="1340" y="282" class="lbl mid">with a bearer token</text>
+
+  <!-- mcp -> n8n -->
+  <path d="M1030 215H920V240" class="hook" marker-end="url(#a-hook)"/>
+  <text x="975" y="207" class="lbl mid">own webhooks</text>
+
   <!-- n8n -> Valkey -->
   <line x1="940" y1="310" x2="1030" y2="310" class="api" marker-end="url(#a-api)"/>
 
@@ -162,6 +171,10 @@
   <text x="1340" y="636" class="name">Torrent peers</text>
   <text x="1340" y="656" class="sub">where the data comes from</text>
 
+  <rect x="1260" y="182" width="160" height="66" rx="12" class="ext"/>
+  <text x="1340" y="211" class="name">LLM client</text>
+  <text x="1340" y="231" class="sub">optional · speaks MCP</text>
+
   <rect x="30" y="785" width="150" height="66" rx="12" class="ext"/>
   <text x="105" y="814" class="name">Media server</text>
   <text x="105" y="834" class="sub">on the server, not in Docker</text>
@@ -189,7 +202,12 @@
   <rect x="1030" y="270" width="165" height="80" rx="12" class="box"/>
   <text x="1112" y="304" class="name">Valkey</text>
   <text x="1112" y="322" class="sub" font-size="10.5">dedupe · locks · who asked</text>
-  <text x="1112" y="337" class="sub" font-size="10.5">download notes</text>
+  <text x="1112" y="337" class="sub" font-size="10.5">download notes · jobs</text>
+
+  <rect x="1030" y="182" width="165" height="66" rx="12" class="box" stroke-dasharray="6 4"/>
+  <text x="1112" y="207" class="name">mcp</text>
+  <text x="1112" y="224" class="sub" font-size="10.5">optional · Go service</text>
+  <text x="1112" y="238" class="sub" font-size="10.5">tools for an LLM client</text>
 
   <rect x="1030" y="395" width="165" height="72" rx="12" class="box" stroke-dasharray="6 4"/>
   <text x="1112" y="420" class="name">transcriber</text>
