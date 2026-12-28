@@ -2,6 +2,8 @@
 
 `workflows/request.json`, `workflows/events.json`, `workflows/progress.json`, `workflows/commands.json`, `workflows/subtitles.json` and `workflows/subtitle-commands.json` are the workflows that n8n runs. The first handles a message from the chat; the second receives events from Radarr and Sonarr and reports them in the chat; the third runs every minute and writes into the message about a download how far it is; the fourth answers the `/films` and `/tv` commands; the fifth translates a subtitle that Bazarr saved, when none exists in the language wanted; the sixth answers the `/subtitles`, `/translate` and `/transcribe` commands; it runs the fifth to translate, and asks the transcriber service to make subtitles from the sound of a video. They are imported as they are; the [setup guide](../docs/setup.md#10-n8n) has the commands.
 
+The first, the fourth and the sixth also have a webhook for the optional MCP server ([step 16](../docs/setup.md#16-use-couchcall-from-an-llm-client-optional)). A call through it skips the model that reads a message, and is answered in the response or noted in Valkey instead of being written to the chat.
+
 ## Where the code is
 
 n8n stores the JavaScript of a Code node as one long string inside the workflow file, which is hard to read, review and test. So that code is kept in files of its own, and a script copies it into the workflow files.

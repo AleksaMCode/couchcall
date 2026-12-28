@@ -98,7 +98,7 @@ Each web UI's port comes from `.env`. The table shows the defaults; if you chang
 | n8n | `http://<server>:5678` | `N8N_PORT` |
 | Bazarr | `http://<server>:6767` | `BAZARR_PORT` |
 
-The relay and Valkey have no web UI and publish no ports.
+The relay and Valkey have no web UI and publish no ports. The optional MCP server of step 16 has no web UI either; an LLM client reaches it on `MCP_PORT`, 8090 by default.
 
 These settings behave differently when the apps talk to each other inside Docker:
 
@@ -220,6 +220,8 @@ A fourth, `n8n/workflows/commands.json`, answers the `/films` and `/tv` commands
 A fifth, `n8n/workflows/subtitles.json`, translates subtitles with a model. It is optional and is set up in step 14.
 
 A sixth, `n8n/workflows/subtitle-commands.json`, answers the `/subtitles`, `/translate` and `/transcribe` commands. It is optional too, and is set up at the end of step 14, because it needs the fifth.
+
+The optional MCP server of step 16 calls the same workflows, through webhooks of their own.
 
 1. Open n8n and create the owner account. It exists only on this server.
 2. Create an API key at [openrouter.ai](https://openrouter.ai/) and add a little credit. Each request costs a fraction of a cent with the default model.
@@ -700,6 +702,86 @@ Then reboot once and confirm that the drive is mounted and all eight services ar
 findmnt /media/rpi5
 docker compose ps
 ```
+
+## 16. Use Couchcall from an LLM client (optional)
+
+The bot in Telegram is one way in. The MCP server (`mcp/`) is a second one: it lets an LLM client on your network, such as the Code tab of the Claude desktop app, do what the bot does. You ask the client in plain words, and it calls the tools below. The answers go back to the client. Nothing the MCP server starts is written to Telegram.
+
+| Tool | What it does | In the chat |
+| --- | --- | --- |
+| `list_films` | Lists the films in the library, the latest ones, or how many there are | `/films` |
+| `list_shows` | The same for TV shows | `/tv` |
+| `list_downloads` | Lists what is being downloaded now, and how far it is | `/films status`, `/tv status` |
+| `request_download` | Has a film, a season or an episode added and searched for | "get me Metropolis" |
+| `find_subtitles` | Has Bazarr look for the subtitles a title misses | `/subtitles` |
+| `translate_subtitles` | Has the subtitles of a title translated with the model of step 14 | `/translate` |
+| `transcribe` | Has subtitles made from the sound of a video | `/transcribe` |
+| `job_status` | Says how far the work on subtitles is that these tools started | |
+
+The server is one more service in the stack. It listens on the local network only, and a client must send a token with every call.
+
+1. In `.env`, add the line `COMPOSE_PROFILES=mcp`, or `COMPOSE_PROFILES=transcriber,mcp` if you run the transcriber, and set `MCP_TOKEN` to a long random string:
+
+   ```bash
+   openssl rand -hex 32
+   ```
+
+2. Import and publish the workflows again. Each has a webhook of its own for the MCP server, which a workflow imported before does not have yet. Leave out the last two if you did not set them up in step 14; the three tools for subtitles then answer that Couchcall is unavailable.
+
+   ```bash
+   for name in request events commands subtitles subtitle-commands; do
+     docker compose exec n8n n8n import:workflow --input=/workflows/$name.json
+   done
+   for id in couchcallRequest couchcallEvents couchcallCommands couchcallSubtitles couchcallSubtitleCommands; do
+     docker compose exec n8n n8n publish:workflow --id=$id
+   done
+   ```
+
+3. Start the service, and check that it runs. With it, the stack has nine services, or ten with the transcriber.
+
+   ```bash
+   docker compose up -d --build
+   docker compose ps mcp
+   ```
+
+4. Check that it refuses a call without the token, and takes one with it. The first command prints `401`, the second `200`:
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' -X POST http://<server>:8090/mcp
+   curl -s -o /dev/null -w '%{http_code}\n' -X POST http://<server>:8090/mcp \
+     -H "Authorization: Bearer <MCP_TOKEN>" -H "Content-Type: application/json" \
+     -H "Accept: application/json, text/event-stream" \
+     -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+   ```
+
+5. Connect the client. For the Claude desktop app, run this once in a terminal on the computer the app runs on. It needs [Claude Code](https://code.claude.com/docs) installed there:
+
+   ```bash
+   claude mcp add --transport http couchcall http://<server>:8090/mcp --header "Authorization: Bearer <MCP_TOKEN>"
+   ```
+
+   Add `--scope user` to have the server in every project, not only in the folder you ran the command in.
+6. Test it: in a new session in the Code tab, ask "which films do I have?". The client may first ask whether it may use the tool, and then lists the library.
+
+Things to know:
+
+- **Nothing is written to Telegram for what the MCP server starts**: no reply, no "Downloading" message, no message about a translation. Ask the client instead: `list_downloads` shows the downloads and `job_status` the work on subtitles. If a chat asked the bot for the same film or season, that chat is still told.
+- **No model on the server reads the request.** The client is a model already and fills in the title, the year, the season and the rest. The rules of a request are the same as in the chat: a show needs a season, the free space is checked, and the same request is refused for an hour.
+- **Work on subtitles runs as a job.** The tool answers as soon as the work has started, with the id of the job. `job_status` then says how far it is: the percent and the time left for a transcription, the episodes done for the translation of a season, and for the rest only whether it runs or has ended. A job is kept for a day after its last update.
+- **Only what the MCP server started is a job.** A `/translate` sent in the chat is not listed.
+- **`transcribe` is offered only while `TRANSCRIBE_ENABLED=true`**, as `/transcribe` is in the chat.
+- **The replies are the ones the chat gets.** Some name a command, such as "Send /translate …". The client knows which tool that is.
+- **The token is all that keeps others on your network from the tools.** It is sent in plain text over HTTP, so anyone who can read the traffic of your network can read it. Use the server only on a network you trust, and never open its port to the internet.
+- **The Chat tab of the Claude apps cannot reach it.** Connectors added there are called from Anthropic's servers, which cannot see your network.
+- `MCP_PORT` in `.env` changes the port on the server. Use it in the address of step 5.
+
+If something goes wrong:
+
+- **The client says the server failed to connect.** Check the address and the port from the computer the client runs on, with the first command of step 4. `401` there means the server is reached and the token in step 5 is wrong: `claude mcp remove couchcall`, then add it again.
+- **"Couchcall is unavailable right now."** n8n did not answer the MCP server. Do step 2 again, and wait about a minute after publishing. `docker compose logs mcp` names the webhook that failed.
+- **The service does not start.** `docker compose logs mcp` says which setting is wrong. `MCP_TOKEN` must have at least 16 characters.
+- **`transcribe` is missing from the tools.** Set `TRANSCRIBE_ENABLED=true` and run `docker compose up -d mcp`. Then start a new session in the client.
+- **A job stays "running".** Its run in n8n broke off. `job_status` says when the job was last updated; the job is removed a day after that.
 
 ## Everyday commands
 
