@@ -39,10 +39,13 @@ const scan_url =
 // What the last check left behind comes back through the wait.
 const before = $runIndex === 0 ? {} : ($('Wait for the transcription').last().json ?? {});
 const mcp = settings.source === 'mcp';
-// A line counts as shown once Telegram took it, so one that failed is sent
-// again with the next check.
+// A line counts as shown once Telegram took it, or once Valkey saved it for
+// the MCP server, so one that failed is sent again with the next check.
 const written = () => {
-  if (mcp) return true;
+  if (mcp) {
+    const save = $('Save the progress');
+    return save.isExecuted && (save.last()?.json ?? {}).error === undefined;
+  }
   const node = $('Write the progress');
   const result = node.isExecuted ? (node.last()?.json ?? {}) : {};
   return result.result !== undefined || /not modified/i.test(JSON.stringify(result.error ?? ''));

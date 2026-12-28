@@ -147,7 +147,7 @@ test('a season says how many episodes are done before each translation', async (
 });
 
 test('the transcription notes its progress for MCP without a message to rewrite', async () => {
-  const far = async (body, { runIndex = 3, shown = null, asked } = {}) => {
+  const far = async (body, { runIndex = 3, shown = null, asked, saved = { key: 'k', value: 'v' } } = {}) => {
     const [out] = await run('check-the-transcription', {
       input: [{ statusCode: 200, body }],
       runIndex,
@@ -156,6 +156,8 @@ test('the transcription notes its progress for MCP without a message to rewrite'
         'Find the title': [{ ok: true, media: 'movie', name: 'Metropolis (1927)' }],
         'Leave out what is running': [{ media: 'movie', id: 1, series_id: null, text: 'Making subtitles.' }],
         'Wait for the transcription': [{ state: 'wait', misses: 0, shown, asked, edit: asked !== undefined }],
+        // What Valkey answered to the last note: the note itself, or an error.
+        ...(asked === undefined || saved === null ? {} : { 'Save the progress': [saved] }),
       },
     });
     return out;
@@ -168,6 +170,18 @@ test('the transcription notes its progress for MCP without a message to rewrite'
   // The line that was noted is not noted again.
   const same = await far({ state: 'running', percent: 43, seconds_left: 700 }, { asked: '43%, about 12 min left' });
   assert.deepEqual([same.edit, same.shown], [false, '43%, about 12 min left']);
+  // A line Valkey did not save is noted again, also when it is the same one.
+  const line = '43%, about 12 min left';
+  for (const saved of [{ error: 'connect ECONNREFUSED' }, null]) {
+    const again = await far({ state: 'running', percent: 43, seconds_left: 700 }, { asked: line, saved });
+    assert.deepEqual([again.edit, again.shown, again.asked], [true, null, line]);
+  }
+  // The one saved before it stays the one that is shown.
+  const kept = await far(
+    { state: 'running', percent: 50, seconds_left: 600 },
+    { shown: line, asked: '47%, about 11 min left', saved: { error: 'timeout' } },
+  );
+  assert.deepEqual([kept.edit, kept.shown, kept.asked], [true, line, '50%, about 10 min left']);
   // The end is noted by the step after it, so no line is taken away here.
   const done = await far({ state: 'done', language: 'de' }, { shown: '99%' });
   assert.deepEqual([done.state, done.edit, done.saved], ['done', false, true]);
