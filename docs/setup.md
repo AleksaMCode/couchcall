@@ -814,7 +814,7 @@ Gluetun knows many VPN services. [Its list](https://github.com/qdm12/gluetun-wik
    docker compose ps gluetun qbittorrent
    ```
 
-   After about half a minute, `gluetun` should show as healthy: the VPN is then connected.
+   qBittorrent is started only once the VPN is connected, so the command waits for that, usually well under a minute. `gluetun` then shows as healthy.
 
 4. Check that qBittorrent is behind the VPN. The first command prints the address qBittorrent is seen under, the second the address of your server. They must differ:
 
@@ -823,13 +823,14 @@ Gluetun knows many VPN services. [Its list](https://github.com/qdm12/gluetun-wik
    curl -s https://ipinfo.io/ip
    ```
 
-5. Open qBittorrent's web UI at the same address as before, and start a download from Radarr to see that it still arrives.
+5. Open qBittorrent's web UI at the same address as before. Under **Tools > Options > Advanced**, set **Network interface** to `tun0`, save, and restart qBittorrent with `docker compose restart qbittorrent`. qBittorrent then uses the VPN and nothing else, also in the moment after a reboot of the server in which Gluetun has not closed the network yet.
+6. Start a download from Radarr to see that it still arrives.
 
 Nothing changes in Radarr, Sonarr or qBittorrent. Radarr and Sonarr keep reaching the download client at `qbittorrent`: while the VPN is on, that name leads to Gluetun, which qBittorrent sits behind. The web UI stays on `QBT_WEBUI_PORT`.
 
 Things to know:
 
-- **To turn the VPN off**, remove the `COMPOSE_FILE` line from `.env` and run `docker compose up -d --remove-orphans`. The last option removes the Gluetun container, which is no longer part of the stack.
+- **To turn the VPN off**, set **Network interface** in qBittorrent back to **Any interface**, remove the `COMPOSE_FILE` line from `.env` and run `docker compose up -d --remove-orphans`. The last option removes the Gluetun container, which is no longer part of the stack.
 - **The torrent port is not opened on the server while the VPN is on**, and `QBT_TORRENT_PORT` is then only the port qBittorrent listens on behind the VPN. Peers would have to come in through the VPN, and many VPN services do not let them. Downloads still work, because qBittorrent connects to the peers itself. They can be slower for a torrent with few seeders, and you upload less.
 - **Another VPN service** needs its own name in `VPN_SERVICE_PROVIDER` and what its page in Gluetun's list asks for: a username and password for OpenVPN, or `VPN_TYPE=wireguard` with `WIREGUARD_PRIVATE_KEY`, and for some services `WIREGUARD_ADDRESSES` and `WIREGUARD_PRESHARED_KEY`. The name must be written exactly as on that page.
 - **After changing a VPN setting**, run `docker compose up -d`. Compose recreates Gluetun and qBittorrent together.
@@ -838,7 +839,7 @@ Things to know:
 If something goes wrong:
 
 - **Compose stops with "set VPN_SERVICE_PROVIDER in .env".** The `COMPOSE_FILE` line is there, but the name of the VPN service is empty.
-- **`gluetun` keeps restarting, or shows as unhealthy.** `docker compose logs gluetun` says why: a name in `VPN_SERVICE_PROVIDER` it does not know, a login the VPN service refused, or no server in the country you named. qBittorrent reaches nothing until this is solved.
+- **`docker compose up -d` stops with "dependency failed to start: container ... gluetun ... is unhealthy".** The VPN did not connect within about a minute, so qBittorrent was not started, and neither were Radarr and Sonarr, which wait for it. `docker compose logs gluetun` says why: a name in `VPN_SERVICE_PROVIDER` it does not know, a login the VPN service refused, or no server in the country you named. Correct it in `.env` and run the command again.
 - **The two addresses in step 4 are the same.** The VPN file is not read. `docker compose config --services` must list `gluetun`; if it does not, check the `COMPOSE_FILE` line in `.env`.
 - **The web UI does not open, or Radarr reports that the download client is unavailable, after Gluetun restarted by itself.** qBittorrent lost the network it shared with it. Run `docker compose up -d --force-recreate qbittorrent`.
 - **A download stays at "stalled" with the VPN on.** Nobody you can reach has the file; see the point on the torrent port above. Pick another release in **Activity > Queue**.

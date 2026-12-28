@@ -37,6 +37,10 @@ services:
     # not through the server.
     ports:
       - ${QBT_WEBUI_PORT}:${QBT_WEBUI_PORT}
+    # The image has its own check, which fails until the VPN is connected.
+    # This gives it a minute before a failure counts.
+    healthcheck:
+      start_period: 1m
     networks:
       default:
         # Radarr and Sonarr keep reaching qBittorrent under its own name.
@@ -50,7 +54,9 @@ services:
     ports: !reset []
     depends_on:
       gluetun:
-        condition: service_started
+        # Not started before the VPN is connected, so that nothing is sent
+        # while Gluetun has not yet closed the network.
+        condition: service_healthy
         # Recreated with Gluetun, or it would keep a network that is gone.
         restart: true
 
