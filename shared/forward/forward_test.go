@@ -357,3 +357,59 @@ func TestAskCommandRefusesAnAnswerOverTheLimitAndDoesNotAskAgain(t *testing.T) {
 		t.Errorf("the webhook was called %d times, want 1", calls)
 	}
 }
+
+func TestTheCallsThatNeedNoAnswerSucceedOnTheStatusAlone(t *testing.T) {
+	ctx := context.Background()
+	calls := map[string]func(c *Client) error{
+		"Forward":             func(c *Client) error { return c.Forward(ctx, sample) },
+		"ForwardCommand":      func(c *Client) error { return c.ForwardCommand(ctx, Command{Name: "films"}) },
+		"ForwardTitleCommand": func(c *Client) error { return c.ForwardTitleCommand(ctx, TitleCommand{Name: "subtitles"}) },
+		"StartJob":            func(c *Client) error { return c.StartJob(ctx, Job{ID: "a1b2c3d4", Command: "subtitles"}) },
+	}
+	answers := map[string]http.HandlerFunc{
+		// Promises more than it sends, so reading the acknowledgement fails.
+		"cut short": func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Length", "100")
+			_, _ = io.WriteString(w, "{")
+		},
+		"too long": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write(bytes.Repeat([]byte("a"), maxAnswer+1))
+		},
+	}
+	for name, call := range calls {
+		for kind, answer := range answers {
+			posts := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				posts++
+				answer(w, r)
+			}))
+			// The webhook took it: it is not a failure, and not sent again.
+			if err := call(newClient(srv)); err != nil {
+				t.Errorf("%s, acknowledgement %s: %v", name, kind, err)
+			}
+			if posts != 1 {
+				t.Errorf("%s, acknowledgement %s: posted %d times, want 1", name, kind, posts)
+			}
+			srv.Close()
+		}
+	}
+}
+
+func TestTheCallsThatNeedAnAnswerFailWhenItBreaksOff(t *testing.T) {
+	ctx := context.Background()
+	for name, call := range map[string]func(c *Client) ([]byte, error){
+		"AskCommand": func(c *Client) ([]byte, error) { return c.AskCommand(ctx, Command{Name: "films"}) },
+		"AskRequest": func(c *Client) ([]byte, error) { return c.AskRequest(ctx, Request{Title: "Metropolis"}) },
+		"AskJobs":    func(c *Client) ([]byte, error) { return c.AskJobs(ctx, "") },
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Length", "100")
+			_, _ = io.WriteString(w, "{")
+		}))
+		answer, err := call(newClient(srv))
+		if err == nil || answer != nil {
+			t.Errorf("%s = (%q, %v), want no answer and an error", name, answer, err)
+		}
+		srv.Close()
+	}
+}

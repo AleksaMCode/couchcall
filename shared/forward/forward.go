@@ -169,50 +169,53 @@ func New(url, secret string) *Client {
 
 // Forward posts msg. See send for how failures are handled.
 func (c *Client) Forward(ctx context.Context, msg Message) error {
-	_, err := c.send(ctx, msg)
+	_, err := c.send(ctx, msg, false)
 	return err
 }
 
 // ForwardCommand posts cmd. See send for how failures are handled.
 func (c *Client) ForwardCommand(ctx context.Context, cmd Command) error {
-	_, err := c.send(ctx, cmd)
+	_, err := c.send(ctx, cmd, false)
 	return err
 }
 
 // AskCommand posts cmd to a webhook that answers in its response, and returns
 // that answer. See send for how failures are handled.
 func (c *Client) AskCommand(ctx context.Context, cmd Command) ([]byte, error) {
-	return c.send(ctx, cmd)
+	return c.send(ctx, cmd, true)
 }
 
 // AskRequest posts req to a webhook that answers in its response, and
 // returns that answer. See send for how failures are handled.
 func (c *Client) AskRequest(ctx context.Context, req Request) ([]byte, error) {
-	return c.send(ctx, requestBody{Request: req})
+	return c.send(ctx, requestBody{Request: req}, true)
 }
 
 // StartJob posts job. See send for how failures are handled.
 func (c *Client) StartJob(ctx context.Context, job Job) error {
-	_, err := c.send(ctx, jobBody{Command: job.Command, Job: job.ID, Title: job.Title})
+	_, err := c.send(ctx, jobBody{Command: job.Command, Job: job.ID, Title: job.Title}, false)
 	return err
 }
 
 // AskJobs asks a webhook that answers in its response for the job with id,
 // or for all jobs when id is empty, and returns that answer.
 func (c *Client) AskJobs(ctx context.Context, id string) ([]byte, error) {
-	return c.send(ctx, jobsQuery{ID: id})
+	return c.send(ctx, jobsQuery{ID: id}, true)
 }
 
 // ForwardTitleCommand posts cmd. See send for how failures are handled.
 func (c *Client) ForwardTitleCommand(ctx context.Context, cmd TitleCommand) error {
-	_, err := c.send(ctx, cmd)
+	_, err := c.send(ctx, cmd, false)
 	return err
 }
 
-// send posts payload, retrying on network errors and server errors, and
-// returns what the webhook answered. Every attempt sends an identical body,
-// so the receiver can deduplicate.
-func (c *Client) send(ctx context.Context, payload any) ([]byte, error) {
+// send posts payload, retrying on network errors and server errors. Every
+// attempt sends an identical body, so the receiver can deduplicate.
+//
+// With answer it returns what the webhook answered, and an answer that is cut
+// short or too long is a failure. Without it the status alone decides: the
+// webhook has taken the payload, and sending it again would only repeat it.
+func (c *Client) send(ctx context.Context, payload any, answer bool) ([]byte, error) {
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return nil, fmt.Errorf("encode payload: %w", err)
@@ -220,9 +223,9 @@ func (c *Client) send(ctx context.Context, payload any) ([]byte, error) {
 
 	var lastErr error
 	for attempt := 1; attempt <= c.Attempts; attempt++ {
-		answer, err := c.post(ctx, body)
+		got, err := c.post(ctx, body, answer)
 		if err == nil {
-			return answer, nil
+			return got, nil
 		}
 		lastErr = err
 		if errors.Is(lastErr, ErrRejected) || errors.Is(lastErr, ErrTooLarge) || ctx.Err() != nil {
@@ -240,7 +243,7 @@ func (c *Client) send(ctx context.Context, payload any) ([]byte, error) {
 	return nil, fmt.Errorf("webhook unreachable after %d attempts: %w", c.Attempts, lastErr)
 }
 
-func (c *Client) post(ctx context.Context, body []byte) ([]byte, error) {
+func (c *Client) post(ctx context.Context, body []byte, answer bool) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL, bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
@@ -255,17 +258,19 @@ func (c *Client) post(ctx context.Context, body []byte) ([]byte, error) {
 	defer resp.Body.Close()
 	// Reading the body to its end also lets the connection be reused. One
 	// byte more than is taken shows that the answer is too long.
-	answer, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
+	got, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
 
 	switch {
 	case resp.StatusCode >= 400 && resp.StatusCode < 500:
 		return nil, fmt.Errorf("%w: status %d", ErrRejected, resp.StatusCode)
 	case resp.StatusCode < 200 || resp.StatusCode >= 300:
 		return nil, fmt.Errorf("webhook answered status %d", resp.StatusCode)
+	case !answer:
+		return nil, nil
 	case err != nil:
 		return nil, fmt.Errorf("read the answer: %w", err)
-	case len(answer) > maxAnswer:
+	case len(got) > maxAnswer:
 		return nil, fmt.Errorf("%w: more than %d bytes", ErrTooLarge, maxAnswer)
 	}
-	return answer, nil
+	return got, nil
 }
