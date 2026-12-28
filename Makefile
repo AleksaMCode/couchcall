@@ -3,6 +3,7 @@
 RELAY_DIR := relay
 RELAY_BIN := bin/relay
 SHARED_DIR := shared
+MCP_DIR := mcp
 TRANSCRIBER_DIR := transcriber
 
 # The formatter for the workflow's JavaScript. It is fetched by npx when first
@@ -10,29 +11,29 @@ TRANSCRIBER_DIR := transcriber
 # that everyone, and the pipeline, formats the same way.
 PRETTIER := npx --yes prettier@3.10.2
 
-.PHONY: build run test test-relay test-shared test-transcriber test-workflow
-.PHONY: coverage coverage-relay coverage-shared coverage-transcriber coverage-workflow
-.PHONY: fmt fmt-relay fmt-shared fmt-transcriber fmt-workflow fmt-check-workflow
-.PHONY: lint lint-relay lint-shared lint-transcriber
+.PHONY: build run test test-relay test-mcp test-shared test-transcriber test-workflow
+.PHONY: coverage coverage-relay coverage-mcp coverage-shared coverage-transcriber coverage-workflow
+.PHONY: fmt fmt-relay fmt-mcp fmt-shared fmt-transcriber fmt-workflow fmt-check-workflow
+.PHONY: lint lint-relay lint-mcp lint-shared lint-transcriber
 .PHONY: audit workflow up down destroy destroy-all
 
 # --- Everything -------------------------------------------------------------
 
-# Run all tests: the relay's, the shared module's, the transcriber's and the
-# workflow's.
-test: test-relay test-shared test-transcriber test-workflow
+# Run all tests: the relay's, the MCP server's, the shared module's, the
+# transcriber's and the workflow's.
+test: test-relay test-mcp test-shared test-transcriber test-workflow
 
 # Run all tests and report how much of the code they cover.
-coverage: coverage-relay coverage-shared coverage-transcriber coverage-workflow
+coverage: coverage-relay coverage-mcp coverage-shared coverage-transcriber coverage-workflow
 
-# Format all code: the relay's, the shared module's, the transcriber's and
-# the workflow's.
-fmt: fmt-relay fmt-shared fmt-transcriber fmt-workflow
+# Format all code: the relay's, the MCP server's, the shared module's, the
+# transcriber's and the workflow's.
+fmt: fmt-relay fmt-mcp fmt-shared fmt-transcriber fmt-workflow
 
 # Lint the code. The Go modules have a linter; the workflow's
 # JavaScript has a formatter, and `make fmt-check-workflow` reports what is
 # not formatted.
-lint: lint-relay lint-shared lint-transcriber
+lint: lint-relay lint-mcp lint-shared lint-transcriber
 
 # --- Relay (Go) -------------------------------------------------------------
 
@@ -74,8 +75,29 @@ lint-relay:
 # Check the Go modules for known vulnerabilities (govulncheck).
 audit:
 	cd $(RELAY_DIR) && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+	cd $(MCP_DIR) && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 	cd $(SHARED_DIR) && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 	cd $(TRANSCRIBER_DIR) && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+# --- MCP server (Go) --------------------------------------------------------
+
+# Run the MCP server's tests.
+test-mcp:
+	cd $(MCP_DIR) && go test ./...
+
+# Run the MCP server's tests and report how much of its code they cover, as
+# `coverage-relay` does. The details are written to mcp/coverage.txt.
+coverage-mcp:
+	cd $(MCP_DIR) && go test -covermode=atomic -coverprofile=coverage.txt ./...
+	cd $(MCP_DIR) && go tool cover -func=coverage.txt | tail -n 1
+
+# Format the MCP server's code (gofumpt, goimports, golines).
+fmt-mcp:
+	cd $(MCP_DIR) && golangci-lint fmt
+
+# Lint the MCP server's code and report unformatted files.
+lint-mcp:
+	cd $(MCP_DIR) && golangci-lint run ./...
 
 # --- Shared (Go) ------------------------------------------------------------
 
