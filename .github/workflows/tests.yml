@@ -189,6 +189,20 @@ jobs:
           N8N_WEBHOOK_SECRET: placeholder
           N8N_ENCRYPTION_KEY: placeholder
         run: docker compose --env-file .env.example --profile mcp config --quiet
+      - name: Validate compose.yaml with the VPN
+        # compose.vpn.yaml is read on top of compose.yaml, as the line
+        # COMPOSE_FILE in .env would have it.
+        env:
+          TELEGRAM_TOKEN: placeholder
+          N8N_WEBHOOK_SECRET: placeholder
+          N8N_ENCRYPTION_KEY: placeholder
+          VPN_SERVICE_PROVIDER: placeholder
+          COMPOSE_FILE: compose.yaml:compose.vpn.yaml
+        run: |
+          docker compose --env-file .env.example config --quiet
+          # qBittorrent must be left with no port and no network of its own.
+          docker compose --env-file .env.example config --format json |
+            jq -e '.services.qbittorrent | .network_mode == "service:gluetun" and (has("ports") | not) and (has("networks") | not)'
       - name: Build the relay image
         # From the root of the repository: the relay uses the shared module.
         run: docker build -f relay/Dockerfile .

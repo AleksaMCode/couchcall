@@ -784,6 +784,66 @@ If something goes wrong:
 - **`transcribe` is missing from the tools.** Set `TRANSCRIBE_ENABLED=true` and run `docker compose up -d mcp`. Then start a new session in the client.
 - **A job stays "running".** Its run in n8n broke off. `job_status` says when the job was last updated; the job is removed a day after that.
 
+## 17. Send qBittorrent through a VPN (optional)
+
+Without this step, qBittorrent talks to trackers and peers from your own internet address. With it, qBittorrent runs behind [Gluetun](https://github.com/qdm12/gluetun), a VPN client in a container of its own: everything qBittorrent sends leaves through the VPN, and nothing leaves while the VPN is down.
+
+Only qBittorrent goes through the VPN. Radarr, Sonarr, Prowlarr, Bazarr, n8n and the relay keep using your own connection.
+
+It is kept in a second file, `compose.vpn.yaml` (for Docker Compose 2.24 and up), which Compose reads on top of `compose.yaml` once `.env` names it. Without that line in `.env`, the stack runs as before.
+
+Gluetun knows many VPN services. [Its list](https://github.com/qdm12/gluetun-wiki/tree/main/setup/providers) has a page for each, with the name to use and what it needs to log in.
+
+1. Get what your VPN service needs to log in. Its page in Gluetun's list says what that is and where to find it. For OpenVPN it is a username and password, and with many services these are separate from the email and password of your account: look for a section on manual setup or service credentials on the website of the service.
+2. Add the line that turns the VPN on to `.env`, and fill in the VPN settings there. `.env.example` has them, with an explanation of each:
+
+   ```bash
+   COMPOSE_FILE=compose.yaml:compose.vpn.yaml
+   VPN_SERVICE_PROVIDER=<name of the VPN service>
+   VPN_TYPE=openvpn
+   OPENVPN_USER=<username>
+   OPENVPN_PASSWORD=<password>
+   SERVER_COUNTRIES=Netherlands
+   ```
+
+   `SERVER_COUNTRIES` is optional. Leave it empty to let Gluetun pick a server in any country.
+3. Start the stack again. It has one more service, `gluetun`, and qBittorrent is recreated behind it:
+
+   ```bash
+   if mountpoint -q /media/rpi5; then docker compose up -d; else echo "Drive not mounted: stack not started"; fi
+   docker compose ps gluetun qbittorrent
+   ```
+
+   qBittorrent is started only once the VPN is connected, so the command waits for that, usually well under a minute. `gluetun` then shows as healthy.
+
+4. Check that qBittorrent is behind the VPN. The first command prints the address qBittorrent is seen under, the second the address of your server. They must differ:
+
+   ```bash
+   docker compose exec qbittorrent curl -s https://ipinfo.io/ip
+   curl -s https://ipinfo.io/ip
+   ```
+
+5. Open qBittorrent's web UI at the same address as before. Under **Tools > Options > Advanced**, set **Network interface** to `tun0`, save, and restart qBittorrent with `docker compose restart qbittorrent`. qBittorrent then uses the VPN and nothing else, also in the moment after a reboot of the server in which Gluetun has not closed the network yet.
+6. Start a download from Radarr to see that it still arrives.
+
+Nothing changes in Radarr, Sonarr or qBittorrent. Radarr and Sonarr keep reaching the download client at `qbittorrent`: while the VPN is on, that name leads to Gluetun, which qBittorrent sits behind. The web UI stays on `QBT_WEBUI_PORT`.
+
+Things to know:
+
+- **To turn the VPN off**, set **Network interface** in qBittorrent back to **Any interface**, remove the `COMPOSE_FILE` line from `.env` and run `docker compose up -d --remove-orphans`. The last option removes the Gluetun container, which is no longer part of the stack.
+- **The torrent port is not opened on the server while the VPN is on**, and `QBT_TORRENT_PORT` is then only the port qBittorrent listens on behind the VPN. Peers would have to come in through the VPN, and many VPN services do not let them. Downloads still work, because qBittorrent connects to the peers itself. They can be slower for a torrent with few seeders, and you upload less.
+- **Another VPN service** needs its own name in `VPN_SERVICE_PROVIDER` and what its page in Gluetun's list asks for: a username and password for OpenVPN, or `VPN_TYPE=wireguard` with `WIREGUARD_PRIVATE_KEY`, and for some services `WIREGUARD_ADDRESSES` and `WIREGUARD_PRESHARED_KEY`. The name must be written exactly as on that page.
+- **After changing a VPN setting**, run `docker compose up -d`. Compose recreates Gluetun and qBittorrent together.
+- **The version of Gluetun is fixed** in `compose.vpn.yaml`, like the versions of the other apps.
+
+If something goes wrong:
+
+- **Compose stops with "set VPN_SERVICE_PROVIDER in .env".** The `COMPOSE_FILE` line is there, but the name of the VPN service is empty.
+- **`docker compose up -d` stops with "dependency failed to start: container ... gluetun ... is unhealthy".** The VPN did not connect within about a minute, so qBittorrent was not started, and neither were Radarr and Sonarr, which wait for it. `docker compose logs gluetun` says why: a name in `VPN_SERVICE_PROVIDER` it does not know, a login the VPN service refused, or no server in the country you named. Correct it in `.env` and run the command again.
+- **The two addresses in step 4 are the same.** The VPN file is not read. `docker compose config --services` must list `gluetun`; if it does not, check the `COMPOSE_FILE` line in `.env`.
+- **The web UI does not open, or Radarr reports that the download client is unavailable, after Gluetun restarted by itself.** qBittorrent lost the network it shared with it. Run `docker compose up -d --force-recreate qbittorrent`.
+- **A download stays at "stalled" with the VPN on.** Nobody you can reach has the file; see the point on the torrent port above. Pick another release in **Activity > Queue**.
+
 ## Everyday commands
 
 ```bash
