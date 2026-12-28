@@ -413,3 +413,32 @@ func TestTheCallsThatNeedAnAnswerFailWhenItBreaksOff(t *testing.T) {
 		srv.Close()
 	}
 }
+
+func TestARedirectIsNotFollowedSoTheSecretStaysWhereItWasSent(t *testing.T) {
+	var elsewhere atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		elsewhere.Add(1)
+	}))
+	defer other.Close()
+
+	for _, status := range []int{http.StatusMovedPermanently, http.StatusFound, http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
+		var calls atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls.Add(1)
+			http.Redirect(w, r, other.URL, status)
+		}))
+
+		_, err := newClient(srv).AskCommand(context.Background(), Command{Name: "films", Action: ActionAll})
+		if !errors.Is(err, ErrRejected) {
+			t.Errorf("status %d: err = %v, want ErrRejected", status, err)
+		}
+		// Asking again gives the same redirect.
+		if calls.Load() != 1 {
+			t.Errorf("status %d: the webhook was called %d times, want 1", status, calls.Load())
+		}
+		srv.Close()
+	}
+	if elsewhere.Load() != 0 {
+		t.Errorf("the redirect was followed %d times, want never", elsewhere.Load())
+	}
+}

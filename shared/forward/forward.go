@@ -136,8 +136,8 @@ const maxAnswer = 8 << 20
 var ErrTooLarge = errors.New("the answer of the webhook is too large")
 
 // ErrRejected means n8n answered with a client error (wrong secret, unknown
-// webhook path, inactive workflow). Sending the same request again cannot
-// help, so it is not retried.
+// webhook path, inactive workflow) or with a redirect. Sending the same
+// request again cannot help, so it is not retried.
 var ErrRejected = errors.New("webhook rejected the request")
 
 // Client posts messages to one webhook URL.
@@ -157,9 +157,14 @@ type Client struct {
 // waiting 1s, 2s and 4s between them, and ten seconds per request.
 func New(url, secret string) *Client {
 	return &Client{
-		URL:      url,
-		Secret:   secret,
-		HTTP:     &http.Client{Timeout: 10 * time.Second},
+		URL:    url,
+		Secret: secret,
+		HTTP: &http.Client{
+			Timeout: 10 * time.Second,
+			// No redirect is followed: the secret would go along to
+			// wherever it points.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
 		Attempts: 4,
 		Backoff: func(attempt int) time.Duration {
 			return time.Second << (attempt - 1)
@@ -261,7 +266,7 @@ func (c *Client) post(ctx context.Context, body []byte, answer bool) ([]byte, er
 	got, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
 
 	switch {
-	case resp.StatusCode >= 400 && resp.StatusCode < 500:
+	case resp.StatusCode >= 300 && resp.StatusCode < 500:
 		return nil, fmt.Errorf("%w: status %d", ErrRejected, resp.StatusCode)
 	case resp.StatusCode < 200 || resp.StatusCode >= 300:
 		return nil, fmt.Errorf("webhook answered status %d", resp.StatusCode)
