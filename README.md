@@ -17,7 +17,7 @@ If you also use an LLM client, an optional [MCP](https://modelcontextprotocol.io
 > [!NOTE]
 > See [docs/setup.md](docs/setup.md) for how to set the stack up on the server.
 
-![Architecture overview: how Telegram, the relay, n8n, Radarr, Sonarr, Prowlarr, qBittorrent, Bazarr, the transcriber, the MCP server and the media server talk to each other](./resources/architecture.svg)
+![Architecture overview: how Telegram, the relay, n8n, Radarr, Sonarr, Prowlarr, qBittorrent and its optional VPN, Bazarr, the transcriber, the MCP server and the media server talk to each other](./resources/architecture.svg)
 
 > [!TIP]
 > Couchcall never talks to the media server; it only places finished files in your library folders. Any media server that watches those folders and updates its library when files are added, changed or removed will work, for example [Plex](https://www.plex.tv/) or [Jellyfin](https://jellyfin.org/).
@@ -36,13 +36,14 @@ If you also use an LLM client, an optional [MCP](https://modelcontextprotocol.io
 4. Continue with the [setup guide](docs/setup.md#4-qbittorrent) from step 4 to configure each app and test the bot.
 
 > [!TIP]
-> The bot is all you need. The MCP server is an extra that you can add at any time afterwards.
+> The bot is all you need. The MCP server and the VPN for qBittorrent are extras that you can add at any time afterwards.
 
 ## How it works
 
 - **relay** (`relay/`): a small Go service that receives your Telegram messages by long polling and forwards them to n8n on the local network. It only makes outbound connections, so no port has to be opened to the internet. It ignores every chat that is not on its allowlist.
 - **n8n**: runs the workflow that handles each message (`n8n/workflows/`). A model, reached through [OpenRouter](https://openrouter.ai/), works out which film, season or episode the message means, in English or Serbian. The workflow then looks it up in Radarr or Sonarr, adds it, starts the search, and replies in the chat. A second workflow receives events from Radarr and Sonarr and tells the chat when the download starts, when the file has been imported into the library, and when it failed. A third writes into that message how far a download is and reports one that stays stalled. A fourth answers the `/films` and `/tv` commands, which list the library and the active downloads. An optional fifth translates a subtitle with a model when Bazarr finds none in your language, and an optional sixth works on the subtitles of a title on command: it looks for them (`/subtitles`), translates them (`/translate`), or has them made from the sound of the video (`/transcribe`). The workflows' JavaScript is kept in `n8n/code/` and tested; [n8n/README.md](n8n/README.md) explains how.
 - **Radarr, Sonarr, Prowlarr, qBittorrent**: find, download and file the film or episode in the library folder your media server watches.
+- **Gluetun** (optional and off by default): a VPN client that qBittorrent can be put behind, so that its traffic leaves through a VPN service and stops when the VPN is down. It is kept in a second Compose file, `compose.vpn.yaml`, that one line in `.env` turns on. [Step 17 of the setup guide](docs/setup.md#17-send-qbittorrent-through-a-vpn-optional) sets it up.
 - **Bazarr**: downloads subtitles for what Radarr and Sonarr hold and saves them next to the video files.
 - **transcriber** (`transcriber/`, optional and off by default): a small Go service for a film or episode that has no subtitles to download. On `/transcribe` it cuts the sound out of the video with [ffmpeg](https://ffmpeg.org/), has a speech-to-text model on OpenRouter write down what is said, and saves the result as a subtitle file next to the video, in the language that is spoken. `/translate` can then translate it.
 - **mcp** (`mcp/`, optional and off by default): a small Go service that offers the bot's abilities to an LLM client as [MCP](https://modelcontextprotocol.io/) tools: list the library and the downloads, ask for a film, a season or an episode, and have subtitles looked for, translated or made from the sound. It is meant for the local network: its port is open on every address of the server, so the router or firewall must keep it there. It checks a token on every call, and asks the same n8n workflows as the relay. The answers go back to the client, and nothing it starts is written to Telegram, unless a chat asked the bot for the same title: that chat is still told. [Step 16 of the setup guide](docs/setup.md#16-use-couchcall-from-an-llm-client-optional) sets it up.
