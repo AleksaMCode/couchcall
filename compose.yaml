@@ -63,6 +63,9 @@ services:
     # address of the host unless MCP_BIND names one.
     ports:
       - ${MCP_BIND:-0.0.0.0}:${MCP_PORT:-8090}:8090
+    # A call at work may finish before the service stops: n8n can take
+    # minutes over one. With none at work it stops at once.
+    stop_grace_period: 6m30s
     depends_on:
       - n8n
     restart: unless-stopped

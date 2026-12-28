@@ -7,6 +7,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -26,6 +27,11 @@ const askTimeout = 3 * time.Minute
 
 // Starting a job and reading the jobs are both answered quickly.
 const jobTimeout = 30 * time.Second
+
+// How long the calls at work get to finish when the server is told to stop:
+// two tries of the longest call, and the wait between them. compose.yaml
+// gives the container a little longer before it is killed.
+const stopTimeout = 2*askTimeout + 15*time.Second
 
 // A call is a small JSON body. One that takes longer than this to arrive is
 // cut off, so nobody can hold a connection open with half a request.
@@ -95,9 +101,16 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	})
 	srv := newHTTPServer(cfg.ListenAddr, server.Handler(mcpServer, cfg.Token), readTimeout)
 
-	failed := make(chan error, 1)
-	go func() { failed <- srv.ListenAndServe() }()
 	log.Info("mcp server listening", "addr", cfg.ListenAddr, "path", server.Path)
+	return serve(ctx, srv, srv.ListenAndServe, stopTimeout)
+}
+
+// serve runs srv with listen until ctx is done. It then takes no new calls
+// and gives those at work up to wait to finish. With none at work it returns
+// at once.
+func serve(ctx context.Context, srv *http.Server, listen func() error, wait time.Duration) error {
+	failed := make(chan error, 1)
+	go func() { failed <- listen() }()
 
 	select {
 	case err := <-failed:
@@ -105,10 +118,12 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	case <-ctx.Done():
 	}
 
-	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	shutdown, cancel := context.WithTimeout(context.Background(), wait)
 	defer cancel()
 	if err := srv.Shutdown(shutdown); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return err
+		// Cuts off what is still at work.
+		_ = srv.Close()
+		return fmt.Errorf("calls were still at work after %v: %w", wait, err)
 	}
 	return nil
 }

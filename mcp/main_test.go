@@ -91,8 +91,8 @@ func TestRunReportsAnAddressItCannotListenOn(t *testing.T) {
 	}
 }
 
-// serve runs newHTTPServer with handler on a free address until the test ends.
-func serve(t *testing.T, handler http.Handler, read time.Duration) string {
+// listen runs newHTTPServer with handler on a free address until the test ends.
+func listen(t *testing.T, handler http.Handler, read time.Duration) string {
 	t.Helper()
 	var lc net.ListenConfig
 	l, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
@@ -116,7 +116,7 @@ func TestARequestWhoseBodyDoesNotArriveIsCutOff(t *testing.T) {
 			}
 		},
 	} {
-		addr := serve(t, handler, 200*time.Millisecond)
+		addr := listen(t, handler, 200*time.Millisecond)
 		var d net.Dialer
 		conn, err := d.DialContext(t.Context(), "tcp", addr)
 		if err != nil {
@@ -141,7 +141,7 @@ func TestARequestWhoseBodyDoesNotArriveIsCutOff(t *testing.T) {
 func TestAnAnswerMayTakeLongerThanTheRequestMayTakeToArrive(t *testing.T) {
 	t.Parallel()
 	read := 100 * time.Millisecond
-	addr := serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	addr := listen(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.Copy(io.Discard, r.Body)
 		// n8n takes its time.
 		select {
@@ -163,5 +163,87 @@ func TestAnAnswerMayTakeLongerThanTheRequestMayTakeToArrive(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK || string(body) != "done" {
 		t.Errorf("answer = %d %q, want 200 \"done\"", resp.StatusCode, body)
+	}
+}
+
+// stopWhileACallIsAtWork starts a call that takes took, tells the server to
+// stop while it is at work, and returns what the call and serve gave back.
+func stopWhileACallIsAtWork(t *testing.T, took, wait time.Duration) (status int, callErr, serveErr error) {
+	t.Helper()
+	var lc net.ListenConfig
+	l, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	atWork := make(chan struct{})
+	srv := newHTTPServer(l.Addr().String(), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		close(atWork)
+		time.Sleep(took)
+		_, _ = io.WriteString(w, "done")
+	}), time.Second)
+
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	served := make(chan error, 1)
+	go func() { served <- serve(ctx, srv, func() error { return srv.Serve(l) }, wait) }()
+
+	type answer struct {
+		status int
+		err    error
+	}
+	called := make(chan answer, 1)
+	go func() {
+		req, err := http.NewRequestWithContext(
+			t.Context(),
+			http.MethodPost,
+			"http://"+l.Addr().String()+"/mcp",
+			http.NoBody,
+		)
+		if err != nil {
+			called <- answer{err: err}
+			return
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			called <- answer{err: err}
+			return
+		}
+		defer resp.Body.Close()
+		_, err = io.ReadAll(resp.Body)
+		called <- answer{status: resp.StatusCode, err: err}
+	}()
+
+	<-atWork
+	stop()
+	got := <-called
+	return got.status, got.err, <-served
+}
+
+func TestACallAtWorkFinishesBeforeTheServerStops(t *testing.T) {
+	t.Parallel()
+	status, callErr, serveErr := stopWhileACallIsAtWork(t, 300*time.Millisecond, 5*time.Second)
+	if callErr != nil || status != http.StatusOK {
+		t.Errorf("the call = (%d, %v), want 200", status, callErr)
+	}
+	if serveErr != nil {
+		t.Errorf("serve: %v", serveErr)
+	}
+}
+
+func TestACallThatOutlastsTheWaitIsCutOff(t *testing.T) {
+	t.Parallel()
+	_, callErr, serveErr := stopWhileACallIsAtWork(t, 2*time.Second, 50*time.Millisecond)
+	if callErr == nil {
+		t.Error("the call got an answer, want it cut off")
+	}
+	if serveErr == nil || !strings.Contains(serveErr.Error(), "still at work") {
+		t.Errorf("serve = %v, want that calls were still at work", serveErr)
+	}
+}
+
+func TestTheWaitCoversTwoTriesOfTheLongestCall(t *testing.T) {
+	t.Parallel()
+	if stopTimeout < 2*askTimeout+time.Second {
+		t.Errorf("stopTimeout = %v, too short for two tries of %v", stopTimeout, askTimeout)
 	}
 }
