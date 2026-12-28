@@ -831,7 +831,7 @@ Things to know:
 
 - **To turn the VPN off**, remove the `COMPOSE_FILE` line from `.env` and run `docker compose up -d --remove-orphans`. The last option removes the Gluetun container, which is no longer part of the stack.
 - **The torrent port is not opened on the server while the VPN is on**, and `QBT_TORRENT_PORT` is then only the port qBittorrent listens on behind the VPN. Peers would have to come in through the VPN, and many VPN services do not let them. Downloads still work, because qBittorrent connects to the peers itself. They can be slower for a torrent with few seeders, and you upload less.
-- **Another VPN service** needs its own name in `VPN_SERVICE_PROVIDER` and what its page in Gluetun's list asks for: a username and password for OpenVPN, or `VPN_TYPE=wireguard` with `WIREGUARD_PRIVATE_KEY`, and for some services `WIREGUARD_ADDRESSES`. The name must be written exactly as on that page.
+- **Another VPN service** needs its own name in `VPN_SERVICE_PROVIDER` and what its page in Gluetun's list asks for: a username and password for OpenVPN, or `VPN_TYPE=wireguard` with `WIREGUARD_PRIVATE_KEY`, and for some services `WIREGUARD_ADDRESSES` and `WIREGUARD_PRESHARED_KEY`. The name must be written exactly as on that page.
 - **After changing a VPN setting**, run `docker compose up -d`. Compose recreates Gluetun and qBittorrent together.
 - **The version of Gluetun is fixed** in `compose.vpn.yaml`, like the versions of the other apps.
 
