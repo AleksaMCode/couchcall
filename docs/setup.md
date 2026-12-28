@@ -740,7 +740,7 @@ The server is one more service in the stack. Its port is open on every address o
 3. Start the service, and check that it runs. With it, the stack has nine services, or ten with the transcriber.
 
    ```bash
-   docker compose up -d --build
+   mountpoint -q /media/rpi5 && docker compose up -d --build || echo "Drive not mounted: stack not started"
    docker compose ps mcp
    ```
 
