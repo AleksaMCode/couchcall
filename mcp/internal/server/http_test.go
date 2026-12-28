@@ -28,9 +28,9 @@ func (h headers) RoundTrip(r *http.Request) (*http.Response, error) {
 	return h.next.RoundTrip(r)
 }
 
-func newHTTPServer(t *testing.T, asker Asker) *httptest.Server {
+func newHTTPServer(t *testing.T, asker *fakeAsker) *httptest.Server {
 	t.Helper()
-	s := New(asker, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
+	s := New(asker, asker, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
 	srv := httptest.NewServer(Handler(s, testToken))
 	t.Cleanup(srv.Close)
 	return srv

@@ -34,9 +34,14 @@ var errUnavailable = errors.New(
 	"Couchcall is unavailable right now: its workflow in n8n could not be reached. Try again later.",
 )
 
-// Asker asks n8n a command and returns what it answered.
-type Asker interface {
+// CommandAsker asks n8n a command and returns what it answered.
+type CommandAsker interface {
 	AskCommand(ctx context.Context, cmd forward.Command) ([]byte, error)
+}
+
+// RequestAsker asks n8n to download something and returns what it answered.
+type RequestAsker interface {
+	AskRequest(ctx context.Context, req forward.Request) ([]byte, error)
 }
 
 // The values of ListInput.Show.
@@ -63,16 +68,37 @@ type DownloadsInput struct {
 	Kind string `json:"kind,omitempty" jsonschema:"'films' or 'shows' to list only those. Both when left out"`
 }
 
+// The values of RequestInput.Kind.
+const (
+	kindFilm = "film"
+	kindShow = "show"
+)
+
+// RequestInput is what the tool that starts a download takes.
+type RequestInput struct {
+	Kind       string `json:"kind"                 jsonschema:"'film' for a film, 'show' for a season or an episode of a TV show"`
+	Title      string `json:"title"                jsonschema:"the title as it is listed on TMDB or TVDB, without the year, the season or the episode"`
+	Year       *int   `json:"year,omitempty"       jsonschema:"the year of release, to tell titles of the same name apart"`
+	Season     *int   `json:"season,omitempty"     jsonschema:"for a show: the number of the season. A show needs one, and only one season can be requested at a time"`
+	Episode    *int   `json:"episode,omitempty"    jsonschema:"for a show: the number of one episode of the season. The whole season when left out"`
+	Resolution string `json:"resolution,omitempty" jsonschema:"'2160p' for 4K. '1080p' when left out"`
+	Subtitles  *bool  `json:"subtitles,omitempty"  jsonschema:"false when no subtitles are wanted, true when they are asked for. Leave out when nothing was said about them"`
+	Translate  *bool  `json:"translate,omitempty"  jsonschema:"false when a missing subtitle must not be translated by AI, true when that is asked for. Leave out when nothing was said about it"`
+}
+
 // defaultLatest is how many items show 'latest' lists when no count is given.
 const defaultLatest = 10
 
-// New returns the MCP server with its tools. They ask n8n through commands.
-func New(commands Asker, log *slog.Logger) *mcp.Server {
+// New returns the MCP server with its tools. They ask n8n: the tools that
+// list something through commands, and the one that starts a download
+// through requests.
+func New(commands CommandAsker, requests RequestAsker, log *slog.Logger) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: Name, Title: "Couchcall", Version: Version}, &mcp.ServerOptions{
 		Instructions: "Couchcall manages the films and TV shows of a home media server. " +
-			"Use these tools to see what is in the library and what is being downloaded.",
+			"Use these tools to see what is in the library and what is being downloaded, " +
+			"and to have a film, a season or an episode downloaded.",
 	})
-	t := &tools{commands: commands, log: log}
+	t := &tools{commands: commands, requests: requests, log: log}
 
 	closed := false
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &closed}
@@ -96,11 +122,23 @@ func New(commands Asker, log *slog.Logger) *mcp.Server {
 			"each with how far it is and about how long it still takes.",
 		Annotations: readOnly,
 	}, t.downloads)
+	mcp.AddTool(s, &mcp.Tool{
+		Name:  "request_download",
+		Title: "Download a film or show",
+		Description: "Has one film, or one season or one episode of a TV show, added to the library and searched for. " +
+			"The answer says whether it was added, or why not: it is in the library already, was requested " +
+			"a short while ago, was not found, or there is too little free space. " +
+			"The download itself takes a while; list_downloads shows how far it is.",
+		// It adds to the library and changes nothing that is there. A second
+		// request for the same thing is refused for a while.
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: &closed, IdempotentHint: true},
+	}, t.request)
 	return s
 }
 
 type tools struct {
-	commands Asker
+	commands CommandAsker
+	requests RequestAsker
 	log      *slog.Logger
 }
 
@@ -158,6 +196,62 @@ func (t *tools) downloads(
 		parts = append(parts, text)
 	}
 	return textResult(strings.Join(parts, "\n\n")), nil, nil
+}
+
+// request has a film, a season or an episode downloaded. The rules of a
+// request are those of the workflow, which says what it did or why not.
+func (t *tools) request(
+	ctx context.Context,
+	_ *mcp.CallToolRequest,
+	in RequestInput,
+) (*mcp.CallToolResult, any, error) {
+	req := forward.Request{
+		Title:     strings.TrimSpace(in.Title),
+		Year:      in.Year,
+		Season:    in.Season,
+		Episode:   in.Episode,
+		Subtitles: in.Subtitles,
+		Translate: in.Translate,
+	}
+	switch strings.ToLower(strings.TrimSpace(in.Kind)) {
+	case kindFilm:
+		req.MediaType = forward.MediaMovie
+	case kindShow:
+		req.MediaType = forward.MediaTV
+	default:
+		return nil, nil, fmt.Errorf("kind is %q, and must be 'film' or 'show'", in.Kind)
+	}
+	if req.Title == "" {
+		return nil, nil, errors.New("title must not be empty")
+	}
+	switch resolution := strings.ToLower(strings.TrimSpace(in.Resolution)); resolution {
+	case "":
+	case "1080p", "2160p":
+		req.Resolution = &resolution
+	default:
+		return nil, nil, fmt.Errorf("resolution is %q, and must be '1080p' or '2160p'", in.Resolution)
+	}
+
+	raw, err := t.requests.AskRequest(ctx, req)
+	if err != nil {
+		t.log.Error("could not ask n8n", "request", req.Title, "error", err)
+		return nil, nil, errUnavailable
+	}
+	var a requestAnswer
+	if err := json.Unmarshal(raw, &a); err != nil || !a.OK || a.Text == "" {
+		t.log.Error("n8n gave an answer that is not understood", "request", req.Title, "error", err)
+		return nil, nil, errUnavailable
+	}
+	t.log.Info("answered", "request", req.Title, "media_type", req.MediaType, "added", a.Added)
+	return textResult(a.Text), nil, nil
+}
+
+// requestAnswer is what the request workflow answers: what it would tell the
+// chat, and whether something was added.
+type requestAnswer struct {
+	OK    bool   `json:"ok"`
+	Added bool   `json:"added"`
+	Text  string `json:"text"`
 }
 
 // answer is what the commands workflow answers: a list, or what went wrong.

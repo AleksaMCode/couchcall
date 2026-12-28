@@ -53,6 +53,38 @@ type TitleCommand struct {
 	Text string `json:"text"`
 }
 
+// The media types of a Request.
+const (
+	MediaMovie = "movie"
+	MediaTV    = "tv"
+)
+
+// Request is the JSON body sent to the request workflow by a caller that
+// knows what it wants, and does not need a model to read a message for it.
+// The workflow answers in its response. A field that is nil was not stated.
+type Request struct {
+	MediaType string `json:"media_type"`
+	Title     string `json:"title"`
+	Year      *int   `json:"year"`
+	Season    *int   `json:"season"`
+	Episode   *int   `json:"episode"`
+	// Resolution is "1080p" or "2160p".
+	Resolution *string `json:"resolution"`
+	// Subtitles says whether subtitles are wanted, and Translate whether a
+	// missing one may be translated by AI.
+	Subtitles *bool `json:"subtitles"`
+	Translate *bool `json:"translate"`
+}
+
+// requestBody carries a Request the way the request workflow reads it: next
+// to the fields of a chat message, which are empty.
+type requestBody struct {
+	ChatID    int64   `json:"chat_id"`
+	MessageID int     `json:"message_id"`
+	Text      string  `json:"text"`
+	Request   Request `json:"request"`
+}
+
 // maxAnswer is how much of an answer is read. A list of a large library is
 // well below it.
 const maxAnswer = 8 << 20
@@ -105,6 +137,12 @@ func (c *Client) ForwardCommand(ctx context.Context, cmd Command) error {
 // that answer. See send for how failures are handled.
 func (c *Client) AskCommand(ctx context.Context, cmd Command) ([]byte, error) {
 	return c.send(ctx, cmd)
+}
+
+// AskRequest posts req to a webhook that answers in its response, and
+// returns that answer. See send for how failures are handled.
+func (c *Client) AskRequest(ctx context.Context, req Request) ([]byte, error) {
+	return c.send(ctx, requestBody{Request: req})
 }
 
 // ForwardTitleCommand posts cmd. See send for how failures are handled.

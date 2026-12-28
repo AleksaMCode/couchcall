@@ -18,6 +18,7 @@ func testConfig(addr string) config.Config {
 	return config.Config{
 		ListenAddr:         addr,
 		Token:              "0123456789abcdef",
+		RequestsWebhookURL: "http://127.0.0.1:1/webhook",
 		CommandsWebhookURL: "http://127.0.0.1:1/webhook",
 		WebhookSecret:      "s3cret",
 	}

@@ -285,6 +285,18 @@ const choose = ({ input = [{}], who, allowed = '100,200', decided = DECIDED } = 
     },
   });
 
+test('a translation of what only MCP asked for is told to no chat', async () => {
+  const who = [['mcp'], []];
+  assert.deepEqual(await choose({ input: who.map((chats) => ({ who: chats })), who }), []);
+});
+
+test('a chat that asked for the same thing as MCP is told about the translation', async () => {
+  const who = [['mcp', '555']];
+  assert.deepEqual(await choose({ input: who.map((chats) => ({ who: chats })), who }), [
+    { chat_id: 555, text: 'Starting…' },
+  ]);
+});
+
 test('the first message goes to every chat that asked, each once', async () => {
   const who = [['555', '777'], ['777', '888'], []];
   assert.deepEqual(await choose({ input: who.map((chats) => ({ who: chats })), who }), [

@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"strings"
@@ -13,12 +14,22 @@ import (
 	"github.com/AleksaMCode/couchcall/shared/forward"
 )
 
-// fakeAsker answers every command with what answers holds for it, and notes
-// what it was asked.
+// fakeAsker answers every command with what answers holds for it, and every
+// request with requestAnswer, and notes what it was asked.
 type fakeAsker struct {
-	answers map[string]string
-	err     error
-	asked   []forward.Command
+	answers       map[string]string
+	requestAnswer string
+	err           error
+	asked         []forward.Command
+	requested     []forward.Request
+}
+
+func (f *fakeAsker) AskRequest(_ context.Context, req forward.Request) ([]byte, error) {
+	f.requested = append(f.requested, req)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return []byte(f.requestAnswer), nil
 }
 
 func (f *fakeAsker) AskCommand(_ context.Context, cmd forward.Command) ([]byte, error) {
@@ -31,10 +42,10 @@ func (f *fakeAsker) AskCommand(_ context.Context, cmd forward.Command) ([]byte, 
 
 // connect returns a client session to a server that asks asker, and the
 // server's log.
-func connect(t *testing.T, asker Asker) (*mcp.ClientSession, *bytes.Buffer) {
+func connect(t *testing.T, asker *fakeAsker) (*mcp.ClientSession, *bytes.Buffer) {
 	t.Helper()
 	logs := &bytes.Buffer{}
-	s := New(asker, slog.New(slog.NewTextHandler(logs, nil)))
+	s := New(asker, asker, slog.New(slog.NewTextHandler(logs, nil)))
 	serverSide, clientSide := mcp.NewInMemoryTransports()
 	if _, err := s.Connect(t.Context(), serverSide, nil); err != nil {
 		t.Fatalf("connect the server: %v", err)
@@ -65,7 +76,7 @@ func call(t *testing.T, session *mcp.ClientSession, tool string, args map[string
 	return content.Text, result.IsError
 }
 
-func TestTheToolsAreOfferedAsReadOnly(t *testing.T) {
+func TestTheToolsThatListAreOfferedAsReadOnly(t *testing.T) {
 	t.Parallel()
 	session, _ := connect(t, &fakeAsker{})
 
@@ -76,14 +87,15 @@ func TestTheToolsAreOfferedAsReadOnly(t *testing.T) {
 	var names []string
 	for _, tool := range listed.Tools {
 		names = append(names, tool.Name)
-		if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
-			t.Errorf("%s is not marked as read-only", tool.Name)
+		readOnly := tool.Annotations != nil && tool.Annotations.ReadOnlyHint
+		if want := strings.HasPrefix(tool.Name, "list_"); readOnly != want {
+			t.Errorf("%s: read-only = %v, want %v", tool.Name, readOnly, want)
 		}
 		if tool.Description == "" {
 			t.Errorf("%s has no description", tool.Name)
 		}
 	}
-	if got, want := strings.Join(names, " "), "list_downloads list_films list_shows"; got != want {
+	if got, want := strings.Join(names, " "), "list_downloads list_films list_shows request_download"; got != want {
 		t.Errorf("tools = %q, want %q", got, want)
 	}
 }
@@ -242,6 +254,124 @@ func TestAToolHidesWhyN8nCouldNotBeAsked(t *testing.T) {
 		session, logs := connect(t, asker)
 
 		text, isError := call(t, session, "list_shows", nil)
+		if !isError || !strings.Contains(text, "Couchcall is unavailable right now") {
+			t.Errorf("%s: answer = (%q, error %v), want that Couchcall is unavailable", name, text, isError)
+		}
+		if strings.Contains(text, "172.18.0.5") || strings.Contains(text, "html") {
+			t.Errorf("%s: the answer shows the cause: %q", name, text)
+		}
+		if logs.Len() == 0 {
+			t.Errorf("%s: nothing was logged", name)
+		}
+	}
+}
+
+func ptr[T any](value T) *T { return &value }
+
+func TestRequestDownloadSendsTheFieldsAndGivesTheReply(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		args map[string]any
+		want forward.Request
+	}{
+		{
+			map[string]any{"kind": "film", "title": " Metropolis ", "year": 1927},
+			forward.Request{MediaType: "movie", Title: "Metropolis", Year: ptr(1927)},
+		},
+		{
+			map[string]any{"kind": "Film", "title": "Metropolis", "resolution": "2160P", "subtitles": false},
+			forward.Request{MediaType: "movie", Title: "Metropolis", Resolution: ptr("2160p"), Subtitles: ptr(false)},
+		},
+		{
+			// Season 0 holds the specials, and is not the same as no season.
+			map[string]any{"kind": "show", "title": "Lantern Keeper", "season": 0},
+			forward.Request{MediaType: "tv", Title: "Lantern Keeper", Season: ptr(0)},
+		},
+		{
+			map[string]any{
+				"kind": "show", "title": "Lantern Keeper", "season": 2, "episode": 3,
+				"resolution": "1080p", "subtitles": true, "translate": false,
+			},
+			forward.Request{
+				MediaType: "tv", Title: "Lantern Keeper", Season: ptr(2), Episode: ptr(3),
+				Resolution: ptr("1080p"), Subtitles: ptr(true), Translate: ptr(false),
+			},
+		},
+	}
+	for _, tt := range tests {
+		asker := &fakeAsker{requestAnswer: `{"ok":true,"added":true,"text":"Added it. Searching for a release."}`}
+		session, _ := connect(t, asker)
+
+		text, isError := call(t, session, "request_download", tt.args)
+		if isError || text != "Added it. Searching for a release." {
+			t.Errorf("%v = (%q, error %v), want the reply", tt.args, text, isError)
+		}
+		if len(asker.requested) != 1 {
+			t.Fatalf("%v requested %+v, want one request", tt.args, asker.requested)
+		}
+		got, err := json.Marshal(asker.requested[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := json.Marshal(tt.want)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(got, want) {
+			t.Errorf("%v requested %s, want %s", tt.args, got, want)
+		}
+	}
+}
+
+func TestRequestDownloadGivesTheReplyOfARequestThatAddedNothing(t *testing.T) {
+	t.Parallel()
+	asker := &fakeAsker{
+		requestAnswer: `{"ok":true,"added":false,"text":"Metropolis (1927) is already in the library."}`,
+	}
+	session, _ := connect(t, asker)
+
+	text, isError := call(t, session, "request_download", map[string]any{"kind": "film", "title": "Metropolis"})
+	if isError || text != "Metropolis (1927) is already in the library." {
+		t.Errorf("answer = (%q, error %v), want the reply", text, isError)
+	}
+}
+
+func TestRequestDownloadRefusesWhatItCannotSend(t *testing.T) {
+	t.Parallel()
+	asker := &fakeAsker{}
+	session, _ := connect(t, asker)
+
+	for _, tt := range []struct {
+		args map[string]any
+		want string
+	}{
+		{map[string]any{"kind": "music", "title": "Metropolis"}, `kind is "music"`},
+		{map[string]any{"kind": "film", "title": "   "}, "title must not be empty"},
+		{map[string]any{"kind": "film", "title": "Metropolis", "resolution": "720p"}, `resolution is "720p"`},
+		{map[string]any{"title": "Metropolis"}, "kind"},
+		{map[string]any{"kind": "show", "title": "Lantern Keeper", "season": "two"}, "season"},
+	} {
+		text, isError := call(t, session, "request_download", tt.args)
+		if !isError || !strings.Contains(text, tt.want) {
+			t.Errorf("%v = (%q, error %v), want an error that says %q", tt.args, text, isError, tt.want)
+		}
+	}
+	if len(asker.requested) != 0 {
+		t.Errorf("requested %+v, want nothing", asker.requested)
+	}
+}
+
+func TestRequestDownloadHidesWhyN8nCouldNotBeAsked(t *testing.T) {
+	t.Parallel()
+	for name, asker := range map[string]*fakeAsker{
+		"unreachable": {err: errors.New("dial tcp 172.18.0.5:5678: connection refused")},
+		"not JSON":    {requestAnswer: "<html>502</html>"},
+		"not ok":      {requestAnswer: `{"ok":false,"text":"x"}`},
+		"no text":     {requestAnswer: `{"ok":true,"added":false,"text":""}`},
+	} {
+		session, logs := connect(t, asker)
+
+		text, isError := call(t, session, "request_download", map[string]any{"kind": "film", "title": "Metropolis"})
 		if !isError || !strings.Contains(text, "Couchcall is unavailable right now") {
 			t.Errorf("%s: answer = (%q, error %v), want that Couchcall is unavailable", name, text, isError)
 		}

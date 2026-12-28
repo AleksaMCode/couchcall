@@ -20,8 +20,9 @@ import (
 )
 
 // A list of a large library takes n8n a while: for the latest shows it asks
-// Sonarr about each show.
-const askTimeout = 2 * time.Minute
+// Sonarr about each show. A request for a show that is new to Sonarr waits
+// until Sonarr has read its episodes.
+const askTimeout = 3 * time.Minute
 
 func main() {
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
@@ -50,9 +51,14 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	// and no longer.
 	commands.Attempts = 2
 
+	requests := forward.New(cfg.RequestsWebhookURL, cfg.WebhookSecret)
+	requests.HTTP.Timeout = askTimeout
+	// Never sent twice: the first try may have started the download.
+	requests.Attempts = 1
+
 	srv := &http.Server{
 		Addr:              cfg.ListenAddr,
-		Handler:           server.Handler(server.New(commands, log), cfg.Token),
+		Handler:           server.Handler(server.New(commands, requests, log), cfg.Token),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

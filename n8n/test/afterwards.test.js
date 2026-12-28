@@ -192,7 +192,11 @@ test('who asked is saved before the film is added or the search is started', () 
 test('the "Added" reply is sent before the wait, on the only path that leads to it', () => {
   // Two branches leaving one step run one after the other, and a wait in the
   // first would hold back the reply in the second.
-  assert.deepEqual(next('Reply: added'), ['Send reply: added']);
+  assert.deepEqual(next('Reply: added'), ['Added for MCP?']);
+  assert.deepEqual(
+    workflow.connections['Added for MCP?'].main[1].map((to) => to.node),
+    ['Send reply: added'],
+  );
   assert.deepEqual(next('Send reply: added'), ['Note the request']);
   assert.ok(reaches('Note the request', 'Wait for a release'));
   const into = Object.keys(workflow.connections).filter((name) =>
@@ -226,7 +230,7 @@ test('a read that fails in the later look is tried again, and then reported as n
     // The error output must not end in silence, and not in "Nothing found yet".
     assert.deepEqual(next(name, 1), ['Reply: could not check'], name);
   }
-  assert.deepEqual(next('Reply: could not check'), ['Send reply']);
+  assert.deepEqual(next('Reply: could not check'), ['Reply to MCP?']);
   const reply = workflow.nodes.find((node) => node.name === 'Reply: could not check');
   const text = reply.parameters.assignments.assignments[0].value;
   assert.match(text, /^=I could not check whether anything was found for /);

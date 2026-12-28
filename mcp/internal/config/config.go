@@ -22,8 +22,10 @@ type Config struct {
 	ListenAddr string
 	// Token is what a client must send as its bearer token.
 	Token string
-	// CommandsWebhookURL is the n8n webhook that answers the commands that
-	// list something. It checks WebhookSecret.
+	// RequestsWebhookURL is the n8n webhook that has something downloaded,
+	// and CommandsWebhookURL the one that answers the commands that list
+	// something. Both check WebhookSecret.
+	RequestsWebhookURL string
 	CommandsWebhookURL string
 	WebhookSecret      string
 }
@@ -36,6 +38,7 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
 		ListenAddr:         strings.TrimSpace(getenv("LISTEN_ADDR")),
 		Token:              strings.TrimSpace(getenv("MCP_TOKEN")),
+		RequestsWebhookURL: strings.TrimSpace(getenv("N8N_WEBHOOK_URL")),
 		CommandsWebhookURL: strings.TrimSpace(getenv("N8N_COMMANDS_WEBHOOK_URL")),
 		WebhookSecret:      strings.TrimSpace(getenv("N8N_WEBHOOK_SECRET")),
 	}
@@ -56,11 +59,15 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.WebhookSecret == "" {
 		problems = append(problems, "N8N_WEBHOOK_SECRET is not set")
 	}
-	switch {
-	case cfg.CommandsWebhookURL == "":
-		problems = append(problems, "N8N_COMMANDS_WEBHOOK_URL is not set")
-	case !isHTTPURL(cfg.CommandsWebhookURL):
-		problems = append(problems, "N8N_COMMANDS_WEBHOOK_URL must be an http or https URL")
+	for _, hook := range []struct{ name, value string }{
+		{"N8N_WEBHOOK_URL", cfg.RequestsWebhookURL},
+		{"N8N_COMMANDS_WEBHOOK_URL", cfg.CommandsWebhookURL},
+	} {
+		if hook.value == "" {
+			problems = append(problems, hook.name+" is not set")
+		} else if !isHTTPURL(hook.value) {
+			problems = append(problems, hook.name+" must be an http or https URL")
+		}
 	}
 
 	if len(problems) > 0 {

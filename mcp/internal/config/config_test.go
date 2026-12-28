@@ -12,6 +12,7 @@ func env(values map[string]string) func(string) string {
 func valid() map[string]string {
 	return map[string]string{
 		"MCP_TOKEN":                "0123456789abcdef",
+		"N8N_WEBHOOK_URL":          "http://n8n:5678/webhook/couchcall-mcp",
 		"N8N_COMMANDS_WEBHOOK_URL": "http://n8n:5678/webhook/couchcall-commands-mcp",
 		"N8N_WEBHOOK_SECRET":       "s3cret",
 	}
@@ -30,6 +31,7 @@ func TestLoadReadsTheSettings(t *testing.T) {
 	want := Config{
 		ListenAddr:         "127.0.0.1:9000",
 		Token:              "0123456789abcdef",
+		RequestsWebhookURL: "http://n8n:5678/webhook/couchcall-mcp",
 		CommandsWebhookURL: "http://n8n:5678/webhook/couchcall-commands-mcp",
 		WebhookSecret:      "s3cret",
 	}
@@ -59,6 +61,7 @@ func TestLoadReportsEveryProblemAtOnce(t *testing.T) {
 		`LISTEN_ADDR is "8090"`,
 		"MCP_TOKEN is not set",
 		"N8N_WEBHOOK_SECRET is not set",
+		"N8N_WEBHOOK_URL is not set",
 		"N8N_COMMANDS_WEBHOOK_URL must be an http or https URL",
 	} {
 		if !strings.Contains(err.Error(), want) {

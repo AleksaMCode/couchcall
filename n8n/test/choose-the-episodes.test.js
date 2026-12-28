@@ -188,7 +188,7 @@ test('no step of the workflow removes a show from Sonarr', () => {
   assert.deepEqual(deletes, []);
   assert.deepEqual(
     workflow.connections['Episodes ready?'].main.map((output) => output.map((to) => to.node)),
-    [['Lock the request'], ['Wait a moment'], ['Send reply']],
+    [['Lock the request'], ['Wait a moment'], ['Reply to MCP?']],
   );
 });
 

@@ -246,3 +246,28 @@ func TestAskCommandReportsAnAnswerThatBreaksOff(t *testing.T) {
 		t.Errorf("err = %v, want one that says the answer could not be read", err)
 	}
 }
+
+func TestAskRequestSendsTheFieldsAndReturnsTheAnswer(t *testing.T) {
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		body = string(raw)
+		_, _ = io.WriteString(w, `{"ok":true,"added":true,"text":"Added."}`)
+	}))
+	defer srv.Close()
+
+	season, subtitles := 0, false
+	req := Request{MediaType: MediaTV, Title: "Lantern Keeper", Season: &season, Subtitles: &subtitles}
+	answer, err := newClient(srv).AskRequest(context.Background(), req)
+	if err != nil {
+		t.Fatalf("AskRequest: %v", err)
+	}
+	if want := `{"ok":true,"added":true,"text":"Added."}`; string(answer) != want {
+		t.Errorf("answer = %s, want %s", answer, want)
+	}
+	want := `{"chat_id":0,"message_id":0,"text":"","request":{"media_type":"tv","title":"Lantern Keeper",` +
+		`"year":null,"season":0,"episode":null,"resolution":null,"subtitles":false,"translate":null}}`
+	if body != want {
+		t.Errorf("payload = %s, want %s", body, want)
+	}
+}
