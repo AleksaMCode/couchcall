@@ -37,7 +37,7 @@ test('who asked for a film is noted under its TMDB id', async () => {
     who_key: 'couchcall:who:movie:603',
     who_value: '100',
     translate_key: 'couchcall:translate:movie:603',
-    translate_value: 'on',
+    translate_value: 'default',
   });
 });
 
@@ -50,18 +50,19 @@ test('who asked for TV is noted under the season or the episode, not under the w
     who_key: 'couchcall:who:tv:371980:s1',
     who_value: '100',
     translate_key: 'couchcall:translate:tv:371980:s1',
-    translate_value: 'on',
+    translate_value: 'default',
   });
   assert.equal(two.who_key, 'couchcall:who:tv:371980:s2');
   const episode = await who('Sonarr', { season: 2, episode: 3 }, show);
   assert.equal(episode.who_key, 'couchcall:who:tv:371980:s2:e3');
 });
 
-test('a declined translation is noted as "off"; anything else as "on"', async () => {
+test('a translation is noted as "asked" when asked for, "off" when declined, otherwise "default"', async () => {
   const film = { 'Pick the match': [{ movie: { tmdbId: 603 } }] };
+  assert.equal((await who('Radarr', { translate: true }, film)).translate_value, 'asked');
   assert.equal((await who('Radarr', { translate: false }, film)).translate_value, 'off');
-  for (const translate of [true, null, undefined]) {
-    assert.equal((await who('Radarr', { translate }, film)).translate_value, 'on');
+  for (const translate of [null, undefined]) {
+    assert.equal((await who('Radarr', { translate }, film)).translate_value, 'default');
   }
   const show = { 'Pick the show': [{ show: { tvdbId: 371980 } }] };
   const episode = await who('Sonarr', { season: 2, episode: 3, translate: false }, show);

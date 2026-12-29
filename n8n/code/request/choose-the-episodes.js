@@ -136,11 +136,13 @@ if (!addedHere) {
 // setting. Whether that is "off" is read again here from the fresh tags:
 // another request may have turned subtitles off since the show was looked up,
 // and the reply has to say so. The rest of the note is kept as "Prepare the
-// show" wrote it: a declined translation, or the setting a request asked for.
+// show" wrote it: the choice about the translation, or the setting a request
+// asked for.
 const tagsNow = Array.isArray(current.tags) ? current.tags : [];
 let note = prepared.note ?? '';
 if (request.subtitles !== true && request.subtitles !== false && Number.isInteger(prepared.off_tag)) {
   if (tagsNow.includes(prepared.off_tag)) note = ', without subtitles, as set for the show before';
+  else if (request.translate === true) note = ', with AI translation';
   else note = request.translate === false ? ', without AI translation' : '';
 }
 

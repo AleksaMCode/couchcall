@@ -45,11 +45,12 @@ test('subtitles and translation: true or false when stated, otherwise null', asy
   assert.deepEqual(await flags({}), { subtitles: null, translate: null });
 });
 
-test('without subtitles there is no translation either', async () => {
+test('without subtitles nothing is said about the translation', async () => {
+  // Not false: a declined translation is noted, and inherited by later requests.
   for (const translate of [true, null, false]) {
     const { request } = await check(film({ subtitles: false, translate }));
     assert.equal(request.subtitles, false);
-    assert.equal(request.translate, false);
+    assert.equal(request.translate, null);
   }
 });
 

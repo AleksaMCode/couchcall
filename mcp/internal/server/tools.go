@@ -87,7 +87,7 @@ type RequestInput struct {
 	Episode    *int   `json:"episode,omitempty"    jsonschema:"for a show: the number of one episode of the season. The whole season when left out"`
 	Resolution string `json:"resolution,omitempty" jsonschema:"'2160p' for 4K. '1080p' when left out"`
 	Subtitles  *bool  `json:"subtitles,omitempty"  jsonschema:"false when no subtitles are wanted, true when they are asked for. Leave out when nothing was said about them"`
-	Translate  *bool  `json:"translate,omitempty"  jsonschema:"false when a missing subtitle must not be translated by AI, true when that is asked for. Leave out when nothing was said about it"`
+	Translate  *bool  `json:"translate,omitempty"  jsonschema:"true when a missing subtitle is to be translated by AI, false when it must not be. Leave out when nothing was said about it: nothing is translated then, unless the server is set to translate every subtitle"`
 }
 
 // defaultLatest is how many items show 'latest' lists when no count is given.

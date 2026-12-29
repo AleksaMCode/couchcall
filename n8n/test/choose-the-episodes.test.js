@@ -232,6 +232,12 @@ test("a request that says nothing about subtitles reads the show's setting from 
     request: { subtitles: null, translate: false },
   });
   assert.equal(back.note, ', without AI translation');
+  const asked = await choose({
+    show: { tags: [1] },
+    prepared: { note: '', off_tag: 3 },
+    request: { subtitles: null, translate: true },
+  });
+  assert.equal(asked.note, ', with AI translation');
 });
 
 test('a stated subtitle choice keeps the note "Prepare the show" wrote', async () => {

@@ -198,7 +198,7 @@ test('the add request uses the default profile and the films folder', async () =
 const TAG = { id: 3, label: 'no-subs' };
 
 test('a film without subtitles is added with the tag that turns them off', async () => {
-  const out = await build('1080p', PROFILES, { request: { subtitles: false, translate: false }, tag: TAG });
+  const out = await build('1080p', PROFILES, { request: { subtitles: false, translate: null }, tag: TAG });
   assert.equal(out.ok, true);
   assert.deepEqual(out.body.tags, [3]);
   assert.equal(out.note, ', without subtitles');
@@ -212,10 +212,12 @@ test('subtitles that were asked for or not mentioned add no tag', async () => {
   }
 });
 
-test('a declined translation is named in the reply', async () => {
+test('a translation that was asked for or declined is named in the reply', async () => {
   const out = await build('1080p', PROFILES, { request: { subtitles: null, translate: false } });
   assert.deepEqual(out.body.tags, []);
   assert.equal(out.note, ', without AI translation');
+  const asked = await build('1080p', PROFILES, { request: { subtitles: null, translate: true } });
+  assert.equal(asked.note, ', with AI translation');
 });
 
 test('without subtitles, an answer from Radarr without a tag id stops the request', async () => {

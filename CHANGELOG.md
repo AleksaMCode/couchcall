@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The relay and the MCP server share one Go module, `shared/`, for the calls to n8n. Their Docker images are built from the root of the repository. (PR #17)
+- A subtitle is translated by AI only when the request asks for it, as "get me Metropolis, translate the subtitles"; the reply then says "with AI translation". A request that says nothing still gets subtitles, without a translation. With `SUBTITLE_TRANSLATE_ONLY_REQUESTED=false`, every subtitle is still translated unless the request declines it. (PR #19)
 
 ### Fixed
 

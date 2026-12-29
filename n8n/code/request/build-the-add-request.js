@@ -64,7 +64,9 @@ const noSpace = spaceProblem(name);
 if (noSpace) return fail(noSpace);
 
 let tags = movie.tags ?? [];
-let note = request.translate === false ? ', without AI translation' : '';
+let note = '';
+if (request.translate === true) note = ', with AI translation';
+if (request.translate === false) note = ', without AI translation';
 if (request.subtitles === false) {
   const tag = $("Get Radarr's no-subtitles tag").first().json;
   if (!Number.isInteger(tag?.id)) return fail('Radarr did not return the tag that turns subtitles off. Try again.');

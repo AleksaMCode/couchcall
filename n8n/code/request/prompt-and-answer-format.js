@@ -28,7 +28,7 @@ Other fields:
 
 Subtitles:
 - subtitles: false when the message says it wants no subtitles at all: "no subs", "without subtitles", "bez titlova", "bez titla". In Serbian, "prevod" usually means the subtitles, so "bez prevoda" is also subtitles false. true when the message explicitly asks for subtitles: "with subtitles", "sa titlovima", "sa prevodom". Otherwise null. Never guess.
-- translate: whether a missing subtitle may be translated by AI. false only when the message keeps the subtitles but clearly declines the translation: "English subtitles are enough", "no AI translation", "samo engleski titl", "bez AI prevoda". true only when the message explicitly asks for the translation. Otherwise null. Never guess.
+- translate: whether a missing subtitle may be translated by AI. false only when the message keeps the subtitles but clearly declines the translation: "English subtitles are enough", "no AI translation", "samo engleski titl", "bez AI prevoda". true only when the message explicitly asks for the translation: "translate the subtitles", "with AI translation", "prevedi titlove", "sa AI prevodom". "sa prevodom" alone asks for subtitles, not for the translation. Otherwise null. Never guess.
 - When subtitles is false, translate is null: no subtitles means nothing to translate.
 
 Intent:

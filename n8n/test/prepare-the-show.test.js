@@ -140,7 +140,10 @@ test('a stated choice always names both tags, even when the show seemed to have 
   assert.deepEqual((await prepare({ subtitles: true })).body.tags, [4]);
 });
 
-test('a declined translation is named in the reply', async () => {
+test('a translation that was asked for or declined is named in the reply', async () => {
+  assert.equal((await prepare({})).note, '');
+  assert.equal((await prepare({ translate: true })).note, ', with AI translation');
+  assert.equal((await prepare({ show: { id: 7, tags: [3] }, translate: true })).note.includes('AI'), false);
   assert.equal((await prepare({ translate: false })).note, ', without AI translation');
   assert.equal((await prepare({ show: { id: 7, tags: [1] }, translate: false })).note, ', without AI translation');
 });
@@ -153,8 +156,8 @@ test('a declined translation is named after the subtitles, not replaced by them'
 });
 
 test('a show without subtitles says only that: there is nothing to translate', async () => {
-  // "Check request" turns translate off with subtitles; the reply need not say it twice.
-  const off = await prepare({ show: { id: 7, tags: [1] }, subtitles: false, translate: false });
+  // "Check request" leaves translate unset without subtitles.
+  const off = await prepare({ show: { id: 7, tags: [1] }, subtitles: false, translate: null });
   assert.equal(off.note, ', without subtitles for the whole show');
   const before = await prepare({ show: { id: 7, tags: [3] }, subtitles: null, translate: false });
   assert.equal(before.note, ', without subtitles, as set for the show before');

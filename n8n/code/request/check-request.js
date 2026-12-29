@@ -68,11 +68,13 @@ if (mediaType === 'tv') {
 // says so, otherwise null. Null is kept, not turned into true here, because
 // the steps that follow treat "asked for" and "not mentioned" differently: a
 // show that has its subtitles turned off keeps that until a request asks for
-// them again. Anything but false still means subtitles and a translation.
-// Without subtitles there is nothing to translate.
+// them again. Anything but false still means subtitles; a translation has to
+// be asked for. Without subtitles there is nothing to translate, so nothing
+// is said about the translation: "no subs" is not a declined translation,
+// which a later request for an episode of the season would inherit.
 const choice = (value) => (value === true || value === false ? value : null);
 const subtitles = choice(answer.subtitles);
-const translate = subtitles === false ? false : choice(answer.translate);
+const translate = subtitles === false ? null : choice(answer.translate);
 
 return [
   {
