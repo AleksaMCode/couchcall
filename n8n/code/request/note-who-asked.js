@@ -12,7 +12,7 @@
 // of chats, so a second chat that asks for the same thing is added to it.
 //
 // Next to it, under the same name with "translate" in place of "who", goes
-// whether a missing subtitle may be translated by AI: "on" when the request
+// whether a missing subtitle may be translated by AI: "asked" when the request
 // asked for it, "off" when it declined it, and "default" when it said
 // nothing, which leaves it to the setting. The latest request for the film,
 // season or episode decides, whichever chat sent it.
@@ -37,7 +37,7 @@ if (app === 'Radarr') {
 
 const translate_key = who_key.replace(/^couchcall:who:/, 'couchcall:translate:');
 const { translate } = $('Check request').first().json.request;
-const translate_value = translate === true ? 'on' : translate === false ? 'off' : 'default';
+const translate_value = translate === true ? 'asked' : translate === false ? 'off' : 'default';
 
 const who_value = settings.source === 'mcp' ? 'mcp' : String(settings.chat_id);
 

@@ -576,19 +576,22 @@ test('a request that declined the translation ends the run, whatever the setting
 });
 
 test('a request that asked for the translation goes on, with what was read', async () => {
-  assert.deepEqual(await requested([['555']], undefined, ['on']), [{ who: ['555'] }]);
-  assert.deepEqual(await requested([['mcp']], 'true', ['on']), [{ who: ['mcp'] }]);
+  assert.deepEqual(await requested([['555']], undefined, ['asked']), [{ who: ['555'] }]);
+  assert.deepEqual(await requested([['mcp']], 'true', ['asked']), [{ who: ['mcp'] }]);
 });
 
 test('for an episode, a choice noted for the episode itself wins over the season', async () => {
   // The keys come in this order: the season's, then the episode's.
-  assert.deepEqual(await requested([['555'], ['555']], undefined, ['on', 'off']), []);
-  assert.deepEqual(await requested([['555'], ['555']], undefined, ['off', 'on']), [{ who: ['555'] }, { who: ['555'] }]);
+  assert.deepEqual(await requested([['555'], ['555']], undefined, ['asked', 'off']), []);
+  assert.deepEqual(await requested([['555'], ['555']], undefined, ['off', 'asked']), [
+    { who: ['555'] },
+    { who: ['555'] },
+  ]);
   // Nothing noted for the episode: the season decides.
   assert.deepEqual(await requested([['555'], []], undefined, ['off', null]), []);
-  assert.deepEqual(await requested([['555'], []], undefined, ['on', null]), [{ who: ['555'] }, { who: [] }]);
+  assert.deepEqual(await requested([['555'], []], undefined, ['asked', null]), [{ who: ['555'] }, { who: [] }]);
   // A request for the episode that said nothing leaves it to the season.
-  assert.deepEqual(await requested([['555'], ['555']], undefined, ['on', 'default']), [
+  assert.deepEqual(await requested([['555'], ['555']], undefined, ['asked', 'default']), [
     { who: ['555'] },
     { who: ['555'] },
   ]);
@@ -599,6 +602,12 @@ test('a request that did not ask for the translation ends the run', async () => 
   assert.deepEqual(await requested([['555']]), []);
   assert.deepEqual(await requested([['555']], 'true', ['default']), []);
   assert.deepEqual(await requested([[], ['555', '777']], undefined, [null, 'default']), []);
+});
+
+test('an "on" noted by an older version does not count as asked for', async () => {
+  assert.deepEqual(await requested([['555']], undefined, ['on']), []);
+  assert.deepEqual(await requested([['555'], ['555']], undefined, ['off', 'on']), []);
+  assert.deepEqual(await requested([['555']], 'false', ['on']), [{ who: ['555'] }]);
 });
 
 test('one that nobody asked for ends the run', async () => {

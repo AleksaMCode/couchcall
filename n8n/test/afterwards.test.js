@@ -57,9 +57,9 @@ test('who asked for TV is noted under the season or the episode, not under the w
   assert.equal(episode.who_key, 'couchcall:who:tv:371980:s2:e3');
 });
 
-test('a translation is noted as "on" when asked for, "off" when declined, otherwise "default"', async () => {
+test('a translation is noted as "asked" when asked for, "off" when declined, otherwise "default"', async () => {
   const film = { 'Pick the match': [{ movie: { tmdbId: 603 } }] };
-  assert.equal((await who('Radarr', { translate: true }, film)).translate_value, 'on');
+  assert.equal((await who('Radarr', { translate: true }, film)).translate_value, 'asked');
   assert.equal((await who('Radarr', { translate: false }, film)).translate_value, 'off');
   for (const translate of [null, undefined]) {
     assert.equal((await who('Radarr', { translate }, film)).translate_value, 'default');
