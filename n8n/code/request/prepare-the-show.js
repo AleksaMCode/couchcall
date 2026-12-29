@@ -100,10 +100,11 @@ if (request.subtitles === false) {
 } else if (isOff) {
   note = ', without subtitles, as set for the show before';
 }
-// A declined translation is named after the subtitles, but only when the show
-// will have subtitles: without them there is nothing to translate, and the
-// reply already says so.
+// A translation that was asked for or declined is named after the subtitles,
+// but only when the show will have subtitles: without them there is nothing
+// to translate, and the reply already says so.
 const subtitlesOff = request.subtitles === false || (request.subtitles === null && isOff);
+if (request.translate === true && !subtitlesOff) note += ', with AI translation';
 if (request.translate === false && !subtitlesOff) note += ', without AI translation';
 
 if (show.id) {

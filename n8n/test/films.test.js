@@ -212,10 +212,12 @@ test('subtitles that were asked for or not mentioned add no tag', async () => {
   }
 });
 
-test('a declined translation is named in the reply', async () => {
+test('a translation that was asked for or declined is named in the reply', async () => {
   const out = await build('1080p', PROFILES, { request: { subtitles: null, translate: false } });
   assert.deepEqual(out.body.tags, []);
   assert.equal(out.note, ', without AI translation');
+  const asked = await build('1080p', PROFILES, { request: { subtitles: null, translate: true } });
+  assert.equal(asked.note, ', with AI translation');
 });
 
 test('without subtitles, an answer from Radarr without a tag id stops the request', async () => {

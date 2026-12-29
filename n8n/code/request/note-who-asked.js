@@ -12,9 +12,10 @@
 // of chats, so a second chat that asks for the same thing is added to it.
 //
 // Next to it, under the same name with "translate" in place of "who", goes
-// whether a missing subtitle may be translated by AI: "off" when the request
-// declined it, otherwise "on". The latest request for the film, season or
-// episode decides, whichever chat sent it.
+// whether a missing subtitle may be translated by AI: "on" when the request
+// asked for it, "off" when it declined it, and "default" when it said
+// nothing, which leaves it to the setting. The latest request for the film,
+// season or episode decides, whichever chat sent it.
 //
 // A request of the MCP server comes from no chat. "mcp" is noted in place of
 // one: the events workflow then knows that the download was asked for, and
@@ -35,7 +36,8 @@ if (app === 'Radarr') {
 }
 
 const translate_key = who_key.replace(/^couchcall:who:/, 'couchcall:translate:');
-const translate_value = $('Check request').first().json.request.translate === false ? 'off' : 'on';
+const { translate } = $('Check request').first().json.request;
+const translate_value = translate === true ? 'on' : translate === false ? 'off' : 'default';
 
 const who_value = settings.source === 'mcp' ? 'mcp' : String(settings.chat_id);
 
