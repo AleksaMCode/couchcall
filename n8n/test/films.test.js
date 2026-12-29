@@ -198,7 +198,7 @@ test('the add request uses the default profile and the films folder', async () =
 const TAG = { id: 3, label: 'no-subs' };
 
 test('a film without subtitles is added with the tag that turns them off', async () => {
-  const out = await build('1080p', PROFILES, { request: { subtitles: false, translate: false }, tag: TAG });
+  const out = await build('1080p', PROFILES, { request: { subtitles: false, translate: null }, tag: TAG });
   assert.equal(out.ok, true);
   assert.deepEqual(out.body.tags, [3]);
   assert.equal(out.note, ', without subtitles');
