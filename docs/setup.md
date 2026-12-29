@@ -497,13 +497,13 @@ If something goes wrong:
 
 ## 14. Translate subtitles with a model (optional)
 
-For a new or less known film there is often an English subtitle and none in your language. A third workflow can then translate the English one with a model, through OpenRouter, and hand the result to Bazarr, which saves it next to the video like any other subtitle. It does so only for a request that asks for it, such as "get me Metropolis, translate the subtitles".
+For a new or less known film there is often an English subtitle and none in your language. A third workflow can then translate the English one with a model, through OpenRouter, and hand the result to Bazarr, which saves it next to the video like any other subtitle. Unless you change the setting below, it does so only for a request that asks for it, such as "get me Metropolis, translate the subtitles".
 
 It works like this:
 
 1. Bazarr saves a subtitle and tells n8n, sending the text of the file along.
 2. If the subtitle is in the language to translate from, the workflow waits some minutes, so Bazarr can finish looking for the other languages.
-3. It asks Bazarr what the film or episode has now. If a subtitle in a language you want is there, it stops. It also stops when no request asked for a translation of that film or episode.
+3. It asks Bazarr what the film or episode has now. If a subtitle in a language you want is there, it stops. By default it also stops when no request asked for a translation of that film or episode.
 4. Otherwise it tells the chat, translates the text in a few calls to the model, and gives the file to Bazarr.
 
 Only the texts go to the model. The times of the subtitle are kept as they are, so the translation is in step with the video exactly as the original was.
